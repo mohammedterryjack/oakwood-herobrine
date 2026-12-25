@@ -1,0 +1,623 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Oakwood: Herobrine? — Holiday Pi Bake Off</title>
+<style>
+  :root {
+    --bg: #121422;
+    --bg2: #1a1e33;
+    --panel: #1f2338;
+    --border: #323856;
+    --text: #e9ecf6;
+    --muted: #98a0be;
+    --gold: #ffd648;
+    --green: #4ee07a;
+    --amber: #ffae42;
+    --red: #ff5d5d;
+    --cyan: #66d9ff;
+    --shell-top: #cf3d42;
+    --shell-bot: #992228;
+    --shell-shadow: #621318;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    min-height: 100%;
+    background: radial-gradient(circle at 50% 0%, #232846 0%, var(--bg) 68%);
+    color: var(--text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Courier New", monospace;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 12px 10px 18px;
+    gap: 10px;
+  }
+  header {
+    text-align: center;
+    max-width: 960px;
+    width: 100%;
+  }
+  h1 {
+    font-size: clamp(16px, 3vw, 22px);
+    margin: 0;
+    color: var(--gold);
+    letter-spacing: 2.5px;
+    text-shadow: 0 2px 0 rgba(0, 0, 0, 0.55);
+  }
+  .sub {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+
+  .hud-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    max-width: 960px;
+    width: 100%;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    font-size: 11px;
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .pill .k { color: var(--muted); }
+  .pill.phase-DAY { border-color: #3f6a52; color: #9cf5b8; }
+  .pill.phase-DUSK { border-color: #7c582b; color: #ffd088; }
+  .pill.phase-NIGHT { border-color: #4c4d8a; color: #b9c0ff; }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--amber);
+    box-shadow: 0 0 6px var(--amber);
+    flex-shrink: 0;
+  }
+  .dot.ok { background: var(--green); box-shadow: 0 0 7px var(--green); }
+  .dot.err { background: var(--red); box-shadow: 0 0 7px var(--red); }
+
+  .stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    max-width: 100%;
+  }
+  .handheld {
+    background: linear-gradient(180deg, var(--shell-top), var(--shell-bot));
+    padding: 16px 20px 14px;
+    border-radius: 22px 22px 48px 22px;
+    box-shadow:
+      0 9px 0 var(--shell-shadow),
+      0 18px 36px rgba(0, 0, 0, 0.55),
+      inset 0 2px 0 rgba(255, 255, 255, 0.24);
+    position: relative;
+    max-width: 100%;
+  }
+  .screen-bezel {
+    background: #232635;
+    padding: 10px;
+    border-radius: 10px;
+    box-shadow: inset 0 0 0 3px #12141e;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  canvas {
+    display: block;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    background: #000;
+    cursor: pointer;
+    touch-action: none;
+    border-radius: 2px;
+  }
+  .bezel-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 8px;
+    padding: 0 4px;
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: #ffd7d7;
+  }
+  .led-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    letter-spacing: 1px;
+    font-size: 10px;
+  }
+
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    max-width: 960px;
+    width: 100%;
+  }
+  .seg {
+    display: inline-flex;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    overflow: hidden;
+  }
+  .btn, .seg button {
+    font-family: inherit;
+    font-size: 11px;
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 5px 10px;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s, color 0.12s;
+  }
+  .seg button {
+    border: 0;
+    border-right: 1px solid var(--border);
+    border-radius: 0;
+    padding: 5px 9px;
+  }
+  .seg button:last-child { border-right: 0; }
+  .btn:hover, .seg button:hover { background: #2c314e; }
+  .seg button.active {
+    background: #3b4470;
+    color: var(--gold);
+    font-weight: 700;
+  }
+  .btn.warn {
+    border-color: #9b4444;
+    color: #ffb8b8;
+    background: #3a1f26;
+  }
+
+  .touch-pad {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    width: min(360px, 100%);
+    padding: 8px 10px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+  .touch-pad.open { display: flex; }
+  .dpad-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 40px);
+    grid-template-rows: repeat(3, 36px);
+    gap: 4px;
+  }
+  .dpad-grid button, .act-grid button {
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    background: #2b304b;
+    color: var(--text);
+    border: 1px solid #444c72;
+    border-radius: 6px;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .dpad-grid button:active, .act-grid button:active {
+    background: #47507e;
+    color: var(--gold);
+  }
+  .act-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 46px);
+    gap: 6px;
+  }
+  .act-grid button { height: 36px; font-size: 11px; }
+  .act-grid button.primary { background: #365742; border-color: #4d8360; }
+
+  .help {
+    font-size: 11px;
+    color: var(--muted);
+    text-align: center;
+    line-height: 1.5;
+    max-width: 720px;
+  }
+  .kbd {
+    display: inline-block;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: #252a42;
+    border: 1px solid #3c4368;
+    color: #dbe0f5;
+    font-size: 10px;
+  }
+
+  @media (max-width: 520px) {
+    body { padding: 8px 6px 14px; gap: 8px; }
+    .handheld { padding: 10px 10px 10px; border-radius: 16px 16px 32px 16px; }
+    .screen-bezel { padding: 6px; }
+    .help { display: none; }
+  }
+</style>
+</head>
+<body>
+  <header>
+    <h1>OAKWOOD: HEROBRINE?</h1>
+    <div class="sub">320&times;240 Nextion &amp; Browser Mirror &middot; Local Qwen2.5 Inference</div>
+  </header>
+
+  <div class="hud-strip" id="hud">
+    <span class="pill"><span class="dot" id="llmDot"></span><span id="llmLabel">LLM: checking&hellip;</span></span>
+    <span class="pill" id="perfPill" style="display:none"><span class="k">Speed</span><span id="perfVal">—</span></span>
+    <span class="pill"><span class="k">Display</span><span id="nxVal">Browser mirror</span></span>
+    <span class="pill" id="phasePill"><span class="k">Phase</span><span id="phaseVal">DAY</span></span>
+    <span class="pill"><span class="k">Turns</span><span id="turnsVal">8</span></span>
+    <span class="pill"><span class="k">Suspects</span><span id="suspVal">5</span></span>
+    <span class="pill"><span class="k">Case</span><span id="seedVal">#—</span></span>
+  </div>
+
+  <main class="stage">
+    <div class="handheld">
+      <div class="screen-bezel">
+        <canvas id="screen" width="320" height="240" aria-label="Oakwood 320x240 game screen"></canvas>
+      </div>
+      <div class="bezel-foot">
+        <span class="led-wrap"><span class="dot" id="led"></span><span id="modeTag">TITLE</span></span>
+        <span>OAKWOOD &middot; 320&times;240</span>
+      </div>
+    </div>
+  </main>
+
+  <div class="toolbar">
+    <div class="seg" role="group" aria-label="Display scale">
+      <button type="button" data-scale="auto" class="active" title="Fit viewport cleanly">Auto</button>
+      <button type="button" data-scale="1" title="Exact 320x240 Nextion 2.4 inch pixel size">1&times; Nextion</button>
+      <button type="button" data-scale="2" title="640x480">2&times;</button>
+      <button type="button" data-scale="3" title="960x720">3&times;</button>
+    </div>
+    <button type="button" class="btn" id="mute">Sound: On</button>
+    <button type="button" class="btn" id="padToggle">Gamepad</button>
+    <button type="button" class="btn" id="resetBtn">New Case</button>
+  </div>
+
+  <div class="touch-pad" id="touchPad" aria-label="Touch controls">
+    <div class="dpad-grid">
+      <div></div><button type="button" data-key="ArrowUp">&uarr;</button><div></div>
+      <button type="button" data-key="ArrowLeft">&larr;</button><div></div><button type="button" data-key="ArrowRight">&rarr;</button>
+      <div></div><button type="button" data-key="ArrowDown">&darr;</button><div></div>
+    </div>
+    <div class="act-grid">
+      <button type="button" class="primary" data-key=" ">TALK</button>
+      <button type="button" data-key="c">CLUES</button>
+      <button type="button" data-key="Escape">BACK</button>
+      <button type="button" data-key="1">1</button>
+      <button type="button" data-key="2">2</button>
+      <button type="button" data-key="3">3</button>
+    </div>
+  </div>
+
+  <div class="help">
+    Walk <span class="kbd">WASD</span> / <span class="kbd">Arrows</span> or tap map &middot;
+    Talk / Inspect <span class="kbd">Space</span> / <span class="kbd">Enter</span> &middot;
+    Reply / Accuse <span class="kbd">1</span>–<span class="kbd">5</span> &middot;
+    Notebook <span class="kbd">C</span> &middot;
+    Leave <span class="kbd">Esc</span>
+  </div>
+
+<script>
+const canvas = document.getElementById('screen');
+const ctx = canvas.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+
+let scaleMode = 'auto';
+const scaleBtns = Array.from(document.querySelectorAll('[data-scale]'));
+
+function applySize() {
+  const maxW = Math.max(240, window.innerWidth - 56);
+  const maxH = Math.max(180, window.innerHeight - 250);
+  if (scaleMode === 'auto') {
+    let s = Math.floor(Math.min(maxW / 320, maxH / 240));
+    if (s >= 1) {
+      s = Math.min(3, s);
+      canvas.style.width = (320 * s) + 'px';
+      canvas.style.height = (240 * s) + 'px';
+    } else {
+      const f = Math.min(maxW / 320, maxH / 240);
+      canvas.style.width = Math.floor(320 * f) + 'px';
+      canvas.style.height = Math.floor(240 * f) + 'px';
+    }
+  } else {
+    const s = Number(scaleMode);
+    const w = 320 * s;
+    const h = 240 * s;
+    if (w > maxW) {
+      const f = maxW / 320;
+      canvas.style.width = Math.floor(320 * f) + 'px';
+      canvas.style.height = Math.floor(240 * f) + 'px';
+    } else {
+      canvas.style.width = w + 'px';
+      canvas.style.height = h + 'px';
+    }
+  }
+}
+
+scaleBtns.forEach(btn => {
+  btn.addEventListener('click', () => {
+    scaleMode = btn.dataset.scale;
+    scaleBtns.forEach(b => b.classList.toggle('active', b === btn));
+    applySize();
+  });
+});
+window.addEventListener('resize', applySize);
+applySize();
+
+// Auto-open touch pad on narrow touch devices
+const touchPad = document.getElementById('touchPad');
+if (window.innerWidth <= 520 && ('ontouchstart' in window || navigator.maxTouchPoints > 0)) {
+  touchPad.classList.add('open');
+}
+document.getElementById('padToggle').addEventListener('click', () => {
+  touchPad.classList.toggle('open');
+});
+touchPad.querySelectorAll('button[data-key]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    unlockAudio();
+    send('/api/key', { key: btn.dataset.key });
+  });
+});
+
+// ---- frame polling (pauses when tab is hidden)
+let frameBusy = false;
+let pollTimer = null;
+async function pollFrame() {
+  if (!document.hidden && !frameBusy) {
+    frameBusy = true;
+    try {
+      const r = await fetch('/frame.png?t=' + Date.now(), { cache: 'no-store' });
+      if (r.ok) {
+        const b = await r.blob();
+        const bmp = await createImageBitmap(b);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(bmp, 0, 0);
+        bmp.close();
+      }
+    } catch (_e) {}
+    frameBusy = false;
+  }
+  pollTimer = setTimeout(pollFrame, document.hidden ? 400 : 75);
+}
+pollFrame();
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    clearTimeout(pollTimer);
+    pollFrame();
+    pollState();
+  }
+});
+
+// ---- input
+function send(url, data) {
+  return fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data || {})
+  }).then(r => r.ok ? r.json() : null).then(onState).catch(() => {});
+}
+
+function toGame(ev) {
+  const rect = canvas.getBoundingClientRect();
+  const x = Math.floor((ev.clientX - rect.left) * 320 / rect.width);
+  const y = Math.floor((ev.clientY - rect.top) * 240 / rect.height);
+  return [Math.max(0, Math.min(319, x)), Math.max(0, Math.min(239, y))];
+}
+
+canvas.addEventListener('pointerdown', ev => {
+  ev.preventDefault();
+  unlockAudio();
+  const [x, y] = toGame(ev);
+  send('/api/touch', { x, y });
+});
+
+window.addEventListener('keydown', ev => {
+  if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  unlockAudio();
+  let k = ev.key;
+  if (k.length === 1) k = k.toLowerCase();
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(ev.key)) {
+    ev.preventDefault();
+  }
+  send('/api/key', { key: k });
+});
+
+// ---- New Case button (2-click confirm)
+const resetBtn = document.getElementById('resetBtn');
+let resetArmed = false;
+let resetTimer = null;
+resetBtn.addEventListener('click', () => {
+  if (!resetArmed) {
+    resetArmed = true;
+    resetBtn.textContent = 'Confirm Reset?';
+    resetBtn.classList.add('warn');
+    clearTimeout(resetTimer);
+    resetTimer = setTimeout(() => {
+      resetArmed = false;
+      resetBtn.textContent = 'New Case';
+      resetBtn.classList.remove('warn');
+    }, 3500);
+    return;
+  }
+  clearTimeout(resetTimer);
+  resetArmed = false;
+  resetBtn.textContent = 'New Case';
+  resetBtn.classList.remove('warn');
+  send('/api/reset', {});
+});
+
+// ---- retro Web Audio synth for Oakwood cast & events
+let ac = null;
+let muted = false;
+let lastSeq = null;
+let lastGlowCount = 0;
+let lastOmenCount = 0;
+let lastEndingKey = null;
+
+const VOICES = {
+  barnaby:      { f: 310, type: 'triangle', d: 0.060 },
+  steve:        { f: 680, type: 'square',   d: 0.042 },
+  alex:         { f: 560, type: 'square',   d: 0.046 },
+  grim:         { f: 165, type: 'sawtooth', d: 0.075 },
+  normal_steve: { f: 440, type: 'triangle', d: 0.052 },
+};
+
+function unlockAudio() {
+  if (!ac) {
+    try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (_e) {}
+  }
+  if (ac && ac.state === 'suspended') ac.resume();
+}
+
+function tone(freq, type, dur, vol, delay) {
+  if (!ac || muted) return;
+  const t = ac.currentTime + (delay || 0);
+  const o = ac.createOscillator();
+  const g = ac.createGain();
+  o.type = type || 'square';
+  o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol || 0.09, t + 0.006);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g);
+  g.connect(ac.destination);
+  o.start(t);
+  o.stop(t + dur + 0.015);
+}
+
+function speak(who, text) {
+  const v = VOICES[who] || { f: 520, type: 'square', d: 0.048 };
+  const n = Math.min(16, Math.max(3, Math.floor((text || '').length / 4)));
+  for (let i = 0; i < n; i++) {
+    const jitter = 1 + (((i * 7) % 5) - 2) * 0.045;
+    tone(v.f * jitter, v.type, v.d, 0.085, i * 0.055);
+  }
+}
+
+function playGlow() {
+  tone(920, 'sawtooth', 0.09, 0.07, 0.00);
+  tone(180, 'sawtooth', 0.16, 0.08, 0.08);
+}
+
+function playOmen() {
+  tone(523, 'triangle', 0.08, 0.08, 0.00);
+  tone(659, 'triangle', 0.12, 0.08, 0.08);
+}
+
+function playEnding(win) {
+  const notes = win ? [523, 659, 784, 1046] : [392, 349, 311, 261];
+  notes.forEach((f, i) => tone(f, win ? 'square' : 'sawtooth', 0.14, 0.08, i * 0.11));
+}
+
+document.getElementById('mute').addEventListener('click', () => {
+  muted = !muted;
+  document.getElementById('mute').textContent = 'Sound: ' + (muted ? 'Off' : 'On');
+});
+
+// ---- HUD & telemetry updates
+function shortModel(m) {
+  if (!m) return 'Local LLM';
+  return m.replace(/.gguf$/i, '').replace(/-instruct/i, '').replace(/-q4_k_m/i, ' Q4');
+}
+
+function onState(st) {
+  if (!st) return;
+
+  // Audio triggers
+  if (lastSeq === null) {
+    lastSeq = st.speak_seq;
+    lastGlowCount = (st.glow_seen || []).length;
+    lastOmenCount = (st.omens || []).length;
+    lastEndingKey = st.ending ? (st.ending.seed + ':' + st.ending.win) : null;
+  } else {
+    if (st.speak_seq !== lastSeq) {
+      lastSeq = st.speak_seq;
+      speak(st.speak_who, st.text);
+    }
+    const gc = (st.glow_seen || []).length;
+    if (gc > lastGlowCount) playGlow();
+    lastGlowCount = gc;
+
+    const oc = (st.omens || []).length;
+    if (oc > lastOmenCount) playOmen();
+    lastOmenCount = oc;
+
+    const ek = st.ending ? (st.ending.seed + ':' + st.ending.win) : null;
+    if (ek && ek !== lastEndingKey) playEnding(Boolean(st.ending.win));
+    lastEndingKey = ek;
+  }
+
+  // LLM status
+  const llmDot = document.getElementById('llmDot');
+  const led = document.getElementById('led');
+  const llmLabel = document.getElementById('llmLabel');
+  llmDot.className = 'dot ' + (st.llm ? 'ok' : '');
+  led.className = 'dot ' + (st.llm ? 'ok' : '');
+  llmLabel.textContent = st.llm
+    ? ('LLM: ' + shortModel(st.model))
+    : 'LLM: warming / fallback';
+
+  // Live inference telemetry
+  const tel = st.telemetry || {};
+  const perfPill = document.getElementById('perfPill');
+  const perfVal = document.getElementById('perfVal');
+  if (tel.last_tok_s != null || tel.last_latency != null) {
+    const parts = [];
+    if (tel.last_tok_s != null) parts.push(tel.last_tok_s + ' tok/s');
+    if (tel.last_latency != null) parts.push(tel.last_latency + 's');
+    perfVal.textContent = parts.join(' · ');
+    perfPill.style.display = 'inline-flex';
+  } else {
+    perfPill.style.display = 'none';
+  }
+
+  // Display, phase, turns, suspects, seed
+  document.getElementById('nxVal').textContent = st.nextion ? 'Nextion + Mirror' : 'Browser mirror';
+  document.getElementById('modeTag').textContent = String(st.mode || 'title').toUpperCase();
+
+  const phase = st.phase || 'DAY';
+  const phasePill = document.getElementById('phasePill');
+  phasePill.className = 'pill phase-' + phase;
+  document.getElementById('phaseVal').textContent = phase;
+
+  document.getElementById('turnsVal').textContent = String(st.left ?? 0);
+  document.getElementById('suspVal').textContent = String((st.suspects_left || []).length);
+  document.getElementById('seedVal').textContent = '#' + (st.debug_seed ?? '—');
+}
+
+function pollState() {
+  if (document.hidden) return;
+  fetch('/api/state', { cache: 'no-store' })
+    .then(r => r.ok ? r.json() : null)
+    .then(onState)
+    .catch(() => {});
+}
+pollState();
+setInterval(pollState, 300);
+</script>
+</body>
+</html>

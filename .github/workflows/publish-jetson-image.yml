@@ -1,0 +1,47 @@
+name: Publish Jetson ARM64 Image to GHCR
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "Dockerfile.jetson"
+      - "app/**"
+      - "scripts/**"
+      - ".github/workflows/publish-jetson-image.yml"
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Check disk space
+        run: df -h
+
+      - name: Free extra disk space on runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost || true
+          df -h
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push linux/arm64 CUDA image
+        run: |
+          docker build -f Dockerfile.jetson \
+            -t ghcr.io/mohammedterryjack/oakwood-herobrine:jetson \
+            -t ghcr.io/mohammedterryjack/oakwood-herobrine:latest \
+            .
+          docker push ghcr.io/mohammedterryjack/oakwood-herobrine:jetson
+          docker push ghcr.io/mohammedterryjack/oakwood-herobrine:latest
+          docker inspect --format='{{index .RepoDigests 0}}' ghcr.io/mohammedterryjack/oakwood-herobrine:jetson

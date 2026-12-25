@@ -1,0 +1,290 @@
+"""Comprehensive automated test suite for Oakwood: Herobrine? (Tiny Town).
+
+Uses only Python stdlib unittest (plus PIL/numpy) so it runs both under
+'python3 -m unittest' and 'pytest' with zero extra test dependencies.
+"""
+import io
+import json
+import os
+import sys
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from pathlib import Path
+from unittest import mock
+
+from PIL import Image
+
+APP_DIR = Path(__file__).resolve().parent.parent / "app"
+sys.path.insert(0, str(APP_DIR))
+
+import game as G  # noqa: E402
+import llm  # noqa: E402
+import mystery as M  # noqa: E402
+import nextion  # noqa: E402
+import renderer  # noqa: E402
+import server  # noqa: E402
+
+
+class TestMystery(unittest.TestCase):
+    def test_200_seeds_unique_solvable(self):
+        culprits = set()
+        for seed in range(1, 201):
+            c = M.generate(seed)
+            culprits.add(c.culprit)
+            claims = dict(c.claim)
+            sightings = [(w,) + c.saw(w) for w in M.NPCS]
+            ok = c.consistent_culprits(claims, sightings, [c.omen_place()])
+            self.assertEqual(ok, [c.culprit], f"seed {seed}")
+            steps = c.solution_steps(claims, sightings, [c.omen_place()])
+            self.assertTrue(steps and len(steps) >= 2)
+            self.assertNotEqual(c.lie, c.loc[c.culprit])
+        self.assertEqual(culprits, set(M.NPCS))
+
+    def test_phase_for(self):
+        self.assertEqual(M.phase_for(8), "DAY")
+        self.assertEqual(M.phase_for(6), "DAY")
+        self.assertEqual(M.phase_for(5), "DUSK")
+        self.assertEqual(M.phase_for(3), "DUSK")
+        self.assertEqual(M.phase_for(2), "NIGHT")
+        self.assertEqual(M.phase_for(0), "NIGHT")
+
+
+class TestLLM(unittest.TestCase):
+    def test_faithful_claim_and_seen(self):
+        out_claim = {"reveal": "claim", "claim": "Tower", "known_claim": "Tower"}
+        self.assertTrue(llm._faithful("Last night I was at the Tower.", "barnaby", out_claim))
+        self.assertFalse(llm._faithful("Last night I was at the Library.", "barnaby", out_claim))
+        self.assertFalse(llm._faithful("I was NOT at the Tower.", "barnaby", out_claim))
+        self.assertFalse(llm._faithful("I am Herobrine, at the Tower.", "barnaby", out_claim))
+
+        out_seen = {"reveal": "seen", "saw": ("steve", "Smithy"), "known_claim": "Tower"}
+        self.assertTrue(llm._faithful("I saw Steve at the Smithy!", "alex", out_seen))
+        self.assertFalse(llm._faithful("I saw Normal Steve at the Smithy!", "alex", out_seen))
+        self.assertFalse(llm._faithful("I didn't see Steve at the Smithy.", "alex", out_seen))
+        self.assertFalse(llm._faithful("I saw Alex at the Smithy.", "alex", out_seen))
+
+    def test_faithful_non_reveal_blocks_hallucinated_places(self):
+        out_none = {"reveal": None, "known_claim": "Tower"}
+        self.assertTrue(llm._faithful("Haha, good one detective!", "steve", out_none))
+        self.assertTrue(llm._faithful("Still hanging out near the Tower.", "steve", out_none))
+        self.assertTrue(llm._faithful("That tunnel in the town square is creepy!", "steve", out_none))
+        self.assertFalse(llm._faithful("I was actually at the Library.", "steve", out_none))
+        self.assertFalse(llm._faithful("I went to the bakery for moon pies.", "steve", out_none))
+
+    def test_clip_preserves_revealed_clue(self):
+        outcome = {"reveal": "claim", "claim": "Smithy", "saw": ("alex", "Tower"),
+                   "tactic": "charm", "culprit": False, "closed": False, "slip": False,
+                   "known_claim": "Smithy"}
+        long_reply = ("Oh detective, you are so kind and wonderful and I love talking to you about "
+                      "everything in Oakwood for a very long time! Last night I was at the Smithy.")
+        with mock.patch.object(llm, "_call", return_value=({"emotion": "HAPPY", "reply": long_reply}, {"tok_s": 28.4, "eval_tokens": 35})):
+            res = llm.npc_line("barnaby", "charm", "CHARM: Hi", outcome, [])
+        self.assertEqual(res["source"], "llm")
+        self.assertLessEqual(len(res["reply"]), llm.MAX_REPLY)
+        self.assertIn("smithy", res["reply"].lower())
+        self.assertIn("hrm", res["reply"].lower())
+        self.assertEqual(res["tok_s"], 28.4)
+
+    def test_fallback_on_network_error(self):
+        outcome = {"reveal": "claim", "claim": "Tavern", "saw": ("steve", "Square"),
+                   "tactic": "charm", "culprit": False, "closed": False, "slip": False,
+                   "known_claim": "Tavern"}
+        with mock.patch.object(llm, "_call", side_effect=OSError("connection refused")):
+            res = llm.npc_line("grim", "charm", "CHARM: Hi", outcome, [])
+        self.assertEqual(res["source"], "fallback")
+        self.assertTrue(res["reply"].isupper())
+        self.assertIn("TAVERN", res["reply"])
+
+
+class TestGame(unittest.TestCase):
+    def test_omen_inspection_is_free(self):
+        g = G.Game(seed=42)
+        g.mode = "overworld"
+        left_before = g.left
+        g.inspect_omen("tunnel")
+        self.assertEqual(g.mode, "inspect")
+        self.assertEqual(g.left, left_before)
+        self.assertIn("tunnel", g.omens_found)
+        g.handle_key(" ")
+        self.assertEqual(g.mode, "overworld")
+
+    def test_press_closes_innocent_and_glows_culprit(self):
+        g = G.Game(seed=7)
+        culprit = g.case.culprit
+        innocent = next(n for n in G.NPCS if n != culprit)
+
+        out_c = g._resolve(culprit, "press")
+        self.assertTrue(out_c["glow"])
+        self.assertIn(culprit, g.glow_seen)
+
+        out_i1 = g._resolve(innocent, "press")
+        self.assertFalse(out_i1["closed"])
+        out_i2 = g._resolve(innocent, "press")
+        self.assertTrue(out_i2["closed"])
+        self.assertTrue(g.closed[innocent])
+
+    def test_midnight_flow_and_keyboard_accuse(self):
+        g = G.Game(seed=11)
+        g.mode = "overworld"
+        g.start_conversation("barnaby")
+        g.left = 0
+        g.leave_conversation()
+        self.assertEqual(g.mode, "clues")
+        self.assertTrue(g.midnight)
+
+        g.handle_key("1")
+        self.assertEqual(g.mode, "confirm")
+        self.assertEqual(g.accuse_sel, "barnaby")
+        g.handle_key("Escape")
+        self.assertEqual(g.mode, "clues")
+
+        g.handle_key("Escape")
+        self.assertEqual(g.mode, "ending")
+        self.assertFalse(g.ending["win"])
+        self.assertEqual(g.ending["reason"], "midnight")
+
+    def test_win_and_lose_endings_and_reset(self):
+        g = G.Game(seed=19)
+        culprit = g.case.culprit
+        innocent = next(n for n in G.NPCS if n != culprit)
+
+        g.accuse_sel = culprit
+        g._accuse()
+        self.assertEqual(g.mode, "ending")
+        self.assertTrue(g.ending["win"])
+
+        g.reset(seed=19)
+        self.assertEqual(g.mode, "title")
+        self.assertEqual(g.left, M.TURNS)
+        g.accuse_sel = innocent
+        g._accuse()
+        self.assertEqual(g.mode, "ending")
+        self.assertFalse(g.ending["win"])
+
+    def test_render_all_modes_produces_valid_320x240(self):
+        g = G.Game(seed=23)
+        self.assertEqual(renderer.render(g).size, (320, 240))
+        g.mode = "overworld"
+        self.assertEqual(renderer.render(g).size, (320, 240))
+        g.inspect_omen("pyramid")
+        self.assertEqual(renderer.render(g).size, (320, 240))
+        g.start_conversation("normal_steve")
+        self.assertEqual(renderer.render(g).size, (320, 240))
+        g.mode = "clues"
+        g.midnight = False
+        self.assertEqual(renderer.render(g).size, (320, 240))
+        g.midnight = True
+        self.assertEqual(renderer.render(g).size, (320, 240))
+        g.accuse_sel = "steve"
+        g.mode = "confirm"
+        self.assertEqual(renderer.render(g).size, (320, 240))
+        g._finish(g.case.culprit, "accuse")
+        self.assertEqual(renderer.render(g).size, (320, 240))
+        g._finish(None, "midnight")
+        self.assertEqual(renderer.render(g).size, (320, 240))
+
+
+class TestNextion(unittest.TestCase):
+    def test_2d_rectangles_and_dirty_diff(self):
+        nx = nextion.Nextion(None, None, port="/dev/null")
+        img1 = Image.new("RGB", (320, 240), (10, 20, 30))
+        cur1 = nx.to565(img1)
+        rects1 = nx.encode_rects(cur1, full=True)
+        self.assertEqual(len(rects1), 1)
+        self.assertEqual(rects1[0][:4], (0, 0, 320, 240))
+        nx.prev = cur1
+
+        self.assertEqual(nx.encode_rects(cur1), [])
+
+        img2 = img1.copy()
+        for y in range(10, 20):
+            for x in range(10, 20):
+                img2.putpixel((x, y), (255, 0, 0))
+        cur2 = nx.to565(img2)
+        rects2 = nx.encode_rects(cur2)
+        self.assertTrue(1 <= len(rects2) <= 5)
+
+    def test_touch_packet_parser(self):
+        nx = nextion.Nextion(None, None, port="/dev/null")
+        pkt = bytes([0x67, 0x00, 0xA0, 0x00, 0x78, 0x01]) + nextion.END
+        partial = bytes([0x67, 0x00, 0x10])
+        events, rest = nx.parse(pkt + partial)
+        self.assertEqual(events, [(160, 120, 1)])
+        self.assertEqual(rest, partial)
+
+    def test_headless_fallback_missing_port(self):
+        with mock.patch.dict(os.environ, {"NEXTION_PORT": "/dev/nonexistent_tty_for_test"}):
+            self.assertIsNone(nextion.find_port())
+            self.assertIsNone(nextion.start_if_present(G.Game(1), renderer.render))
+
+
+class TestHTTPServer(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        server.GAME = G.Game(seed=101)
+        cls.srv = server.ReusableThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+        cls.port = cls.srv.server_address[1]
+        cls.base = f"http://127.0.0.1:{cls.port}"
+        cls.thread = threading.Thread(target=cls.srv.serve_forever, daemon=True)
+        cls.thread.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.srv.shutdown()
+        cls.srv.server_close()
+
+    def _get(self, path):
+        with urllib.request.urlopen(self.base + path, timeout=5) as r:
+            return r.status, r.headers.get("Content-Type", ""), r.read()
+
+    def _post(self, path, payload):
+        raw = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
+        req = urllib.request.Request(self.base + path, data=raw,
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=5) as r:
+            return r.status, json.loads(r.read())
+
+    def test_endpoints_and_error_handling(self):
+        code, ct, body = self._get("/")
+        self.assertEqual(code, 200)
+        self.assertIn("text/html", ct)
+        self.assertIn(b"OAKWOOD: HEROBRINE?", body)
+
+        code, ct, body = self._get("/health")
+        self.assertEqual(code, 200)
+        h = json.loads(body)
+        self.assertTrue(h["ok"])
+        self.assertIn("uptime_s", h)
+
+        code, ct, body = self._get("/frame.png?scale=2")
+        self.assertEqual(code, 200)
+        self.assertIn("image/png", ct)
+        im = Image.open(io.BytesIO(body))
+        self.assertEqual(im.size, (640, 480))
+
+        code, st = self._post("/api/key", {"key": " "})
+        self.assertEqual(code, 200)
+        self.assertEqual(st["mode"], "overworld")
+        self.assertIn("telemetry", st)
+
+        code, st = self._post("/api/reset", {"seed": 555})
+        self.assertEqual(code, 200)
+        self.assertEqual(st["debug_seed"], 555)
+
+        with self.assertRaises(urllib.error.HTTPError) as ctx:
+            self._post("/api/reset", {"seed": "not_an_int"})
+        self.assertEqual(ctx.exception.code, 400)
+
+        with self.assertRaises(urllib.error.HTTPError) as ctx:
+            self._post("/api/touch", b"{bad json")
+        self.assertEqual(ctx.exception.code, 400)
+
+        with self.assertRaises(urllib.error.HTTPError) as ctx:
+            self._get("/does-not-exist")
+        self.assertEqual(ctx.exception.code, 404)
+
+
+if __name__ == "__main__":
+    unittest.main()

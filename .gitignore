@@ -1,0 +1,27 @@
+# Large local model weights & vendored build archives (fetched automatically by Dockerfile / Dockerfile.jetson)
+models/
+vendor/
+bin/
+logs/
+demo/
+
+# Python & test caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+
+# Scratch / temporary test logs & patches
+tests/*.log
+tests/llmtest.txt
+tests/patch_*.py
+tests/scratch_*.py
+
+# OS / editor artifacts
+.DS_Store
+*.swp
+*.swo
+.env
+.env.*

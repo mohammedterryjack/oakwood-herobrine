@@ -1,0 +1,690 @@
+{
+  "1.5B_curated": [
+    {
+      "npc": "barnaby",
+      "choice": "Seen anything strange, Barnaby?",
+      "emotion": "SHOCKED",
+      "reply": "Hrmm. Hmm, something doesn't feel right here. This tunnel looks familiar, but the villagers don't seem to..",
+      "choices": [
+        "Thanks, Barnaby. Hrmm indeed.",
+        "Can I trade you a potato?",
+        "Who bought those torches?"
+      ],
+      "latency": 4.13,
+      "source": "llm",
+      "choices_source": "curated",
+      "raw": null
+    },
+    {
+      "npc": "barnaby",
+      "choice": "Who paid you in dirt?",
+      "emotion": "SHOCKED",
+      "reply": "Hrmm. I don't know. Someone gave me dirt to make redstone torches.",
+      "choices": [
+        "Good trade, I suppose.",
+        "64 dirt? What a steal!",
+        "Who was the customer?"
+      ],
+      "latency": 2.77,
+      "source": "llm",
+      "choices_source": "curated",
+      "raw": null
+    },
+    {
+      "npc": "steve",
+      "choice": "What did you see last night?",
+      "emotion": "SHOCKED",
+      "reply": "I saw white eyes in the fog. The figure had sunglasses on its head.",
+      "choices": [
+        "That sounds spooky.",
+        "Maybe it was a fog machine?",
+        "Did it wear sunglasses?"
+      ],
+      "latency": 2.23,
+      "source": "llm",
+      "choices_source": "curated",
+      "raw": null
+    },
+    {
+      "npc": "steve",
+      "choice": "Why are you so jumpy?",
+      "emotion": "NEUTRAL",
+      "reply": "I'm scared of Herobrine. This tunnel is a clue.",
+      "choices": [
+        "We'll solve this together.",
+        "Fight it with a spoon?",
+        "Where were you last night?"
+      ],
+      "latency": 1.81,
+      "source": "llm",
+      "choices_source": "curated",
+      "raw": null
+    },
+    {
+      "npc": "alex",
+      "choice": "What do you make of the tunnel?",
+      "emotion": "NEUTRAL",
+      "reply": "It's not Herobrine, that's for sure. Someone's playing a joke on the town.",
+      "choices": [
+        "Wooden pickaxe, huh?",
+        "Who brings wood to a stone fight?",
+        "Who uses a wooden pickaxe?"
+      ],
+      "latency": 3.69,
+      "source": "llm",
+      "choices_source": "curated",
+      "raw": null
+    },
+    {
+      "npc": "alex",
+      "choice": "What tool dug the tunnel?",
+      "emotion": "NEUTRAL",
+      "reply": "It must've been that wooden pickaxe, plain and simple. No tricks here.",
+      "choices": [
+        "Thanks for the help.",
+        "Ever wired a doorbell?",
+        "Any suspects in mind?"
+      ],
+      "latency": 2.29,
+      "source": "llm",
+      "choices_source": "curated",
+      "raw": null
+    },
+    {
+      "npc": "grim",
+      "choice": "Did you see anyone sneaking?",
+      "emotion": "SHOCKED",
+      "reply": "THE TUNNEL LOOKS LIKE HEROBRINE'S WORK. HE LIKES TO HIDE IN 2X2 PLACES. WHAT WAS THE SAND PYRAMID FOR?",
+      "choices": [
+        "You're a good golem.",
+        "Do golems sneeze flowers?",
+        "What did the sneaker wear?"
+      ],
+      "latency": 4.84,
+      "source": "llm",
+      "choices_source": "curated",
+      "raw": null
+    },
+    {
+      "npc": "normal_steve",
+      "choice": "Are you Herobrine?",
+      "emotion": "HAPPY",
+      "reply": "I'm just a normal guy, detective. No glowing eyes for you!",
+      "choices": [
+        "No worries, just chatting.",
+        "Totally normal pyramid, huh?",
+        "Own a wooden pickaxe?"
+      ],
+      "latency": 2.76,
+      "source": "llm",
+      "choices_source": "curated",
+      "raw": null
+    },
+    {
+      "npc": "normal_steve",
+      "choice": "Why the sunglasses at night?",
+      "emotion": "SHOCKED",
+      "reply": "I've got a secret! I'm wearing sunglasses at night to avoid drawing any more attention to myself. What's yours?",
+      "choices": [
+        "Cool shades, dude.",
+        "Can I borrow your shades?",
+        "What's behind those shades?"
+      ],
+      "latency": 2.35,
+      "source": "llm",
+      "choices_source": "curated",
+      "raw": null
+    },
+    {
+      "npc": "normal_steve",
+      "choice": "Own a wooden pickaxe?",
+      "emotion": "NEUTRAL",
+      "reply": "Yeah, I've got a wooden pickaxe. It's handy for digging up some dirt to pay my friend Barnaby.",
+      "choices": [
+        "Nice to meet you.",
+        "Do normal guys blink white?",
+        "Where were you last night?"
+      ],
+      "latency": 2.8,
+      "source": "llm",
+      "choices_source": "curated",
+      "raw": null
+    }
+  ],
+  "1.5B_llmchoices": [
+    {
+      "npc": "barnaby",
+      "choice": "Seen anything strange, Barnaby?",
+      "emotion": "SHOCKED",
+      "reply": "Hrmm, sounds spooky. Maybe Herobrine's back?",
+      "choices": [
+        "Nothing new, Detective.",
+        "Nothing unusual, I swear.",
+        "Nope, not a peep."
+      ],
+      "latency": 3.55,
+      "source": "llm",
+      "choices_source": "llm",
+      "raw": [
+        "Nothing new, Detective.",
+        "Nothing unusual, I swear.",
+        "Nope, not a peep."
+      ]
+    },
+    {
+      "npc": "barnaby",
+      "choice": "Who paid you in dirt?",
+      "emotion": "NEUTRAL",
+      "reply": "Hrmm. I didn't get paid, just traded for some torches.",
+      "choices": [
+        "Good trade, I suppose.",
+        "64 dirt? What a steal!",
+        "What do you do in the tunnel?"
+      ],
+      "latency": 2.82,
+      "source": "llm",
+      "choices_source": "mixed(1/3)",
+      "raw": [
+        "That's the best story I've ever heard.",
+        "I paid you with a whole stack of my pancakes.",
+        "What do you do in the tunnel?"
+      ]
+    },
+    {
+      "npc": "steve",
+      "choice": "What did you see last night?",
+      "emotion": "SHOCKED",
+      "reply": "I saw a figure with white glowing eyes and sunglasses on its head in the fog.",
+      "choices": [
+        "Nothing special.",
+        "Just the moon and stars.",
+        "That sounds spooky."
+      ],
+      "latency": 3.42,
+      "source": "llm",
+      "choices_source": "mixed(2/3)",
+      "raw": [
+        "Nothing special.",
+        "Just the moon and stars.",
+        "Did Herobrine tunnel through your window?"
+      ]
+    },
+    {
+      "npc": "steve",
+      "choice": "Why are you so jumpy?",
+      "emotion": "SHOCKED",
+      "reply": "I just saw something strange in the fog last night, and Herobrine is said to have those eyes and sunglasses.",
+      "choices": [
+        "I'm just trying to avoid trouble.",
+        "Because I'm a ninja.",
+        "Why do you care?"
+      ],
+      "latency": 2.83,
+      "source": "llm",
+      "choices_source": "llm",
+      "raw": [
+        "I'm just trying to avoid trouble.",
+        "Because I'm a ninja.",
+        "Why do you care?"
+      ]
+    },
+    {
+      "npc": "alex",
+      "choice": "What do you make of the tunnel?",
+      "emotion": "NEUTRAL",
+      "reply": "I found the usual wooden splinters. A noob or a prankster used wood on stone.",
+      "choices": [
+        "I don't know.",
+        "I think it's a rabbit hole.",
+        "Why are you so curious?"
+      ],
+      "latency": 4.53,
+      "source": "llm",
+      "choices_source": "llm",
+      "raw": [
+        "I don't know.",
+        "I think it's a rabbit hole.",
+        "Why are you so curious?"
+      ]
+    },
+    {
+      "npc": "alex",
+      "choice": "What tool dug the tunnel?",
+      "emotion": "NEUTRAL",
+      "reply": "A wooden pickaxe.",
+      "choices": [
+        "A shovel.",
+        "A puppy.",
+        "Did Herobrine build it?"
+      ],
+      "latency": 2.27,
+      "source": "llm",
+      "choices_source": "llm",
+      "raw": [
+        "A shovel.",
+        "A puppy.",
+        "Did Herobrine build it?"
+      ]
+    },
+    {
+      "npc": "grim",
+      "choice": "Did you see anyone sneaking?",
+      "emotion": "HAPPY",
+      "reply": "I SAW A FIGURE WITH GLOWING WHITE EYES, CARRYING A TINY SAND PYRAMID! IT'S LIKE A MYSTERY NOW!",
+      "choices": [
+        "Not this time.",
+        "Just me sneaking.",
+        "You're the last to see me."
+      ],
+      "latency": 3.67,
+      "source": "llm",
+      "choices_source": "llm",
+      "raw": [
+        "Not this time.",
+        "Just me sneaking.",
+        "You're the last to see me."
+      ]
+    },
+    {
+      "npc": "normal_steve",
+      "choice": "Are you Herobrine?",
+      "emotion": "SHOCKED",
+      "reply": "Nah, I just like to pretend sometimes. Like, that tunnel and pyramid must have been some spooky prank.",
+      "choices": [
+        "Nah, just a regular villager.",
+        "I'm just a Steve, you know.",
+        "Is the Herobrine tunnel open today?"
+      ],
+      "latency": 3.77,
+      "source": "llm",
+      "choices_source": "llm",
+      "raw": [
+        "Nah, just a regular villager.",
+        "I'm just a Steve, you know.",
+        "Is the Herobrine tunnel open today?"
+      ]
+    },
+    {
+      "npc": "normal_steve",
+      "choice": "Why the sunglasses at night?",
+      "emotion": "SHOCKED",
+      "reply": "I dunno, they just make me feel cooler at night. Kinda like how you feel when you're around your friends.",
+      "choices": [
+        "So I can read better.",
+        "I'm a ninja",
+        "Herobrine tunnel"
+      ],
+      "latency": 3.12,
+      "source": "llm",
+      "choices_source": "llm",
+      "raw": [
+        "So I can read better.",
+        "I'm a ninja",
+        "Herobrine tunnel"
+      ]
+    },
+    {
+      "npc": "normal_steve",
+      "choice": "Own a wooden pickaxe?",
+      "emotion": "NEUTRAL",
+      "reply": "Yeah, that's my digging tool. Perfect for cracking open old chests or building stuff.",
+      "choices": [
+        "No, I prefer stone ones.",
+        "Why wooden ones? They're so flimsy.",
+        "Where did you find it?"
+      ],
+      "latency": 3.1,
+      "source": "llm",
+      "choices_source": "llm",
+      "raw": [
+        "No, I prefer stone ones.",
+        "Why wooden ones? They're so flimsy.",
+        "Where did you find it?"
+      ]
+    }
+  ],
+  "3B_curated": [
+    {
+      "npc": "barnaby",
+      "choice": "Seen anything strange, Barnaby?",
+      "emotion": "SHOCKED",
+      "reply": "Hrmm. 2x2 tunnel? Pyramid? Herobrine must be back!",
+      "choices": [
+        "Any books about Herobrine?",
+        "Do villagers dream of emeralds?",
+        "Who paid you in dirt?"
+      ],
+      "latency": 5.87,
+      "source": "llm",
+      "choices_source": "curated",
+      "raw": null
+    },
+    {
+      "npc": "barnaby",
+      "choice": "Who paid you in dirt?",
+      "emotion": "SHOCKED",
+      "reply": "Hrmm. 64 blocks of dirt? For redstone torches? Mystery indeed!",
+      "choices": [
+        "Good trade, I suppose.",
+        "64 dirt? What a steal!",
+        "Who was the customer?"
+      ],
+      "latency": 3.61,
+      "source": "llm",
+      "choices_source": "curated",
+      "raw": null
+    },
+    {
+      "npc": "steve",
+      "choice": "What did you see last night?",
+      "emotion": "SHOCKED",
+      "reply": "White eyes in the fog, glasses askew! Must be Herobrine!",
+      "choices": [
+        "That sounds spooky.",
+        "Maybe it was a fog machine?",
+        "Did it wear sunglasses?"
+      ],
+      "latency": 4.15,
+      "source": "llm",
+      "choices_source": "curated",
+      "raw": null
+    },
+    {
+      "npc": "steve",
+      "choice": "Why are you so jumpy?",
+      "emotion": "SHOCKED",
+      "reply": "Herobrine's eyes! Scared, but I'll keep digging!",
+      "choices": [
+        "We'll solve this together.",
+        "Fight it with a spoon?",
+        "Where were you last night?"
+      ],
+      "latency": 3.65,
+      "source": "llm",
+      "choices_source": "curated",
+      "raw": null
+    },
+    {
+      "npc": "alex",
+      "choice": "What do you make of the tunnel?",
+      "emotion": "SHOCKED",
+      "reply": "What a rookie move - Herobrine's not so sneaky after all.",
+      "choices": [
+        "Wooden pickaxe, huh?",
+        "Who brings wood to a stone fight?",
+        "Who uses a wooden pickaxe?"
+      ],
+      "latency": 5.66,
+      "source": "llm",
+      "choices_source": "curated",
+      "raw": null
+    },
+    {
+      "npc": "alex",
+      "choice": "What tool dug the tunnel?",
+      "emotion": "SHOCKED",
+      "reply": "A pickaxe? That's a redstone engineer's dream!",
+      "choices": [
+        "Let's test that theory.",
+        "Maybe Herobrine is a myth?",
+        "Seen anyone suspicious?"
+      ],
+      "latency": 3.0,
+      "source": "llm",
+      "choices_source": "curated",
+      "raw": null
+    },
+    {
+      "npc": "grim",
+      "choice": "Did you see anyone sneaking?",
+      "emotion": "SHOCKED",
+      "reply": "I SAW A VILLAGER WITH GLOWING EYES AND A SAND PYRAMID. COULD BE HEROBRINE.",
+      "choices": [
+        "You're a good golem.",
+        "Do golems sneeze flowers?",
+        "What did the sneaker wear?"
+      ],
+      "latency": 5.84,
+      "source": "llm",
+      "choices_source": "curated",
+      "raw": null
+    },
+    {
+      "npc": "normal_steve",
+      "choice": "Are you Herobrine?",
+      "emotion": "SHOCKED",
+      "reply": "Eh, maybe I just love playing with dirt. No way I'm Herobrine!",
+      "choices": [
+        "No worries, just chatting.",
+        "Totally normal pyramid, huh?",
+        "Own a wooden pickaxe?"
+      ],
+      "latency": 6.38,
+      "source": "llm",
+      "choices_source": "curated",
+      "raw": null
+    },
+    {
+      "npc": "normal_steve",
+      "choice": "Why the sunglasses at night?",
+      "emotion": "SHOCKED",
+      "reply": "Nighttime shadows, not hiding anything! Just like my cool pickaxe!",
+      "choices": [
+        "Cool shades, dude.",
+        "Can I borrow your shades?",
+        "What's behind those shades?"
+      ],
+      "latency": 3.61,
+      "source": "llm",
+      "choices_source": "curated",
+      "raw": null
+    },
+    {
+      "npc": "normal_steve",
+      "choice": "Own a wooden pickaxe?",
+      "emotion": "SHOCKED",
+      "reply": "A pickaxe? I'm a regular guy, not some woodland king!",
+      "choices": [
+        "Nice to meet you.",
+        "Do normal guys blink white?",
+        "Where were you last night?"
+      ],
+      "latency": 4.14,
+      "source": "llm",
+      "choices_source": "curated",
+      "raw": null
+    }
+  ],
+  "3B_llmchoices": [
+    {
+      "npc": "barnaby",
+      "choice": "Seen anything strange, Barnaby?",
+      "emotion": "SHOCKED",
+      "reply": "Hrmm. Strange tunnel, pyramid? Sounds like a Herobrine move!",
+      "choices": [
+        "Curious to hear your thoughts.",
+        "Are you hiding treasure, Barnaby?",
+        "Who does Herobrine dig tunnels for?"
+      ],
+      "latency": 6.51,
+      "source": "llm",
+      "choices_source": "llm",
+      "raw": [
+        "Curious to hear your thoughts.",
+        "Are you hiding treasure, Barnaby?",
+        "Who does Herobrine dig tunnels for?"
+      ]
+    },
+    {
+      "npc": "barnaby",
+      "choice": "Who paid you in dirt?",
+      "emotion": "SHOCKED",
+      "reply": "Hrmm? Redstone torches from a sunglasses-wearer? You must be a sneaky one!",
+      "choices": [
+        "That's a funny story.",
+        "I think dirt paid you.",
+        "Who dug the tunnel?"
+      ],
+      "latency": 5.43,
+      "source": "llm",
+      "choices_source": "llm",
+      "raw": [
+        "That's a funny story.",
+        "I think dirt paid you.",
+        "Who dug the tunnel?"
+      ]
+    },
+    {
+      "npc": "steve",
+      "choice": "What did you see last night?",
+      "emotion": "SHOCKED",
+      "reply": "White eyes in fog, sunglasses peeking! Weird sight!",
+      "choices": [
+        "Just the usual ghost sightings.",
+        "Spooky shapes in the fog.",
+        "Any tunnels you explored?"
+      ],
+      "latency": 4.76,
+      "source": "llm",
+      "choices_source": "llm",
+      "raw": [
+        "Just the usual ghost sightings.",
+        "Spooky shapes in the fog.",
+        "Any tunnels you explored?"
+      ]
+    },
+    {
+      "npc": "steve",
+      "choice": "Why are you so jumpy?",
+      "emotion": "SHOCKED",
+      "reply": "Gave Herobrine a wide berth! No need to worry.",
+      "choices": [
+        "Taking a risk, detective?",
+        "You scared off the pigs!",
+        "Any Herobrine sightings?"
+      ],
+      "latency": 5.39,
+      "source": "llm",
+      "choices_source": "llm",
+      "raw": [
+        "Taking a risk, detective?",
+        "You scared off the pigs!",
+        "Any Herobrine sightings?"
+      ]
+    },
+    {
+      "npc": "alex",
+      "choice": "What do you make of the tunnel?",
+      "emotion": "SHOCKED",
+      "reply": "That's Herobrine's work, I tell you! Wooden tunnel, no sign of magic.",
+      "choices": [
+        "It's probably just a drainage.",
+        "It's a secret Herobrine tunnel!",
+        "Have you heard from him lately?"
+      ],
+      "latency": 7.01,
+      "source": "llm",
+      "choices_source": "llm",
+      "raw": [
+        "It's probably just a drainage.",
+        "It\u2019s a secret Herobrine tunnel!",
+        "Have you heard from him lately?"
+      ]
+    },
+    {
+      "npc": "alex",
+      "choice": "What tool dug the tunnel?",
+      "emotion": "SHOCKED",
+      "reply": "A wooden pickaxe? What a waste of time!",
+      "choices": [
+        "A shovel, of course.",
+        "A toothpick, I think.",
+        "Did you dig it yourself?"
+      ],
+      "latency": 4.47,
+      "source": "llm",
+      "choices_source": "llm",
+      "raw": [
+        "A shovel, of course.",
+        "A toothpick, I think.",
+        "Did you dig it yourself?"
+      ]
+    },
+    {
+      "npc": "grim",
+      "choice": "Did you see anyone sneaking?",
+      "emotion": "SHOCKED",
+      "reply": "I SAW GLOWING WHITE EYES IN THE NIGHT, BUT NO ONE I RECOGNIZED!",
+      "choices": [
+        "That's not very helpful.",
+        "Scurrying shadows?",
+        "Anyone in the tunnel?"
+      ],
+      "latency": 6.09,
+      "source": "llm",
+      "choices_source": "llm",
+      "raw": [
+        "That's not very helpful.",
+        "Scurrying shadows?",
+        "Anyone in the tunnel?"
+      ]
+    },
+    {
+      "npc": "normal_steve",
+      "choice": "Are you Herobrine?",
+      "emotion": "SHOCKED",
+      "reply": "Oh, come on now, not in Oakwood, right? Just a prank, I swear.",
+      "choices": [
+        "Just checking, no worries.",
+        "You look like you're made of coal.",
+        "Why are you sneaking around?"
+      ],
+      "latency": 8.56,
+      "source": "llm",
+      "choices_source": "llm",
+      "raw": [
+        "Just checking, no worries.",
+        "You look like you're made of coal.",
+        "Why are you sneaking around?"
+      ]
+    },
+    {
+      "npc": "normal_steve",
+      "choice": "Why the sunglasses at night?",
+      "emotion": "SHOCKED",
+      "reply": "Just trying to blend in, like a real villager!",
+      "choices": [
+        "Just prefer the shade.",
+        "Night vision, I spy.",
+        "Hiding something?"
+      ],
+      "latency": 4.15,
+      "source": "llm",
+      "choices_source": "llm",
+      "raw": [
+        "Just prefer the shade.",
+        "Night vision, I spy.",
+        "Hiding something?"
+      ]
+    },
+    {
+      "npc": "normal_steve",
+      "choice": "Own a wooden pickaxe?",
+      "emotion": "NEUTRAL",
+      "reply": "Sure do, it's my favorite tool for digging holes!",
+      "choices": [
+        "Any plans for a picnic?",
+        "Do you dig in the woods?",
+        "Got any Herobrine rumors?"
+      ],
+      "latency": 4.36,
+      "source": "llm",
+      "choices_source": "llm",
+      "raw": [
+        "Any plans for a picnic?",
+        "Do you dig in the woods?",
+        "Got any Herobrine rumors?"
+      ]
+    }
+  ]
+}
