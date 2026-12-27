@@ -150,29 +150,58 @@ The browser mirror shows the latest turn's tok/s and latency in the **Speed** pi
 
 ## Deploy on AdmiralOS
 
-`Dockerfile.jetson` follows the [AdmiralOS Jetson Orin CUDA guide](https://docs.admrl.co/core-concepts/jetson-orin-cuda/):
+Anyone can replicate the live setup from the public image. No local build is required.
 
-- `linux/arm64` glibc userspace (`nvcr.io/nvidia/l4t-jetpack:r36.4.0`)
-- `llama-server` built with `GGML_CUDA=ON` (`CMAKE_CUDA_ARCHITECTURES=87`), plus the CUDA runtime libraries (`libcudart`, `libcublas`) and the `Qwen2.5-3B-Instruct-Q4_K_M` GGUF
-- No bundled NVIDIA driver packages. `libcuda.so.1` is injected by AdmiralOS
-- `HEALTHCHECK` against `http://127.0.0.1:8091/health`
+### What you need
 
-### Admiral portal
+- An NVIDIA Jetson Orin Nano (this project uses the Orin Nano Super, 8 GB) running **AdmiralOS**, enrolled in your organisation at [Admiral](https://admrl.co/).
+- A computer or phone on the **same local network** as the Jetson, to open the game in a browser.
+- An Admiral account that can create a configuration and roll it out to a fleet.
+- Optional: a Nextion 2.4" touchscreen on the Jetson UART (see below). The browser mirror works without it.
 
-1. Enrol an NVIDIA Jetson Orin Nano, or another AdmiralOS device with aarch64 and an NVIDIA GPU, in [Admiral](https://admrl.co/).
-2. Create an app from the public `linux/arm64` image `ghcr.io/mohammedterryjack/oakwood-herobrine:jetson`, or build it from `Dockerfile.jetson`.
-3. Deploy with **device isolation disabled** so the CUDA driver is injected:
-   - `isolateDevices: false` (required for Jetson CUDA)
-   - Expose port `8091` (web mirror). Port `8092` (`llama-server`) is optional and only useful for debugging.
-   - Optional: `NEXTION_PORT=/dev/ttyTHS1`, `NEXTION_BAUD=115200`. If no panel answers, the game stays in browser-only mode.
-4. Wait for the rollout health check (`GET /health` on port 8091), then open `http://<device-ip>:8091`.
-5. Confirm the LLM is on the GPU: the HUD pill reads `LLM: Qwen2.5 3B Q4`, and after the first reply the **Speed** pill shows tok/s.
+The image is public, so the device does not need registry credentials:
+
+```
+ghcr.io/mohammedterryjack/oakwood-herobrine:jetson
+```
+
+It is `linux/arm64` and already contains `llama-server` (CUDA), the Qwen2.5-3B-Instruct Q4_K_M model, and the game server. AdmiralOS injects the NVIDIA driver. Leave the configuration **Command** empty so the image entrypoint starts both servers.
+
+### Admiral configuration
+
+1. In Admiral, open **Configs > New Configuration**.
+2. Set the image to `ghcr.io/mohammedterryjack/oakwood-herobrine:jetson`.
+3. Set these fields:
+
+| Field | Value | Why |
+|---|---|---|
+| Image | `ghcr.io/mohammedterryjack/oakwood-herobrine:jetson` | Public `linux/arm64` CUDA image |
+| Desired state | `RUNNING` | Start the game after rollout |
+| Device isolation (`isolateDevices`) | `false` | Required so AdmiralOS injects the Jetson CUDA driver |
+| Published ports | `8091` / `tcp` | Browser mirror and game API |
+| Host network | off (default bridge) | Port publishing is enough |
+| Command | empty | Use the image entrypoint |
+| Environment (optional) | `NEXTION_PORT=/dev/ttyTHS1` and `NEXTION_BAUD=115200` | Only if a Nextion is wired. If no panel answers, the game stays in browser-only mode |
+
+Do not publish `8092`. That port is the internal llama.cpp server.
+
+4. Assign the configuration to the fleet that contains the Jetson, then start a rollout.
+5. Wait until the rollout reports healthy. The image health check calls `GET http://127.0.0.1:8091/health` (start period 120 s, so the first model load can finish). A healthy response looks like `{"ok": true, "llm": true, ...}`.
+6. Find the Jetson's local IP on its Admiral device page, then open:
+
+```
+http://<device-ip>:8091
+```
+
+7. Confirm the model is on the GPU: the HUD pill reads `LLM: Qwen2.5 3B Q4`, and after the first villager reply the **Speed** pill shows tok/s.
+
+Tap the title screen, or press any key, to start.
+
+`Dockerfile.jetson` is the recipe for that image: `linux/arm64` glibc userspace (`nvcr.io/nvidia/l4t-jetpack:r36.4.0`), `llama-server` built with `GGML_CUDA=ON` for SM 8.7, CUDA runtime libraries, and the 3B GGUF. It does not bundle NVIDIA driver packages.
 
 GitHub Actions rebuilds the image on pushes to `main` that change the app, scripts, or `Dockerfile.jetson`. Documentation-only changes do not rebuild it.
 
 ![Oakwood running live on AdmiralOS on a Jetson Orin Nano Super](docs/screenshots/6_admiral_running.png)
-
----
 
 ## Nextion 2.4" UART
 
