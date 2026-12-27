@@ -58,28 +58,9 @@ Built for the [Holiday Pi Bake Off](https://admrl.co/holiday-pi-bake-off) and de
 
 AdmiralOS runs one `linux/arm64` container. Inside it, the Python game server owns the mystery, asks the local llama.cpp server for dialogue, draws the 320×240 frame with Pillow, and optionally paints that frame onto a Nextion panel.
 
-```mermaid
-flowchart LR
-  Admiral["AdmiralOS<br/>Jetson Orin Nano Super"]
-
-  subgraph Container["Container · oakwood-herobrine:jetson"]
-    Server["Python HTTP game server<br/>app/server.py<br/>mystery + faithfulness guard"]
-    LLM["llama.cpp CUDA server<br/>Qwen2.5-3B-Instruct Q4_K_M<br/>:8092"]
-    Render["Pillow 320×240 renderer<br/>app/renderer.py"]
-    NX["Nextion UART driver<br/>app/nextion.py"]
-    Server <-->|"/v1/chat/completions"| LLM
-    Server --> Render
-    Server <--> NX
-  end
-
-  Web["Web UI<br/>browser mirror :8091"]
-  Touch["Nextion 2.4&quot; touchscreen<br/>optional"]
-
-  Admiral -->|deploys| Container
-  Render -->|PNG frames| Web
-  Web -->|touch and keys| Server
-  NX <-->|RGB565 rects + touch| Touch
-```
+<p align="center">
+  <img src="docs/architecture.svg" alt="Oakwood: Herobrine? architecture: AdmiralOS deploys the linux/arm64 container running the Python HTTP server, local llama.cpp CUDA server, Pillow 320×240 renderer, and optional Nextion UART driver, serving the browser mirror and optional touchscreen" width="880">
+</p>
 
 The game server is Python's standard-library `ThreadingHTTPServer`. It has no web-framework dependency.
 
