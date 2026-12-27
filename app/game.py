@@ -9,6 +9,7 @@ Rules
      Day -> Dusk -> Night as the clock runs down.
   3. Every reply is CHARM / PRESS / SILLY (Omori-style emotion leverage).
 """
+import os
 import random
 import threading
 import time
@@ -545,7 +546,13 @@ class Game:
     def _finish(self, accused, reason):
         case = self.case
         win = accused == case.culprit
-        steps = case.solution_steps(dict(case.claim), [(w,) + case.saw(w) for w in NPCS],
+        recorded = []
+        for witness, seen in self.known_seen.items():
+            who, place = seen[0], seen[1]
+            if who == case.culprit:
+                recorded.append((witness, who, place))
+        sightings = recorded if recorded else [(w,) + case.saw(w) for w in NPCS]
+        steps = case.solution_steps(dict(case.claim), sightings,
                                     [case.omen_place()]) or []
         self.ending = {"accused": accused, "win": win, "reason": reason, "left": self.left,
                        "culprit": case.culprit, "lie": case.lie, "real": case.loc[case.culprit],
@@ -718,7 +725,7 @@ class Game:
         with self.lock:
             ptx, pty = self.tile_of_player()
             c = self.conv
-            return {
+            st = {
                 "mode": self.mode,
                 "player": [ptx, pty],
                 "facing": self.facing,
@@ -755,10 +762,12 @@ class Game:
                     "fallback_turns": self.fallback_turns,
                 },
                 "log": self.log[-30:],
-                # debug (tests only; not shown on screen)
+                # debug_seed is the case number shown in the UI.
                 "debug_seed": self.case.seed,
-                "debug_culprit": self.case.culprit,
-                "debug_loc": self.case.loc,
-                "debug_lie": self.case.lie,
                 "midnight": self.midnight,
             }
+            if os.environ.get("OAKWOOD_DEBUG") == "1" or self.mode == "ending":
+                st["debug_culprit"] = self.case.culprit
+                st["debug_loc"] = dict(self.case.loc)
+                st["debug_lie"] = self.case.lie
+            return st

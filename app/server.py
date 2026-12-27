@@ -77,6 +77,26 @@ class ReusableThreadingHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
 
 
+
+def _require_int(data, name):
+    if name not in data:
+        raise ValueError("%s must be an integer" % name)
+    value = data[name]
+    if isinstance(value, bool):
+        raise ValueError("%s must be an integer" % name)
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str):
+        text = value.strip()
+        if text.startswith("-"):
+            digits = text[1:]
+        else:
+            digits = text
+        if digits.isdigit():
+            return int(text)
+    raise ValueError("%s must be an integer" % name)
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -92,7 +112,8 @@ class Handler(BaseHTTPRequestHandler):
         if not cache:
             self.send_header("Cache-Control", "no-store")
         self.end_headers()
-        self.wfile.write(body)
+        if self.command != "HEAD":
+            self.wfile.write(body)
 
     def body_json(self):
         try:
@@ -119,6 +140,9 @@ class Handler(BaseHTTPRequestHandler):
         if NX and NX.running:
             st["nextion_stats"] = dict(NX.stats)
         return st
+
+    def do_HEAD(self):
+        self.do_GET()
 
     def do_GET(self):
         path = self.path.split("?")[0]
@@ -161,15 +185,23 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(400, json.dumps({"error": str(e)}))
         if path == "/api/touch":
             try:
-                GAME.handle_touch(int(d.get("x", -1)), int(d.get("y", -1)))
-            except Exception as e:
+                x = _require_int(d, "x")
+                y = _require_int(d, "y")
+            except ValueError as e:
                 return self.send(400, json.dumps({"error": str(e)}))
+            try:
+                GAME.handle_touch(x, y)
+            except Exception:
+                return self.send(400, json.dumps({"error": "invalid touch"}))
             return self.send(200, json.dumps(self._enriched_state()))
         if path == "/api/key":
+            key = d.get("key")
+            if not isinstance(key, str) or key == "":
+                return self.send(400, json.dumps({"error": "key must be a non-empty string"}))
             try:
-                GAME.handle_key(str(d.get("key", "")))
-            except Exception as e:
-                return self.send(400, json.dumps({"error": str(e)}))
+                GAME.handle_key(key)
+            except Exception:
+                return self.send(400, json.dumps({"error": "invalid key"}))
             return self.send(200, json.dumps(self._enriched_state()))
         if path == "/api/reset":
             seed = d.get("seed")

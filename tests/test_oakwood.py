@@ -286,5 +286,130 @@ class TestHTTPServer(unittest.TestCase):
         self.assertEqual(ctx.exception.code, 404)
 
 
+
+class TestRoughEdgeFixes(unittest.TestCase):
+    def test_win_steps_use_recorded_witness(self):
+        g = G.Game(seed=913957)
+        culprit = g.case.culprit
+        canonical = [w for w in G.NPCS if g.case.saw(w)[0] == culprit]
+        self.assertTrue(canonical)
+        recorded_witness = next(w for w in canonical if w != canonical[0])
+        place = g.case.loc[culprit]
+        g.known_seen[recorded_witness] = (culprit, place)
+        g.accuse_sel = culprit
+        g._accuse()
+        steps = " ".join(g.ending["steps"])
+        self.assertIn(M.NAMES[recorded_witness] + " saw", steps)
+        self.assertNotIn(M.NAMES[canonical[0]] + " saw", steps)
+
+    def test_win_steps_fall_back_to_case_sightings(self):
+        g = G.Game(seed=913957)
+        culprit = g.case.culprit
+        canonical = [w for w in G.NPCS if g.case.saw(w)[0] == culprit]
+        g.accuse_sel = culprit
+        g._accuse()
+        steps = " ".join(g.ending["steps"])
+        self.assertTrue(any(M.NAMES[w] in steps for w in canonical))
+
+    def test_press_fallback_is_not_an_accusation(self):
+        outcome = {"reveal": None, "claim": "Tavern", "saw": ("steve", "Square"),
+                   "tactic": "press", "culprit": False, "closed": False, "slip": False,
+                   "known_claim": None}
+        reply = llm._fallback_v3("grim", outcome)
+        self.assertNotIn("accusing", reply.lower())
+        self.assertNotIn("already told you", reply.lower())
+        self.assertTrue(reply.strip())
+
+    def test_debug_spoilers_hidden_until_ending_or_env(self):
+        g = G.Game(seed=7)
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("OAKWOOD_DEBUG", None)
+            st = g.state()
+            self.assertEqual(st["debug_seed"], 7)
+            self.assertNotIn("debug_culprit", st)
+            self.assertNotIn("debug_loc", st)
+            self.assertNotIn("debug_lie", st)
+            g.accuse_sel = g.case.culprit
+            g._accuse()
+            ended = g.state()
+            self.assertEqual(ended["debug_culprit"], g.case.culprit)
+            self.assertIn("debug_loc", ended)
+            self.assertIn("debug_lie", ended)
+        g.reset(seed=7)
+        with mock.patch.dict(os.environ, {"OAKWOOD_DEBUG": "1"}):
+            st = g.state()
+            self.assertEqual(st["debug_culprit"], g.case.culprit)
+
+
+class TestHTTPFixes(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        server.GAME = G.Game(seed=101)
+        cls.srv = server.ReusableThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+        cls.port = cls.srv.server_address[1]
+        cls.base = f"http://127.0.0.1:{cls.port}"
+        cls.thread = threading.Thread(target=cls.srv.serve_forever, daemon=True)
+        cls.thread.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.srv.shutdown()
+        cls.srv.server_close()
+
+    def _head(self, path):
+        req = urllib.request.Request(self.base + path, method="HEAD")
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                return r.status, r.headers.get("Content-Type", ""), r.read()
+        except urllib.error.HTTPError as e:
+            return e.code, e.headers.get("Content-Type", ""), e.read()
+
+    def _post_error(self, path, payload):
+        raw = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
+        req = urllib.request.Request(self.base + path, data=raw,
+                                     headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                return r.status, json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read())
+
+    def test_head_routes(self):
+        for path, ctype in (("/", "text/html"), ("/health", "application/json"),
+                            ("/api/state", "application/json"), ("/frame.png", "image/png")):
+            code, ct, body = self._head(path)
+            self.assertEqual(code, 200, path)
+            self.assertIn(ctype, ct)
+            self.assertEqual(body, b"")
+        code, ct, body = self._head("/does-not-exist")
+        self.assertEqual(code, 404)
+        self.assertEqual(body, b"")
+
+    def test_clean_validation_errors(self):
+        code, body = self._post_error("/api/touch", {"x": "nope", "y": 1})
+        self.assertEqual(code, 400)
+        self.assertEqual(body["error"], "x must be an integer")
+        self.assertNotIn("invalid literal", body["error"])
+
+        code, body = self._post_error("/api/touch", {"y": 1})
+        self.assertEqual(code, 400)
+        self.assertEqual(body["error"], "x must be an integer")
+
+        code, body = self._post_error("/api/touch", {"x": 1, "y": "nope"})
+        self.assertEqual(code, 400)
+        self.assertEqual(body["error"], "y must be an integer")
+
+        code, body = self._post_error("/api/key", {"key": 12})
+        self.assertEqual(code, 400)
+        self.assertEqual(body["error"], "key must be a non-empty string")
+
+        code, body = self._post_error("/api/key", {})
+        self.assertEqual(code, 400)
+        self.assertEqual(body["error"], "key must be a non-empty string")
+
+        code, body = self._post_error("/api/key", {"key": ""})
+        self.assertEqual(code, 400)
+        self.assertEqual(body["error"], "key must be a non-empty string")
+
 if __name__ == "__main__":
     unittest.main()

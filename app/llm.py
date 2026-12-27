@@ -462,7 +462,7 @@ def _fallback_v3(npc, outcome):
     if fact:
         base = base + " " + fact
     elif not outcome.get("closed") and t == "press" and not outcome["culprit"]:
-        base = "Why are you accusing me? I already told you what I know!"
+        base = "That is a hard question. I would rather talk about something else."
     return base
 
 
