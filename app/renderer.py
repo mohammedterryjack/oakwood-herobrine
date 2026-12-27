@@ -823,6 +823,13 @@ def draw_confirm(img, g, t):
     _small_button(img, (165, 146, 260, 168), "NOT YET", False)
 
 
+# Ending explanation block: text starts at x=14 and must end before the panel
+# border at x=311, leaving a comfortable margin on both sides.
+ENDING_TEXT_X = 14
+ENDING_TEXT_W = 288
+ENDING_TEXT_BOTTOM = 190
+
+
 def draw_ending(img, g, t):
     import game as GM
     import mystery as M
@@ -869,19 +876,33 @@ def draw_ending(img, g, t):
     # explanation block
     y = 114
     steps = e.get("steps") or []
+    # Wrap (never truncate) so long villager names such as "Normal Steve" stay
+    # fully inside the 320 px panel. Lines that already fit keep the old layout.
+    block = []
     if e["win"]:
         for s in steps[:3]:
-            draw_text(img, 14, y, fit(s, 294, 1)[0], INK)
-            y += 11
-        draw_text(img, 14, y + 3, "Patch Notes: Removed Herobrine.", (150, 30, 30))
+            block.extend((ln, INK) for ln in wrap(s, ENDING_TEXT_W))
+        if block:
+            block.append(None)  # small gap before the patch notes
+        block.append(("Patch Notes: Removed Herobrine.", (150, 30, 30)))
     else:
         s = f"{GM.NAMES[culprit]} said '{M.AT[e['lie']]}'"
-        draw_text(img, 14, y, fit(s, 294, 1)[0], INK); y += 11
+        block.extend((ln, INK) for ln in wrap(s, ENDING_TEXT_W))
         s = f"but was really {M.AT[e['real']]}. That was the lie!"
-        draw_text(img, 14, y, fit(s, 294, 1)[0], INK); y += 11
+        block.extend((ln, INK) for ln in wrap(s, ENDING_TEXT_W))
         for s in steps[:2]:
-            draw_text(img, 14, y, fit(s, 294, 1)[0], (90, 90, 104))
-            y += 11
+            block.extend((ln, (90, 90, 104)) for ln in wrap(s, ENDING_TEXT_W))
+    rows = sum(1 for b in block if b is not None)
+    gaps = sum(1 for b in block if b is None)
+    step_h = 11
+    if rows * 11 + gaps * 3 > ENDING_TEXT_BOTTOM - y:
+        step_h = 9  # tighten only if wrapped lines would reach the footer
+    for b in block:
+        if b is None:
+            y += 3
+            continue
+        draw_text(img, ENDING_TEXT_X, y, b[0], b[1])
+        y += step_h
     draw_text(img, 14, 192, f"Case #{e.get('seed', 0)} - PLAY AGAIN for a new mystery", GREY)
     _small_button(img, (100, 212, 220, 234), "PLAY AGAIN", False, (255, 236, 150))
 

@@ -536,5 +536,88 @@ class TestHTTPPolishFixes(unittest.TestCase):
         self.assertIn(b"invalid Content-Length", out)
 
 
+class TestEndingTextFits(unittest.TestCase):
+    """Every ending-screen line must stay inside the 320 px frame with margin."""
+
+    TEXT_COLORS = {(24, 24, 32), (150, 30, 30), (90, 90, 104), (120, 120, 132), (190, 40, 40)}
+    # Panel inner fill runs from x=9 to x=310; keep text at least 6 px inside it.
+    LEFT_MIN = 12
+    RIGHT_MAX = 304
+
+    def _seeds_by_culprit(self):
+        found = {}
+        for seed in range(0, 400):
+            cul = M.generate(seed).culprit
+            found.setdefault(cul, seed)
+            if len(found) == len(G.NPCS):
+                break
+        self.assertEqual(set(found), set(G.NPCS))
+        return found
+
+    def _assert_text_inside(self, img, label):
+        px = img.convert("RGB").load()
+        hits = []
+        for y in range(110, 201):
+            for x in range(320):
+                if px[x, y] in self.TEXT_COLORS:
+                    hits.append(x)
+        self.assertTrue(hits, f"{label}: no ending text found")
+        self.assertGreaterEqual(min(hits), self.LEFT_MIN, f"{label}: text starts at x={min(hits)}")
+        self.assertLessEqual(max(hits), self.RIGHT_MAX, f"{label}: text reaches x={max(hits)}")
+
+    def test_ending_lines_fit_for_every_villager(self):
+        for cul, seed in self._seeds_by_culprit().items():
+            for kind in ("win", "wrong", "midnight"):
+                g = G.Game(seed=seed)
+                self.assertEqual(g.case.culprit, cul)
+                if kind == "win":
+                    g.accuse_sel = cul
+                    g._accuse()
+                elif kind == "wrong":
+                    g.accuse_sel = next(n for n in G.NPCS if n != cul)
+                    g._accuse()
+                else:
+                    g._finish(None, "midnight")
+                img = renderer.render(g)
+                self.assertEqual(img.size, (320, 240))
+                self._assert_text_inside(img, f"{M.NAMES[cul]} {kind} seed {seed}")
+                for step in g.ending["steps"]:
+                    for line in renderer.wrap(step, renderer.ENDING_TEXT_W):
+                        end = renderer.ENDING_TEXT_X + renderer.text_width(line)
+                        self.assertLessEqual(end, self.RIGHT_MAX, f"{step!r} -> {line!r}")
+
+    def test_normal_steve_win_line_is_not_truncated(self):
+        seed = self._seeds_by_culprit()["normal_steve"]
+        g = G.Game(seed=seed)
+        g.accuse_sel = "normal_steve"
+        g._accuse()
+        joined = " ".join(g.ending["steps"])
+        self.assertIn("Normal Steve", joined)
+        self.assertNotIn("..", joined)
+        line = "Normal Steve lied, so Normal Steve is Herobrine."
+        self.assertEqual(renderer.wrap(line, renderer.ENDING_TEXT_W), [line])
+        self.assertLessEqual(14 + renderer.text_width(line), self.RIGHT_MAX)
+
+    def test_overlong_ending_step_wraps_instead_of_clipping(self):
+        g = G.Game(seed=5)
+        g.accuse_sel = g.case.culprit
+        g._accuse()
+        g.ending["steps"] = [
+            "Grim saw Normal Steve at the Smithy,",
+            "but Normal Steve says: in the Square!",
+            "Normal Steve lied, so Normal Steve is Herobrine and the case is closed for good.",
+        ]
+        self._assert_text_inside(renderer.render(g), "wrapped overlong step")
+
+    def test_lowercase_g_is_distinct_from_a(self):
+        import font
+        g_rows = font.GLYPHS["g"]
+        a_rows = font.GLYPHS["a"]
+        self.assertNotEqual(g_rows, a_rows)
+        # The descender curls back to the left, unlike the single-storey 'a'.
+        self.assertEqual(g_rows[-1], ".###.", g_rows)  # descender curls left
+        self.assertIn("Eyes glowed WHITE!", Path(APP_DIR / "renderer.py").read_text())
+
+
 if __name__ == "__main__":
     unittest.main()
