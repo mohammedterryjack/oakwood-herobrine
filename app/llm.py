@@ -217,7 +217,8 @@ _UNI = {
     "–": "-", "—": "-", "…": "...", " ": " ",
 }
 BAD = re.compile(
-    r"(as an ai|\bjson\b|\bsignal\b|\barchetype\b|prompt:|instruction|free_rider|empty_boast|pledge_high)",
+    r"(as an ai|\bjson\b|\bsignal\b|\barchetype\b|prompt:|instruction|free_rider|empty_boast|pledge_high"
+    r"|\bbluffer\b|free[- ]?rider|\bcopycat\b|\bcooperator\b|conditional cooperator|pledge_steady)",
     re.I,
 )
 

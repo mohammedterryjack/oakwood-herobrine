@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<link rel="icon" href="data:," />
 <title>Oakwood: Keep the Beacon Lit</title>
 <style>
   :root {
@@ -165,6 +166,20 @@
   .debrief-box { background: var(--panel-2); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 10px; padding: 12px 14px; margin: 12px 0; }
   .debrief-box .profile-title { font-size: 16px; font-weight: 900; color: var(--gold); margin-bottom: 4px; }
   .debrief-box p { margin: 0; font-size: 14px; line-height: 1.5; color: #e2e8f0; }
+  .lb-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  @media (max-width: 540px) {
+    .lb-table { font-size: 12.5px; }
+    .lb-table th, .lb-table td { padding: 8px 5px; }
+    .lb-table th { letter-spacing: 0.03em; }
+    .lb-table th, .lb-table td { padding-left: 4px; padding-right: 4px; }
+    .lb-table td { white-space: nowrap; }
+    .lb-table td:nth-child(3) { white-space: normal; }
+  }
+  @media (max-width: 340px) {
+    .lb-table { font-size: 11.5px; }
+    .lb-table th { font-size: 9.5px; }
+    .lb-table th, .lb-table td { padding-left: 2px; padding-right: 2px; }
+  }
   .hidden { display: none !important; }
   .err-toast { background: rgba(248,113,113,0.18); border: 1px solid var(--danger); color: #fecaca; padding: 8px 12px; border-radius: 8px; font-size: 13px; margin-bottom: 10px; }
 </style>
@@ -231,10 +246,12 @@
       <div id="goRank" style="font-size:24px;font-weight:900;"></div>
     </div>
     <div class="debrief-box"><div id="goProfileTitle" class="profile-title"></div><p id="goDebriefText"></p></div>
+    <div class="lb-scroll">
     <table class="lb-table">
-      <thead><tr><th>#</th><th>Player</th><th>Hidden Type</th><th>Contributed</th><th>Emeralds</th></tr></thead>
+      <thead><tr><th>#</th><th>Player</th><th>Hidden Type</th><th>Gave</th><th>Emeralds</th></tr></thead>
       <tbody id="lbBody"></tbody>
     </table>
+    </div>
     <button id="playAgainBtn" class="primary-btn">Play Again (New Shuffle)</button>
   </div>
 </div>
@@ -273,9 +290,8 @@ function schedulePoll() {
   }
 }
 function villagerEmotion(v, wards) {
+  // Portraits must not depend on hidden signal tags (that would leak archetypes).
   if (v.called_out || wards === 0) return "SHOCKED";
-  if (wards === 1 && v.signal === "nervous") return "SHOCKED";
-  if (v.signal === "empty_boast") return "HAPPY";
   return "NEUTRAL";
 }
 function render(st) {
@@ -467,8 +483,8 @@ function renderGameOver(st) {
 $("startBtn").addEventListener("click", () => api("/api/start", {}));
 $("submitBtn").addEventListener("click", () => api("/api/contribute", { amount: SELECTED_AMT }));
 $("nextNightBtn").addEventListener("click", () => api("/api/next-night", {}));
-$("playAgainBtn").addEventListener("click", () => api("/api/new-game", { start: true }));
-$("resetBtn").addEventListener("click", () => api("/api/new-game", { start: true }));
+$("playAgainBtn").addEventListener("click", () => { SELECTED_AMT = 2; api("/api/new-game", { start: true }); });
+$("resetBtn").addEventListener("click", () => { SELECTED_AMT = 2; api("/api/new-game", { start: true }); });
 api("/api/state");
 </script>
 </body>

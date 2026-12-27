@@ -445,7 +445,6 @@ class BeaconGame:
                     "role": meta["role"],
                     "wallet": self.wallets[vid],
                     "pledge": self.pledges.get(vid, ""),
-                    "signal": self.signals.get(vid, ""),
                     "history": self.villager_history(vid),
                     "called_out": self.pending_callout == vid,
                 }
@@ -456,7 +455,12 @@ class BeaconGame:
                     item["archetype_desc"] = ARCHETYPE_INFO[arch]["desc"]
                 villagers.append(item)
 
-            last_night = self.history[-1] if self.history else None
+            # Public copies of the night records without the hidden signal tags,
+            # which would otherwise reveal each villager's archetype early.
+            public_history = [
+                {k: v for k, v in h.items() if k != "signals"} for h in self.history
+            ]
+            last_night = public_history[-1] if public_history else None
             out = {
                 "seed": self.seed,
                 "phase": self.phase,
@@ -477,7 +481,7 @@ class BeaconGame:
                 },
                 "villagers": villagers,
                 "last_night": last_night,
-                "history": self.history,
+                "history": public_history,
                 "pledge_source": self.pledge_source,
                 "reveal_reaction": self.reveal_reaction,
                 "llm_busy": self.llm_busy,

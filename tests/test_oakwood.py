@@ -297,7 +297,9 @@ class TestHTTPServerAPI(unittest.TestCase):
         # Play 5 nights via API using Call Out + smart contributions
         for expected_night in range(1, 6):
             self.assertEqual(st["night"], expected_night)
-            suspects = [v for v in st["villagers"] if v["signal"] in ("dodge", "empty_boast")]
+            suspects = [
+                {"id": vid} for vid in G.VILLAGERS if server.GAME.signals[vid] in ("dodge", "empty_boast")
+            ]
             target = suspects[0]["id"] if suspects else st["villagers"][0]["id"]
             code, _, raw = self._req("/api/callout", {"target": target})
             self.assertEqual(code, 200)
@@ -387,6 +389,108 @@ class TestStrategySimulation200Seeds(unittest.TestCase):
         self.assertGreaterEqual(smart_surv, 0.95)
         self.assertGreaterEqual(smart_1st, 0.20)
         self.assertGreaterEqual(smart_top3, 0.85)
+
+
+class TestPlaytestRegressions(unittest.TestCase):
+    def test_public_state_hides_signal_tags_until_gameover(self):
+        g = G.BeaconGame(seed=8)
+        g.start_game()
+        st = g.state()
+        for v in st["villagers"]:
+            self.assertNotIn("signal", v)
+        g.set_callout(next(v for v, a in g.archetypes.items() if a == "free_rider"))
+        g.submit_contribution(2)
+        st = g.state()
+        self.assertTrue(st["history"])
+        for h in st["history"]:
+            self.assertNotIn("signals", h)
+        self.assertNotIn("signals", st["last_night"])
+        # Internal history still keeps the tags for the engine/LLM.
+        self.assertIn("signals", g.history[-1])
+
+    def test_callout_is_reserved_until_submit_and_toggle_is_free(self):
+        g = G.BeaconGame(seed=9)
+        g.start_game()
+        g.wallets[G.PLAYER_ID] = 1
+        self.assertEqual(g.set_callout("alex"), "alex")
+        self.assertEqual(g.wallets[G.PLAYER_ID], 1)
+        self.assertEqual(g.max_player_contribution(), 0)
+        self.assertIsNone(g.set_callout("alex"))
+        self.assertEqual(g.wallets[G.PLAYER_ID], 1)
+        self.assertEqual(g.max_player_contribution(), 1)
+        g.wallets[G.PLAYER_ID] = 0
+        with self.assertRaises(ValueError):
+            g.set_callout("alex")
+        self.assertIsNone(g.pending_callout)
+
+    def test_callout_clamps_when_villager_wallet_below_two(self):
+        g = G.BeaconGame(seed=10)
+        g.start_game()
+        for vid in G.VILLAGERS:
+            g.wallets[vid] = 1
+        base = {vid: g._planned_base_contribution(vid) for vid in G.VILLAGERS}
+        g.set_callout("grim")
+        rec = g.submit_contribution(0)
+        self.assertEqual(rec["contributions"]["grim"], min(4, 1, base["grim"] + 2))
+        self.assertLessEqual(rec["contributions"]["grim"], 1)
+        self.assertEqual(rec["callout_gain"], rec["contributions"]["grim"] - base["grim"])
+
+    def test_double_submit_and_double_advance_do_not_skip(self):
+        g = G.BeaconGame(seed=12)
+        g.start_game()
+        g.submit_contribution(2)
+        with self.assertRaises(ValueError):
+            g.submit_contribution(2)
+        self.assertEqual(len(g.history), 1)
+        if g.phase == "reveal":
+            g.advance_night()
+            with self.assertRaises(ValueError):
+                g.advance_night()
+            self.assertEqual(g.night, 2)
+
+    def test_zero_wards_on_night_five_ends_immediately(self):
+        g = G.BeaconGame(seed=13)
+        g.start_game()
+        g.night = 5
+        g.wards = 1
+        g.submit_contribution(0)
+        # Either the beacon held, or the last ward cracked and the game ended now.
+        if g.history[-1]["ward_cracked"]:
+            self.assertEqual(g.wards, 0)
+            self.assertEqual(g.phase, "gameover")
+        else:
+            self.assertEqual(g.phase, "reveal")
+
+    def test_reset_clears_every_field(self):
+        g = G.BeaconGame(seed=14)
+        g.start_game()
+        g.set_callout("steve")
+        g.submit_contribution(1)
+        g.reveal_reaction = {"speaker": "alex", "text": "old", "source": "llm"}
+        g.debrief = {"text": "old debrief", "source": "llm"}
+        g.reset(seed=15)
+        self.assertEqual(g.phase, "title")
+        self.assertEqual(g.night, 1)
+        self.assertEqual(g.wards, 2)
+        self.assertEqual(g.history, [])
+        self.assertIsNone(g.pending_callout)
+        self.assertEqual(g.player_callouts, [])
+        self.assertEqual(g.reveal_reaction, {"speaker": "", "text": "", "source": "fallback"})
+        self.assertEqual(g.debrief, {"text": "", "source": "fallback"})
+        self.assertFalse(g.llm_busy)
+        for pid in G.ALL_PLAYERS:
+            self.assertEqual(g.wallets[pid], 3)
+            self.assertEqual(g.total_contributed[pid], 0)
+
+    def test_archetype_names_in_llm_output_are_rejected(self):
+        for line in (
+            "I am the Bluffer and I will carry the Beacon.",
+            "As a Free-Rider I keep my emeralds tonight.",
+            "Being a copycat, I match the others tonight.",
+            "I am a cooperator and will pay my share.",
+        ):
+            self.assertEqual(llm._valid_line(line, 120), "")
+        self.assertTrue(llm._valid_line("Hrmm. I will put in my fair share tonight.", 120))
 
 
 if __name__ == "__main__":
