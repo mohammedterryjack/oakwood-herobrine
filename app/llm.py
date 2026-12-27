@@ -121,7 +121,7 @@ FALLBACK_PLEDGES = {
         ],
         "dodge": [
             "My Emeralds are tied up in redstone prototypes. You folks can cover tonight.",
-            "Technically the Beacon only needs twelve—surely five of you can manage.",
+            "Technically the Beacon only needs eleven—surely five of you can manage.",
         ],
         "nervous": [
             "Someone paid zero and the wards are wobbling. Not dumping my stash into a sinkhole.",
@@ -301,11 +301,66 @@ def fallback_pledge(vid, tag, seed=0, night=1):
     return pool[idx]
 
 
+def _uppercase_ratio(text):
+    letters = [c for c in text if c.isalpha()]
+    if not letters:
+        return 0.0
+    return sum(1 for c in letters if c.isupper()) / float(len(letters))
+
+
+def _has_own_name(vid, text):
+    name = G.VILLAGER_META[vid]["name"]
+    if re.search(r"\b" + re.escape(name) + r"\b", text, re.I):
+        return True
+    # "Normal Steve" lines sometimes drop "Normal" and still name the speaker.
+    if vid == "normal_steve" and re.search(r"\bnormal steve\b", text, re.I):
+        return True
+    return False
+
+
+_NARRATION = re.compile(
+    r"\b(claims|claimed|pledges|pledged|guarantees|guaranteed|ensures|ensured|boasts|boasted|says|said)\b",
+    re.I,
+)
+_WILL_MATCH = re.compile(r"\bwill match\b", re.I)
+_FIRST_PERSON_MATCH = re.compile(r"\b(i|we)\s+will match\b", re.I)
+_FIRST_PERSON = re.compile(r"\b(i|i'm|i'll|i've|my|me|we|we're|we'll|our|us)\b", re.I)
+
+
+def valid_pledge(vid, text):
+    """Accept only a short first-person in-character Dusk Pledge; else return ''."""
+    t = _valid_line(text, MAX_PLEDGE_CHARS)
+    if not t:
+        return ""
+    if _has_own_name(vid, t):
+        return ""
+    if _NARRATION.search(t):
+        return ""
+    if _WILL_MATCH.search(t) and not _FIRST_PERSON_MATCH.search(t):
+        return ""
+    if re.search(r"herobrine", t, re.I):
+        return ""
+    # Broken-character address, e.g. "GENTLE IRON GOLEM, WE NEED YOUR HELP!"
+    if re.search(r"\b(iron golem|golem)\b", t, re.I):
+        return ""
+    if not _FIRST_PERSON.search(t):
+        return ""
+    # Grim's persona is warm ALL-CAPS; everyone else must not shout in narration caps.
+    if vid != "grim" and _uppercase_ratio(t) > 0.40:
+        return ""
+    if len(t.split()) > 14:
+        return ""
+    return t
+
+
 def build_pledge_messages(game):
     """Build the single batched prompt for all 5 villagers' Dusk Pledges."""
     last = game.history[-1] if game.history else None
     if last is None:
-        context = f"Night 1 of {G.MAX_NIGHTS}. Wards: {game.wards}/{G.INITIAL_WARDS}. Everyone starts with 3 Emeralds. Beacon needs {G.THRESHOLD}."
+        context = (
+            f"Night 1 of {G.MAX_NIGHTS}. Wards: {game.wards}/{G.INITIAL_WARDS}. "
+            f"Everyone starts with 3 Emeralds. Beacon needs {G.THRESHOLD}."
+        )
     else:
         zeros = [
             "You" if pid == G.PLAYER_ID else G.VILLAGER_META[pid]["name"]
@@ -313,24 +368,41 @@ def build_pledge_messages(game):
             if amt == 0
         ]
         zero_txt = f" Paid 0 last night: {', '.join(zeros)}." if zeros else " Nobody paid 0 last night."
-        ward_txt = " A Ward CRACKED!" if last["ward_cracked"] else f" Beacon held (+{last['bonus']} bonus each)."
+        ward_txt = (
+            " A Ward CRACKED!"
+            if last["ward_cracked"]
+            else f" Beacon held (+{last['bonus']} bonus each)."
+        )
         context = (
             f"Night {game.night} of {G.MAX_NIGHTS}. Wards: {game.wards}/{G.INITIAL_WARDS}. "
             f"Last night total: {last['total']}/{G.THRESHOLD}.{ward_txt}{zero_txt}"
         )
 
+    examples = {
+        "pledge_high": 'Example: "I will put plenty of my Emeralds into the Beacon tonight."',
+        "pledge_steady": 'Example: "I will give my fair share to the Beacon tonight."',
+        "conditional": 'Example: "I am watching the others, and I will match what we all give."',
+        "empty_boast": 'Example: "Relax, I will carry the whole Beacon by myself tonight!"',
+        "dodge": 'Example: "My pouch is empty tonight, so maybe the others can cover it."',
+        "nervous": 'Example: "I am scared of the fog and I might hold my Emeralds back."',
+        "shamed": 'Example: "Fine, you caught me, so I will chip in a little tonight."',
+    }
     lines = []
     for vid in G.VILLAGERS:
         tag = game.signals.get(vid, "pledge_steady")
         instr = SIGNAL_INSTRUCTIONS.get(tag, SIGNAL_INSTRUCTIONS["pledge_steady"])
-        lines.append(f"- {vid}: {PERSONAS[vid]} -> {instr}")
+        lines.append(
+            f"- {vid}: {PERSONAS[vid]} -> {instr} {examples.get(tag, examples['pledge_steady'])}"
+        )
 
     sysmsg = (
         "You write short in-character Dusk Pledges for 5 villagers in Oakwood, a Minecraft-style village "
-        "keeping a Torch Beacon lit (12 Emeralds) against Herobrine's fog. "
+        f"keeping a Torch Beacon lit ({G.THRESHOLD} Emeralds) against Herobrine's fog. "
         "Return a JSON object with keys barnaby, steve, alex, grim, normal_steve. "
-        "Each value MUST be 1 crisp sentence, max 14 words, no numbers or exact Emerald counts, "
-        "and MUST match that villager's assigned attitude and voice. Grim speaks in ALL-CAPS."
+        "Each value MUST be 1 crisp sentence, max 12 words, no numbers or exact Emerald counts, "
+        "and MUST match that villager's assigned attitude and voice. "
+        "Always speak in FIRST PERSON ('I', 'my', 'we'). Never write your own name or describe yourself in third person. "
+        "Never say the Emeralds are for Herobrine. Grim speaks in ALL-CAPS, still in first person."
     )
     usermsg = context + "\nVillagers tonight:\n" + "\n".join(lines)
     return [{"role": "system", "content": sysmsg}, {"role": "user", "content": usermsg}]
@@ -347,15 +419,14 @@ def generate_pledges(game, use_llm=True):
 
     try:
         msgs = build_pledge_messages(game)
-        parsed = _call(msgs, SCHEMA_PLEDGES, max_tokens=220, temperature=0.75, timeout=25)
+        parsed = _call(msgs, SCHEMA_PLEDGES, max_tokens=220, temperature=0.45, timeout=25)
     except Exception:
         return fallbacks, "fallback"
 
     result = {}
     llm_hits = 0
     for vid in G.VILLAGERS:
-        raw = parsed.get(vid, "")
-        valid = _valid_line(raw, MAX_PLEDGE_CHARS)
+        valid = valid_pledge(vid, parsed.get(vid, ""))
         if valid:
             result[vid] = valid
             llm_hits += 1
@@ -409,42 +480,71 @@ def fallback_reveal_reaction(record):
     return {"speaker": speaker, "text": clip(text, MAX_REACTION_CHARS), "source": "fallback"}
 
 
+_FAIL_TONE = re.compile(
+    r"\b(crack|cracked|failed|fails|short|lost|collapse|collapsed|doomed|closer|dark|darker|scared|afraid)\b",
+    re.I,
+)
+_PASS_TONE = re.compile(
+    r"\b(holds|held|saved|safe|retreats|retreated|bright|bravo|hooray|celebrate|thanks|thank)\b",
+    re.I,
+)
+
+
+def valid_reaction(text, record):
+    """Keep a short emotional reaction only if its numbers and tone match the tally."""
+    t = _valid_line(text, MAX_REACTION_CHARS)
+    if not t:
+        return ""
+    allowed = {int(record["total"]), int(record["threshold"]), int(record["bonus"])}
+    for num in re.findall(r"\d+", t):
+        if int(num) not in allowed:
+            return ""
+    if record["passed"]:
+        if _FAIL_TONE.search(t) and not _PASS_TONE.search(t):
+            return ""
+        if re.search(r"\b(ward cracked|beacon failed|fell short)\b", t, re.I):
+            return ""
+    else:
+        if _PASS_TONE.search(t) and not _FAIL_TONE.search(t):
+            return ""
+        if re.search(r"\b(beacon holds|fog retreats|we saved)\b", t, re.I):
+            return ""
+    words = t.split()
+    if len(words) > 16:
+        return ""
+    return t
+
+
 def generate_reveal_reaction(game, record, use_llm=True):
-    """Generate 1 sharp in-character Midnight Reveal reaction referencing exact numbers."""
+    """Generate 1 short in-character Midnight Reveal reaction. Numbers stay in the UI tally."""
     fb = fallback_reveal_reaction(record)
     if not use_llm:
         return fb
 
     speaker = fb["speaker"]
-    tally = ", ".join(
-        f"{'You' if pid == G.PLAYER_ID else G.VILLAGER_META[pid]['name']}:{amt}"
-        for pid, amt in record["contributions"].items()
-    )
-    callout_txt = ""
-    if record["callout"]:
-        cname = G.VILLAGER_META[record["callout"]]["name"]
-        callout_txt = f" Player Called Out {cname} (+{record['callout_gain']} forced)."
-
-    outcome = (
-        f"Beacon HELD ({record['total']}/{G.THRESHOLD}), +{record['bonus']} Emerald bonus each."
-        if record["passed"]
-        else f"Beacon FAILED ({record['total']}/{G.THRESHOLD})! Ward cracked! Wards left: {record['wards_after']}/2."
-    )
+    if record["passed"]:
+        outcome = "The Beacon HELD tonight and Herobrine's fog retreated."
+        mood = "React with relief or pride."
+    else:
+        outcome = "The Beacon FAILED tonight and a Beacon Ward cracked."
+        mood = "React with worry or anger. Do not celebrate."
     sysmsg = (
-        f"You are {PERSONAS[speaker]} in Oakwood. Write ONE sharp 1-sentence reaction (max 20 words) "
-        'to tonight\'s exact Beacon tally. Reference the real numbers or who paid 0. Return JSON {"reaction": "..."}.'
+        f"You are {PERSONAS[speaker]} in Oakwood. Write ONLY a short 6-12 word emotional "
+        "in-character reaction. Use ZERO numbers: the tally beside you already shows every exact number. "
+        "Speak in first person or direct address, never narrate yourself in third person. "
+        'Return JSON {"reaction": "..."}.'
     )
-    usermsg = f"Night {record['night']} reveal. Tally: {tally}. {outcome}{callout_txt}"
+    usermsg = f"Night {record['night']} reveal. {outcome} {mood}"
 
     try:
         parsed = _call(
             [{"role": "system", "content": sysmsg}, {"role": "user", "content": usermsg}],
             SCHEMA_REACTION,
-            max_tokens=70,
-            temperature=0.75,
+            max_tokens=60,
+            temperature=0.5,
             timeout=15,
         )
-        valid = _valid_line(parsed.get("reaction", ""), MAX_REACTION_CHARS)
+        valid = valid_reaction(parsed.get("reaction", ""), record)
         if valid:
             return {"speaker": speaker, "text": valid, "source": "llm"}
     except Exception:
@@ -471,38 +571,83 @@ def fallback_debrief(game):
     return {"text": clip(text, MAX_DEBRIEF_CHARS), "source": "fallback"}
 
 
+def debrief_facts(game):
+    """Exact integers the debrief is allowed to mention."""
+    nights_played = len(game.history)
+    nights_held = sum(1 for h in game.history if h["passed"])
+    return {
+        "nights_survived": nights_held if game.wards > 0 else nights_played,
+        "nights_played": nights_played,
+        "total_given": game.total_contributed[G.PLAYER_ID],
+        "callouts": len(game.player_callouts),
+        "rank": game.player_rank(),
+        "final_wallet": game.wallets[G.PLAYER_ID],
+        "wards": game.wards,
+        "profile": game.strategy_profile()["title"],
+    }
+
+
+def valid_debrief(text, game):
+    """Reject a debrief that invents any number outside the ground-truth set."""
+    t = _valid_line(text, MAX_DEBRIEF_CHARS)
+    if not t:
+        return ""
+    facts = debrief_facts(game)
+    allowed = {
+        facts["nights_survived"],
+        facts["nights_played"],
+        5,
+        facts["total_given"],
+        facts["callouts"],
+        facts["rank"],
+        facts["final_wallet"],
+        facts["wards"],
+        1,
+        2,
+    }
+    for num in re.findall(r"\d+", t):
+        if int(num) not in allowed:
+            return ""
+    sentences = [p for p in re.split(r"[.!?]+", t) if p.strip()]
+    if len(sentences) > 3:
+        return ""
+    return t
+
+
 def generate_debrief(game, use_llm=True):
     """Generate a 2-sentence Game Theory debrief at end of game."""
     fb = fallback_debrief(game)
     if not use_llm:
         return fb
 
-    profile = game.strategy_profile()
-    rank = game.player_rank()
-    contrib = game.total_contributed[G.PLAYER_ID]
-    callouts = len(game.player_callouts)
-    wallet = game.wallets[G.PLAYER_ID]
-    outcome = "Survived all 5 nights" if game.wards > 0 else f"Lost to Herobrine on Night {game.night}"
-
+    facts = debrief_facts(game)
+    outcome = "survived" if game.wards > 0 else "lost to Herobrine"
     sysmsg = (
-        "You are a concise game-theory commentator wrapping up a 5-night Public Goods / Free-Rider game "
-        "in Oakwood. Write exactly 2 crisp sentences (max 42 words total) analyzing the player's strategy "
-        'using their exact stats. Return JSON {"debrief": "..."}.'
+        "You are a concise game-theory commentator wrapping up a Public Goods / Free-Rider game in Oakwood. "
+        "Write 2 short sentences max. Use only the integers given in the summary. "
+        "Do not invent per-night totals, pot sizes, or any other number. "
+        'Return JSON {"debrief": "..."}.'
     )
     usermsg = (
-        f"Outcome: {outcome}. Wards left: {game.wards}/2. Final rank: #{rank}/6. "
-        f"Final wallet: {wallet} Emeralds. Total contributed: {contrib}. Call Outs used: {callouts}. "
-        f"Strategy profile: {profile['title']} ({profile['summary']})."
+        f"outcome: {outcome}\n"
+        f"nights_survived: {facts['nights_survived']}\n"
+        f"nights_played: {facts['nights_played']}\n"
+        f"total_given: {facts['total_given']}\n"
+        f"callouts: {facts['callouts']}\n"
+        f"rank: {facts['rank']}\n"
+        f"final_wallet: {facts['final_wallet']}\n"
+        f"wards: {facts['wards']}\n"
+        f"profile: {facts['profile']}"
     )
     try:
         parsed = _call(
             [{"role": "system", "content": sysmsg}, {"role": "user", "content": usermsg}],
             SCHEMA_DEBRIEF,
             max_tokens=110,
-            temperature=0.7,
+            temperature=0.4,
             timeout=20,
         )
-        valid = _valid_line(parsed.get("debrief", ""), MAX_DEBRIEF_CHARS)
+        valid = valid_debrief(parsed.get("debrief", ""), game)
         if valid:
             return {"text": valid, "source": "llm"}
     except Exception:

@@ -26,8 +26,10 @@ import server  # noqa: E402
 
 class TestPublicGoodsMath(unittest.TestCase):
     def test_compute_bonus_thresholds(self):
-        for total in range(0, 12):
+        self.assertEqual(G.THRESHOLD, 11)
+        for total in range(0, 11):
             self.assertEqual(G.compute_bonus(total), 0)
+        self.assertEqual(G.compute_bonus(11), 2)
         for total in (12, 13, 14, 15):
             self.assertEqual(G.compute_bonus(total), 3)
         for total in (16, 17, 18, 19):
@@ -191,8 +193,8 @@ class TestLLMAirtightLayer(unittest.TestCase):
             "barnaby": "Hrmm. My emeralds are ready for Oakwood's Beacon tonight.",
             "steve": "I am watching the fog and bringing my fair share.",
             "alex": "Let us see what the group puts in first.",
-            "grim": "GRIM WILL KEEP THE BEACON BURNING BRIGHT FOR OAKWOOD.",
-            "normal_steve": "Totally normal guy here, definitely carrying the whole Beacon!",
+            "grim": "I WILL KEEP THE BEACON BURNING BRIGHT FOR OAKWOOD.",
+            "normal_steve": "I am a totally normal guy, definitely carrying the whole Beacon!",
         }
         with mock.patch.object(llm, "_call", return_value=fake):
             pledges, src = llm.generate_pledges(g, use_llm=True)
@@ -227,10 +229,10 @@ class TestLLMAirtightLayer(unittest.TestCase):
         g = G.BeaconGame(seed=31)
         g.start_game()
         rec = g.submit_contribution(0)
-        with mock.patch.object(llm, "_call", return_value={"reaction": "Only 9 emeralds! The fog is right outside!"}):
+        with mock.patch.object(llm, "_call", return_value={"reaction": "The fog is right outside and I am worried!"}):
             react = llm.generate_reveal_reaction(g, rec, use_llm=True)
         self.assertEqual(react["source"], "llm")
-        self.assertIn("9 emeralds", react["text"])
+        self.assertIn("worried", react["text"])
 
         with mock.patch.object(llm, "_call", side_effect=TimeoutError("slow")):
             react_fb = llm.generate_reveal_reaction(g, rec, use_llm=True)
@@ -334,61 +336,99 @@ class TestHTTPServerAPI(unittest.TestCase):
         self.assertEqual(ctx.exception.code, 400)
 
 
-class TestStrategySimulation200Seeds(unittest.TestCase):
-    def _eval(self, policy, n_seeds=200):
+class TestPublicInfoBalance1000Seeds(unittest.TestCase):
+    """Balance checks that may read only public state: history, wards, wallets."""
+
+    def _eval(self, policy, n_seeds=1000):
         surv = first = top3 = 0
+        wallets = 0
         for seed in range(1, n_seeds + 1):
             g = G.BeaconGame(seed=seed)
             g.start_game()
             while g.phase != "gameover":
                 co, amt = policy(g)
-                if co:
+                if co and g.wallets[G.PLAYER_ID] >= G.CALLOUT_COST:
                     g.set_callout(co)
+                amt = max(0, min(int(amt), g.max_player_contribution()))
                 g.submit_contribution(amt)
                 if g.phase == "reveal":
                     g.advance_night()
+            wallets += g.wallets[G.PLAYER_ID]
             if g.wards > 0:
                 surv += 1
-                r = g.player_rank()
-                if r == 1:
+                rank = g.player_rank()
+                if rank == 1:
                     first += 1
-                if r <= 3:
+                if rank <= 3:
                     top3 += 1
-        return surv / n_seeds, first / n_seeds, top3 / n_seeds
+        return {
+            "surv": surv / n_seeds,
+            "first": first / n_seeds,
+            "top3": top3 / n_seeds,
+            "avg": wallets / n_seeds,
+        }
 
-    def test_public_goods_dilemma_balance_across_200_seeds(self):
-        fr_surv, fr_1st, _ = self._eval(lambda g: (None, 0))
-        martyr_surv, martyr_1st, _ = self._eval(
-            lambda g: (None, min(4, g.wallets[G.PLAYER_ID], 3 if g.night == 1 else 4))
-        )
+    def test_public_info_strategies_across_1000_seeds(self):
+        import random
 
-        def smart(g):
+        def always_free_ride(g):
+            return None, 0
+
+        def parasite(g):
+            return None, 2 if g.night == 1 else 0
+
+        def late_betrayer(g):
+            return None, 2 if g.night <= 3 else 0
+
+        def martyr(g):
+            return None, min(4, g.wallets[G.PLAYER_ID], 3 if g.night == 1 else 4)
+
+        def spam(g):
+            rng = random.Random(g.seed * 1000 + g.night)
+            co = rng.choice(list(G.VILLAGERS)) if g.wallets[G.PLAYER_ID] >= 2 else None
+            return co, 1
+
+        def estimated_base(record, vid):
+            amount = record["contributions"][vid]
+            if record["callout"] == vid:
+                amount = max(0, amount - record.get("callout_gain", 0))
+            return amount
+
+        def smart_public(g):
+            """Uses only past contributions, wards, wallets, and night. Never signals or archetypes."""
             co = None
-            if g.wallets[G.PLAYER_ID] >= 1:
-                suspects = [v for v in G.VILLAGERS if g.signals[v] in ("dodge", "empty_boast")]
-                if g.history:
-                    for v in G.VILLAGERS:
-                        if g.history[-1]["contributions"][v] == 0 and v not in suspects:
-                            suspects.append(v)
-                if suspects:
-                    suspects.sort(key=lambda v: (g.wallets[v], 1 if g.signals[v] == "dodge" else 0), reverse=True)
-                    co = suspects[0]
-            avail = g.wallets[G.PLAYER_ID] - (1 if co else 0)
-            want = 2 if g.wards == 1 else (0 if g.night >= 4 else 1)
-            return co, min(4, avail, want)
+            hist = g.history
+            if hist and g.night < 5 and g.wallets[G.PLAYER_ID] >= 2:
+                cands = []
+                for vid in G.VILLAGERS:
+                    bases = [estimated_base(h, vid) for h in hist]
+                    lows = sum(1 for b in bases if b <= 1)
+                    if lows:
+                        cands.append((-g.wallets[vid], -lows, vid))
+                if cands:
+                    cands.sort()
+                    co = cands[0][2]
+            schedule = (2, 2, 1, 1, 1)
+            want = 3 if g.wards == 1 else schedule[g.night - 1]
+            return co, want
 
-        smart_surv, smart_1st, smart_top3 = self._eval(smart)
+        free = self._eval(always_free_ride)
+        para = self._eval(parasite)
+        late = self._eval(late_betrayer)
+        mart = self._eval(martyr)
+        spammer = self._eval(spam)
+        smart = self._eval(smart_public)
 
-        # Free-riding collapses the Beacon
-        self.assertLess(fr_surv, 0.05)
-        self.assertEqual(fr_1st, 0.0)
-        # Pure Martyrs survive often, but rarely finish 1st
-        self.assertGreaterEqual(martyr_surv, 0.45)
-        self.assertLess(martyr_1st, 0.05)
-        # Smart Cooperator + Call Out achieves both high survival and strong win rate
-        self.assertGreaterEqual(smart_surv, 0.95)
-        self.assertGreaterEqual(smart_1st, 0.20)
-        self.assertGreaterEqual(smart_top3, 0.85)
+        self.assertEqual(free["surv"], 0.0)
+        self.assertLess(para["surv"], 0.10)
+        self.assertLess(late["surv"], 0.15)
+        self.assertGreaterEqual(mart["surv"], 0.85)
+        self.assertLess(mart["first"], 0.05)
+        self.assertLess(spammer["surv"], 0.60)
+        self.assertLess(spammer["first"], 0.15)
+        self.assertGreaterEqual(smart["surv"], 0.85)
+        self.assertGreaterEqual(smart["first"], 0.30)
+        self.assertGreaterEqual(smart["top3"], 0.75)
 
 
 class TestPlaytestRegressions(unittest.TestCase):
@@ -491,6 +531,119 @@ class TestPlaytestRegressions(unittest.TestCase):
         ):
             self.assertEqual(llm._valid_line(line, 120), "")
         self.assertTrue(llm._valid_line("Hrmm. I will put in my fair share tonight.", 120))
+
+
+class TestBalanceAndValidationRegressions(unittest.TestCase):
+    def _arch(self, g, name):
+        return next(v for v, a in g.archetypes.items() if a == name)
+
+    def test_caught_freeloader_forfeits_bonus_but_honest_callout_does_not(self):
+        g = G.BeaconGame(seed=21)
+        g.start_game()
+        fr = self._arch(g, "free_rider")
+        base = g._planned_base_contribution(fr)
+        self.assertLessEqual(base, 1)
+        g.set_callout(fr)
+        rec = g.submit_contribution(2)
+        self.assertEqual(rec["callout"], fr)
+        if rec["passed"] and base <= 1:
+            self.assertEqual(rec["punished"], fr)
+            self.assertEqual(rec["bonus_forfeited"], rec["bonus"])
+            # The caught freeloader does not receive the split.
+            paid = rec["contributions"][fr]
+            self.assertEqual(rec["wallets_after"][fr], 3 - paid)
+            self.assertEqual(rec["wallets_after"][G.PLAYER_ID], 3 - 1 - 2 + rec["bonus"])
+
+        g2 = G.BeaconGame(seed=21)
+        g2.start_game()
+        coop = self._arch(g2, "cooperator")
+        base_c = g2._planned_base_contribution(coop)
+        self.assertGreaterEqual(base_c, 2)
+        g2.set_callout(coop)
+        rec2 = g2.submit_contribution(2)
+        self.assertIsNone(rec2["punished"])
+        self.assertEqual(rec2["bonus_forfeited"], 0)
+        if rec2["passed"]:
+            paid = rec2["contributions"][coop]
+            self.assertEqual(rec2["wallets_after"][coop], 3 - paid + rec2["bonus"])
+
+    def test_pledge_validator_rejects_third_person_caps_and_herobrine(self):
+        self.assertEqual(llm.valid_pledge("barnaby", "Barnaby pledges his emeralds tonight."), "")
+        self.assertEqual(llm.valid_pledge("steve", "BOASTFULLY CLAIMS HE WILL CARRY IT"), "")
+        self.assertEqual(llm.valid_pledge("alex", "Tonight my Emeralds are for Herobrine."), "")
+        self.assertEqual(llm.valid_pledge("grim", "GENTLE IRON GOLEM, WE NEED YOUR HELP!"), "")
+        self.assertTrue(llm.valid_pledge("steve", "I will bring my fair share to the Beacon."))
+        self.assertTrue(llm.valid_pledge("grim", "I WILL KEEP THE BEACON BRIGHT TONIGHT."))
+
+    def test_reaction_validator_rejects_bad_numbers_and_wrong_tone(self):
+        g = G.BeaconGame(seed=31)
+        g.start_game()
+        rec = g.submit_contribution(0)
+        self.assertFalse(rec["passed"])
+        self.assertEqual(llm.valid_reaction("Look at those 4 Becons glowing tonight!", rec), "")
+        self.assertEqual(llm.valid_reaction("The Beacon holds and the fog retreats!", rec), "")
+        self.assertTrue(llm.valid_reaction("The fog is right outside and I am worried!", rec))
+
+    def test_debrief_validator_rejects_invented_totals(self):
+        g = G.BeaconGame(seed=4)
+        g.start_game()
+        while g.phase != "gameover":
+            g.submit_contribution(min(2, g.max_player_contribution()))
+            if g.phase == "reveal":
+                g.advance_night()
+        facts = llm.debrief_facts(g)
+        bad = "You gave a full 20 Emeralds each night and finished strong."
+        if 20 not in {
+            facts["nights_survived"], facts["nights_played"], 5, facts["total_given"],
+            facts["callouts"], facts["rank"], facts["final_wallet"], facts["wards"], 1, 2,
+        }:
+            self.assertEqual(llm.valid_debrief(bad, g), "")
+        good = (
+            f"You finished #{facts['rank']} after giving {facts['total_given']} Emeralds. "
+            f"Your profile was steady across the council."
+        )
+        self.assertTrue(llm.valid_debrief(good, g))
+
+
+class TestStrictHTTPValidation(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.srv = server.ReusableThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+        cls.port = cls.srv.server_address[1]
+        cls.base = f"http://127.0.0.1:{cls.port}"
+        cls.thread = threading.Thread(target=cls.srv.serve_forever, daemon=True)
+        cls.thread.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.srv.shutdown()
+        cls.srv.server_close()
+
+    def _post(self, path, payload):
+        data = json.dumps(payload).encode()
+        req = urllib.request.Request(
+            self.base + path, data=data, headers={"Content-Type": "application/json"}
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                return r.status
+        except urllib.error.HTTPError as e:
+            return e.code
+
+    def test_string_and_bool_amounts_are_rejected(self):
+        self.assertEqual(self._post("/api/new-game", {"seed": 3, "start": True}), 200)
+        self.assertEqual(self._post("/api/contribute", {"amount": "2"}), 400)
+        self.assertEqual(self._post("/api/contribute", {"amount": True}), 400)
+        self.assertEqual(self._post("/api/contribute", {"amount": False}), 400)
+        self.assertEqual(self._post("/api/new-game", {"seed": "3", "start": True}), 400)
+        self.assertEqual(self._post("/api/contribute", {"amount": 2}), 200)
+
+    def test_favicon_returns_204(self):
+        for method in ("GET", "HEAD"):
+            req = urllib.request.Request(self.base + "/favicon.ico", method=method)
+            with urllib.request.urlopen(req, timeout=5) as r:
+                self.assertEqual(r.status, 204)
+                self.assertEqual(r.read(), b"")
 
 
 if __name__ == "__main__":

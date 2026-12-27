@@ -33,6 +33,7 @@ _STOP = threading.Event()
 _LLM_CACHE = {"alive": False, "model": "", "checked_at": 0.0}
 _LLM_LOCK = threading.Lock()
 _SPRITE_CACHE = {}
+_SPRITE_LOCK = threading.Lock()
 _GEN_COUNTER = 0
 _GEN_LOCK = threading.Lock()
 
@@ -171,7 +172,8 @@ def _populate_debrief(game_obj):
 
 def _render_sprite_png(name, emotion="NEUTRAL", scale=3, glow=False):
     key = (name, emotion, scale, glow)
-    cached = _SPRITE_CACHE.get(key)
+    with _SPRITE_LOCK:
+        cached = _SPRITE_CACHE.get(key)
     if cached is not None:
         return cached
     from PIL import Image
@@ -186,24 +188,19 @@ def _render_sprite_png(name, emotion="NEUTRAL", scale=3, glow=False):
     buf = io.BytesIO()
     img.save(buf, "PNG", compress_level=1)
     data = buf.getvalue()
-    _SPRITE_CACHE[key] = data
+    with _SPRITE_LOCK:
+        _SPRITE_CACHE[key] = data
     return data
 
 
 def _require_int(data, name):
+    """Accept only a JSON integer. Strings, booleans, and floats are rejected."""
     if name not in data:
         raise ValueError(f"{name} must be an integer")
     value = data[name]
-    if isinstance(value, bool):
+    if isinstance(value, bool) or not isinstance(value, int):
         raise ValueError(f"{name} must be an integer")
-    if isinstance(value, int):
-        return value
-    if isinstance(value, str):
-        text = value.strip()
-        digits = text[1:] if text.startswith("-") else text
-        if digits.isdigit():
-            return int(text)
-    raise ValueError(f"{name} must be an integer")
+    return value
 
 
 class ReusableThreadingHTTPServer(ThreadingHTTPServer):
@@ -263,6 +260,9 @@ class Handler(BaseHTTPRequestHandler):
 
         if path in ("/", "/index.html"):
             return self.send(200, (STATIC / "index.html").read_bytes(), "text/html; charset=utf-8")
+
+        if path == "/favicon.ico":
+            return self.send(204, b"", "image/x-icon")
 
         if path == "/health":
             lc = get_llm_status()

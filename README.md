@@ -30,30 +30,33 @@ Built for the [Holiday Pi Bake Off](https://admrl.co/holiday-pi-bake-off) and de
 ## Rules & Game Theory
 
 1. **Income & Secret Contributions:** Everyone starts Night 1 with **3 Emeralds** and receives **+3 Emeralds** each subsequent night. Each night, all 6 players secretly contribute **0–4 Emeralds** to the Beacon.
-2. **Threshold = 12 Emeralds:**
-   - **Total >= 12:** The Beacon stays bright, Herobrine's fog retreats, and the pot pays a **1.5× public-goods return** split evenly across all 6 players (`floor(total * 1.5 / 6) = total // 4`).
-   - **Total < 12:** No bonus payout, and **1 of 2 Beacon Wards cracks** (darkening town and bringing Herobrine's glowing white eyes closer). At **0 Wards**, Herobrine claims Oakwood and **everyone loses immediately**.
+2. **Threshold = 11 Emeralds:**
+   - **Total >= 11:** The Beacon stays bright, Herobrine's fog retreats, and the pot pays a **1.5× public-goods return** split evenly across all 6 players (`floor(total * 1.5 / 6) = total // 4`).
+   - **Total < 11:** No bonus payout, and **1 of 2 Beacon Wards cracks** (darkening town and bringing Herobrine's glowing white eyes closer). At **0 Wards**, Herobrine claims Oakwood and **everyone loses immediately**.
 3. **5 Hidden Villager Archetypes** (shuffled 1-to-1 each game, revealed at the end):
    - **Cooperator:** Loyal to the Beacon; reliably gives 2–3 Emeralds (4 in a crisis).
    - **Conditional Cooperator (Copycat):** Starts hopeful, then mirrors last night's group average.
    - **Free-Rider:** Pays 0–1 unless Called Out tonight or shamed last night.
    - **Bluffer:** Boasts loudly (`empty_boast`) while paying 0–1.
    - **Cautious:** Pays 2–3 when Oakwood feels safe, but hoards if anyone paid 0 last night or a Ward cracked.
-4. **Call Out (-1 Emerald, Altruistic Punishment):** Before locking in your contribution, you may optionally spend **1 Emerald** to **Call Out** one villager, forcing them to pay **+2 Emeralds** tonight (capped at 4 and their wallet).
+4. **Call Out (-1 Emerald, Altruistic Punishment):** Before locking in your contribution, you may optionally spend **1 Emerald** to **Call Out** one villager, forcing them to pay **+2 Emeralds** tonight (capped at 4 and their wallet). **Call Out (-1 💎): forces +2 tonight; caught freeloaders forfeit tonight's bonus!** A caught freeloader is a Called Out villager whose own planned contribution was 0 or 1. Calling Out an honest contributor (planned 2+) only costs you the 1 Emerald.
 5. **Win Condition:** Survive all 5 nights with at least 1 Ward intact and rank against the 5 villagers by final Emeralds (**1st = Master of Oakwood**, **2nd–3rd = Beacon Keeper**, **4th–6th = Survivor**).
 
-### 200-Seed Strategy Simulation
+### 1,000-Seed Public-Info Strategy Simulation
 
-Verified in `tests/test_oakwood.py` across 200 deterministic seeds:
+Verified in `tests/test_oakwood.py` across 1,000 deterministic seeds. The smart policy reads **only public history** (past contributions, wards, wallets, and night). It never reads hidden signal tags or archetypes.
 
 | Player Strategy | Survival Rate | 1st Place (Gold) | Top 3 (Gold/Silver) | Avg Final Emeralds |
 |---|---:|---:|---:|---:|
-| **Always Free-Ride (0)** | 0.0% (0/200) | 0.0% | 0.0% | 6.00 |
-| **Always Martyr (3–4)** | 54.0% (108/200) | 0.0% | 0.0% | 7.16 |
-| **Mixed / Adaptive** | 32.5% (65/200) | 0.0% | 12.0% | 5.06 |
-| **Smart Cooperator + Call Out** | **100.0% (200/200)** | **26.5%** | **93.0%** | **18.70** |
+| **Always Free-Ride (0)** | 0.0% (0/1000) | 0.0% | 0.0% | 6.00 |
+| **Parasitic Free-Rider (2 on N1, then 0)** | 0.0% (0/1000) | 0.0% | 0.0% | 9.32 |
+| **Late Betrayer (2 on N1–N3, then 0)** | 0.0% (0/1000) | 0.0% | 0.0% | 7.07 |
+| **Always Martyr (3–4)** | 100.0% (1000/1000) | 0.0% | 0.0% | 9.42 |
+| **Call-Out Spammer (random target + pay 1)** | 31.9% (319/1000) | 3.7% | 30.7% | 9.68 |
+| **Smart Public-Info Cooperator + Targeted Call Out** | **100.0% (1000/1000)** | **70.6%** | **89.4%** | **16.95** |
 
-Pure free-riding collapses the Beacon every time; pure martyrdom keeps the town alive more often but always finishes last; reading the Dusk Pledges and targeting Call Outs wins both survival and wealth.
+Pure free-riding collapses the Beacon. Martyrdom saves Oakwood but finishes near the bottom. Blind Call Out spam is mediocre. Watching who paid 0 or 1, then Calling Out the richest of those villagers, both saves the Beacon and can finish 1st. The smart line pays 2 on nights 1–2, then 1 on nights 3–5, raises to 3 if a Ward is already cracked, and skips the costly Call Out on night 5.
+
 
 ---
 
@@ -126,7 +129,7 @@ Uses only Python's standard library plus Pillow (no running LLM or GPU required)
 ├── scripts/
 │   └── entrypoint.sh      Starts llama-server and app/server.py
 ├── tests/
-│   └── test_oakwood.py    Unit, LLM fallback, HTTP API, and 200-seed simulation tests
+│   └── test_oakwood.py    Unit, LLM validator, HTTP API, and 1,000-seed public-info simulation tests
 ├── Dockerfile             Multi-arch CPU build (Pi 5 / amd64)
 ├── Dockerfile.jetson      Jetson Orin Nano CUDA build for AdmiralOS
 └── LICENSE                MIT

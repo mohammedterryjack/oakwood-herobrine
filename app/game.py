@@ -48,10 +48,13 @@ MAX_NIGHTS = 5
 INITIAL_EMERALDS = 3
 NIGHTLY_INCOME = 3
 MAX_CONTRIBUTION = 4
-THRESHOLD = 12
+THRESHOLD = 11
 INITIAL_WARDS = 2
 CALLOUT_COST = 1
 CALLOUT_BOOST = 2
+# Fehr & Gachter (2000) altruistic punishment: a Called Out villager whose
+# own planned contribution was at most this much is a caught freeloader.
+FREERIDER_BASE_MAX = 1
 
 
 def compute_bonus(total):
@@ -258,9 +261,11 @@ class BeaconGame:
 
             contributions = {PLAYER_ID: amount}
             callout_gain = 0
+            base_of_target = None
             for vid in VILLAGERS:
                 base = self._planned_base_contribution(vid)
                 if vid == target:
+                    base_of_target = base
                     forced = min(MAX_CONTRIBUTION, self.wallets[vid], base + CALLOUT_BOOST)
                     callout_gain = forced - base
                     contributions[vid] = forced
@@ -285,8 +290,17 @@ class BeaconGame:
             bonus = compute_bonus(total)
             ward_cracked = False
 
+            # Caught freeloader: Called Out tonight AND their own planned base was <= 1.
+            # They still pay the forced +2, but forfeit tonight's Beacon bonus split.
+            # Calling Out an honest contributor (base >= 2) only costs the caller 1 Emerald.
+            punished = None
+            if target and base_of_target is not None and base_of_target <= FREERIDER_BASE_MAX:
+                punished = target
+
             if passed:
                 for pid in ALL_PLAYERS:
+                    if pid == punished:
+                        continue
                     self.wallets[pid] += bonus
             else:
                 self.wards = max(0, self.wards - 1)
@@ -297,6 +311,8 @@ class BeaconGame:
                 "contributions": contributions,
                 "callout": target,
                 "callout_gain": callout_gain,
+                "punished": punished,
+                "bonus_forfeited": bonus if (punished and passed) else 0,
                 "total": total,
                 "threshold": THRESHOLD,
                 "passed": passed,

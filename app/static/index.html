@@ -207,15 +207,15 @@
     <div class="stat"><div class="stat-k">Night</div><div id="hudNight" class="stat-v">1 / 5</div></div>
     <div class="stat"><div class="stat-k">Beacon Wards</div><div id="hudWards" class="stat-v gold">2 / 2</div></div>
     <div class="stat"><div class="stat-k">Your Emeralds</div><div id="hudWallet" class="stat-v em">3</div></div>
-    <div class="stat"><div class="stat-k">Beacon Goal</div><div id="hudGoal" class="stat-v">12</div></div>
+    <div class="stat"><div class="stat-k">Beacon Goal</div><div id="hudGoal" class="stat-v">11</div></div>
   </div>
   <div id="titleView" class="panel title-card">
     <h1>The Beacon Council</h1>
     <p class="sub">A 5-night <strong>Public Goods &amp; Free-Rider</strong> dilemma in Oakwood. Herobrine's fog closes in every midnight—and someone at the council isn't paying their share.</p>
     <ul class="rules">
-      <li><strong>12 Emeralds to Hold the Fog:</strong> Everyone gets <strong>+3 Emeralds</strong> each night and secretly puts in <strong>0–4</strong>. Hit <strong>12+</strong> for a <strong>1.5× return</strong> split evenly; miss 12 and a <strong>Beacon Ward cracks</strong> (lose both = Herobrine wins).</li>
+      <li><strong>11 Emeralds to Hold the Fog:</strong> Everyone gets <strong>+3 Emeralds</strong> each night and secretly puts in <strong>0–4</strong>. Hit <strong>11+</strong> for a <strong>1.5× return</strong> split evenly; miss 11 and a <strong>Beacon Ward cracks</strong> (lose both = Herobrine wins).</li>
       <li><strong>Read the Live Dusk Pledges:</strong> The 5 villagers hide distinct game-theory types (<em>Cooperator, Copycat, Free-Rider, Bluffer, Cautious</em>). Compare their on-device LLM pledges against their past-night tally.</li>
-      <li><strong>Call Out (-1 Emerald) or Hoard:</strong> Optionally spend 1 Emerald to <strong>Call Out</strong> a villager, forcing them to pay <strong>+2</strong> tonight. Survive all 5 nights and finish with the most Emeralds to claim <strong>Master of Oakwood</strong>.</li>
+      <li><strong>Call Out (-1 💎): forces +2 tonight; caught freeloaders forfeit tonight's bonus!</strong> Optionally spend 1 Emerald to <strong>Call Out</strong> a villager, forcing them to pay <strong>+2</strong> tonight. If their own planned share was 0 or 1, they are a caught freeloader and forfeit tonight's Beacon bonus. Survive all 5 nights and finish with the most Emeralds to claim <strong>Master of Oakwood</strong>.</li>
     </ul>
     <button id="startBtn" class="primary-btn">Enter the Beacon Council</button>
   </div>
@@ -338,7 +338,7 @@ function renderDusk(st) {
       return '<span class="hbadge ' + cls + co + '">N' + h.night + ": " + h.amount + (h.called_out ? "!" : "") + "</span>";
     }).join("");
     const canCall = st.player.can_callout || v.called_out;
-    const btnText = v.called_out ? "Called Out (-1 \uD83D\uDC8E, forces +2) — Cancel" : "Call Out (-1 \uD83D\uDC8E, forces +2 tonight)";
+    const btnText = v.called_out ? "Called Out (-1 \uD83D\uDC8E, forces +2) — Cancel" : "Call Out (-1 \uD83D\uDC8E): forces +2 tonight; caught freeloaders forfeit tonight's bonus!";
     card.innerHTML =
       '<div class="vtop">' +
         '<img class="portrait" src="/sprite/' + v.id + ".png?scale=3&emotion=" + emo + "&glow=" + glow + '" alt="' + esc(v.name) + '" />' +
@@ -386,7 +386,8 @@ function renderReveal(st) {
     const cell = document.createElement("div");
     cell.className = "tally-cell" + (amt === 0 ? " zero" : "");
     const coTag = rec.callout === pid ? (' <span style="color:var(--gold);font-size:11px;">(Called Out +' + rec.callout_gain + ")</span>") : "";
-    cell.innerHTML = "<span>" + names[pid] + coTag + '</span><span class="amt" style="color:' + (amt === 0 ? "var(--danger)" : "var(--emerald)") + '">' + amt + " \uD83D\uDC8E</span>";
+    const punishTag = (rec.punished === pid && rec.bonus_forfeited) ? (' <span style="color:var(--danger);font-size:11px;">(forfeits bonus)</span>') : "";
+    cell.innerHTML = "<span>" + names[pid] + coTag + punishTag + '</span><span class="amt" style="color:' + (amt === 0 ? "var(--danger)" : "var(--emerald)") + '">' + amt + " \uD83D\uDC8E</span>";
     grid.appendChild(cell);
   }
   const react = st.reveal_reaction || {};
