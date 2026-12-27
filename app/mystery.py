@@ -8,7 +8,11 @@ Three simple rules:
      Villagers also saw others; the four map omens (tunnel, dead tree, redstone
      torch, sand pyramid) each reveal where Herobrine really was.
   2. You get 8 actions (talking costs 1, inspecting omens is free) before midnight.
-  3. Each reply is CHARM / PRESS / SILLY and changes the villager's mood.
+  3. Every conversation is a Bayesian Prisoner's Dilemma: 3 Cooperative
+     Innocents reward TRUST with mutual cooperation (+2 clues, -1 Panic),
+     1 Paranoid Innocent (Skeptic) tells the truth but defects on TRUST
+     (-1 extra turn, +1 Panic) and respects PRESS, and 1 Herobrine exploits
+     TRUST (-1 extra turn, +1 Panic, gives a lie) and rattles on PRESS.
 
 Every generated case is checked by a brute-force solver: exactly one villager can
 be the liar, and a short, human-style line of reasoning explains the contradiction.
@@ -58,8 +62,19 @@ class Case:
         om = OMENS[:]
         rng.shuffle(om)
         self.omen_order = om
+        # 1 random innocent is a Paranoid Innocent (Skeptic) who tells the truth
+        # but defects on TRUST, keeping TRUST from being a trivial Herobrine detector.
+        self.skeptic = rng.choice(innocents)
 
     # -------------------------------------------------------------- facts
+    def disposition(self, n):
+        """Bayesian hidden type: 'herobrine', 'skeptic', or 'coop'."""
+        if n == self.culprit:
+            return "herobrine"
+        if n == self.skeptic:
+            return "skeptic"
+        return "coop"
+
     def true_place(self, n):
         return self.loc[n]
 

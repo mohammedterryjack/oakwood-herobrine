@@ -372,13 +372,14 @@ def npc_turn(npc, choice, memory, clues, turn):
 # ==================================================================== v3
 # Structured, ground-truth-faithful dialogue for the procedural mystery.
 
-CHARM_LABEL = {
-    "barnaby": "CHARM: Hrmm, you seem wise, Barnaby.",
-    "steve": "CHARM: You're safe with me, Steve.",
-    "alex": "CHARM: Nice redstone work, Alex!",
-    "grim": "CHARM: You're the best golem, Grim!",
-    "normal_steve": "CHARM: Cool shades, totally normal dude.",
+TRUST_LABEL = {
+    "barnaby": "TRUST: Share a clue with Barnaby.",
+    "steve": "TRUST: Team up & share notes, Steve.",
+    "alex": "TRUST: Swap theories with Alex.",
+    "grim": "TRUST: Offer a flower & share notes.",
+    "normal_steve": "TRUST: Share a tip, totally normal pal.",
 }
+CHARM_LABEL = TRUST_LABEL
 PRESS_LABEL = {
     "barnaby": "PRESS: Where were you last night?",
     "steve": "PRESS: Tell me where you were. Now!",
@@ -437,11 +438,18 @@ def wrap_text(s, width=44):
     return lines
 
 
+MAX_REPLY_BOTH = 132
+
+
 def _fact_sentence(npc, outcome):
-    """The exact fact the NPC must state, if any."""
-    if outcome.get("reveal") == "claim":
+    """The exact fact(s) the NPC must state, if any."""
+    rev = outcome.get("reveal")
+    if rev == "both":
+        who, place = outcome["saw"]
+        return f"Last night I was {_M.AT[outcome['claim']]}, and I saw {NAMES[who]} {_M.AT[place]}."
+    if rev == "claim":
         return f"Last night I was {_M.AT[outcome['claim']]}."
-    if outcome.get("reveal") == "seen":
+    if rev == "seen":
         who, place = outcome["saw"]
         return f"I saw {NAMES[who]} {_M.AT[place]}."
     return ""
@@ -450,11 +458,24 @@ def _fact_sentence(npc, outcome):
 def _fallback_v3(npc, outcome):
     fact = _fact_sentence(npc, outcome)
     t = outcome["tactic"]
+    payoff = outcome.get("payoff")
     if outcome.get("closed"):
         base = "I have had ENOUGH of your questions!"
     elif outcome.get("slip"):
         base = "Wh-what? My eyes? No, no, I was just... uh..."
-    elif t == "charm":
+    elif payoff == "mutual_trust":
+        base = "I trust you too, detective!"
+    elif payoff == "defected":
+        base = "Hmph. I don't trust outsiders easily."
+    elif payoff == "betrayed":
+        base = "Oh, sure, trust me... heh."
+    elif payoff == "press_firm":
+        base = "Fair enough, I respect straight talk."
+    elif outcome.get("screen") == "warm":
+        base = "Ha! You're alright, detective!"
+    elif outcome.get("screen") == "guarded":
+        base = "Hmph. Not in the mood for jokes."
+    elif t in ("trust", "charm"):
         base = "Aw, thanks, detective!"
     elif t == "press":
         base = "Hey, no need to shout!"
@@ -482,39 +503,66 @@ V3_SHOTS = [
 
 
 def build_v3_messages(npc, tactic, label, outcome, memory):
-    role = ("SECRET: you ARE Herobrine in disguise. You lie about where you were, and you "
-            "get nervous when pressed. Never confess outright."
-            if outcome["culprit"] else
-            "You are an innocent villager. You always tell the truth.")
+    disp = outcome.get("disposition") or ("herobrine" if outcome.get("culprit") else "coop")
+    if disp == "herobrine":
+        role = ("SECRET: you ARE Herobrine in disguise. You lie about where you were, and you "
+                "get nervous when pressed. Never confess outright.")
+    elif disp == "skeptic":
+        role = ("You are an innocent villager who ALWAYS tells the truth about last night, "
+                "but you are gruff, paranoid, and suspicious of outsiders trying to be chummy.")
+    else:
+        role = "You are a warm, cooperative innocent villager. You always tell the truth."
     persona = PERSONA[npc].split(" Secret:")[0]
     if npc == "normal_steve" and not outcome["culprit"]:
         persona = ("You are 'Normal Steve', a villager who wears sunglasses and talks like a "
                    "totally normal guy. You are innocent today.")
     lines = [persona, LORE, role]
     fact = _fact_sentence(npc, outcome)
+    payoff = outcome.get("payoff")
+    rev = outcome.get("reveal")
     if outcome.get("closed"):
         instr = "The detective pushed you too hard. You are ANGRY and refuse to talk any more."
-    elif outcome.get("reveal") == "claim":
+    elif rev == "both":
+        key = outcome["claim"]
+        who, place = outcome["saw"]
+        instr = (f"You happily return the detective's trust! State BOTH your alibi in first person "
+                 f'AND your sighting in your own words: "{fact}" You MUST say YOU were at {key} '
+                 f"AND that you saw {NAMES[who]} at {place}. Do not mention any other villager or place.")
+    elif rev == "claim":
         key = outcome["claim"]
         instr = (f"State YOUR alibi clearly in first person (e.g. 'I was {_M.AT[key]}'), in your own "
-                 f"words: \"{fact}\" You MUST say YOU were at {key} and must not mention any other place.")
-    elif outcome.get("reveal") == "seen":
+                 f'words: "{fact}" You MUST say YOU were at {key} and must not mention any other place.')
+    elif rev == "seen":
         who, place = outcome["saw"]
-        instr = (f"Reveal this sighting clearly in your own words: \"{fact}\" Your reply MUST "
-                 f"name \"{NAMES[who]}\" and \"{place}\", and must not mention any other villager or place.")
+        instr = (f'Reveal this sighting clearly in your own words: "{fact}" Your reply MUST '
+                 f'name "{NAMES[who]}" and "{place}", and must not mention any other villager or place.')
     elif tactic == "press":
         instr = "The detective presses you. React, but do not invent new facts about last night."
     else:
         instr = "React in character. Do not invent new facts about where anyone was last night."
+    if payoff == "defected":
+        instr += " You gruffly brush off their offer of trust and stall them while giving only that one grudging fact."
+    elif payoff == "betrayed":
+        instr += " You smile smoothly, exploit their trust, and subtly waste their time while sticking to your alibi."
+    elif payoff == "press_firm":
+        instr += " You respect a direct, no-nonsense detective and answer plainly."
+    elif outcome.get("screen") == "warm":
+        instr += " Laugh warmly so the detective can tell you are friendly and cooperative."
+    elif outcome.get("screen") == "guarded":
+        instr += " React stiffly and guardedly; you do not relax around jokes."
     if outcome.get("slip"):
         instr += " You get flustered and stammer nervously, denying anything is wrong with your eyes."
     if outcome.get("confront"):
         instr += " The detective confronts you with a contradiction in the stories."
-    tone = {"charm": "The detective is being friendly.", "press": "The detective is being pushy.",
-            "silly": "The detective says something silly."}[tactic]
+    tone = {
+        "trust": "The detective extends trust and shares a clue with you.",
+        "charm": "The detective is being friendly.",
+        "press": "The detective is being pushy and firm.",
+        "silly": "The detective says something silly to test your reaction.",
+    }[tactic]
     lines += [tone, instr,
               "Reply as JSON: emotion is your mood, reply = only your spoken words, one or two "
-              "short funny sentences (max 22 words). Never repeat the detective's words."]
+              "short funny sentences (max 24 words). Never repeat the detective's words."]
     msgs = [{"role": "system", "content": "\n".join(lines)}]
     for pc, rep in memory[-2:]:
         msgs.append({"role": "user", "content": pc})
@@ -540,9 +588,18 @@ def _faithful(reply, npc, outcome):
     if _confesses(reply, outcome):
         return False
     low = reply.lower()
-    if outcome.get("reveal") == "claim":
+    rev = outcome.get("reveal")
+    if rev == "both":
+        claim = outcome["claim"]
+        who, place = outcome["saw"]
+        return (claim.lower() in low and place.lower() in low
+                and _mentions(low, NAMES[who])
+                and not _other_place(low, {claim, place})
+                and not _other_person(low, npc, who)
+                and not _negated(low, NAMES[who]))
+    if rev == "claim":
         return outcome["claim"].lower() in low and not _other_place(low, outcome["claim"])
-    if outcome.get("reveal") == "seen":
+    if rev == "seen":
         who, place = outcome["saw"]
         return (place.lower() in low and _mentions(low, NAMES[who])
                 and not _other_place(low, place) and not _other_person(low, npc, who)
@@ -584,11 +641,12 @@ def _negated(low, word):
 
 
 def _other_place(low, place):
+    allowed = {place} if isinstance(place, str) else set(place)
     if INVENTED.search(low):
         return True
-    if _negated(low, place):
+    if any(_negated(low, p) for p in allowed):
         return True
-    return any(p.lower() in low for p in _M.PLACES if p != place)
+    return any(p.lower() in low for p in _M.PLACES if p not in allowed)
 
 
 def _mentions(low, name):
@@ -607,9 +665,16 @@ def _conflicts(reply, npc, outcome):
     low = reply.lower()
     if _confesses(reply, outcome):
         return True
-    if outcome.get("reveal") == "claim":
+    rev = outcome.get("reveal")
+    if rev == "both":
+        claim = outcome["claim"]
+        who, place = outcome["saw"]
+        return (_other_place(low, {claim, place})
+                or _other_person(low, npc, who)
+                or _negated(low, NAMES[who]))
+    if rev == "claim":
         return _other_place(low, outcome["claim"])
-    if outcome.get("reveal") == "seen":
+    if rev == "seen":
         who, place = outcome["saw"]
         return _other_place(low, place) or _other_person(low, npc, who) or _negated(low, NAMES[who])
     return _mentions_unrevealed_place(low, outcome)
@@ -715,7 +780,7 @@ def npc_line(npc, tactic, label, outcome, memory):
         reply = _fallback_v3(npc, outcome)
         source = "fallback"
         result["error"] = str(e)[:200]
-    if outcome.get("reveal") == "claim" and not _clear_self_alibi(reply, tactic):
+    if outcome.get("reveal") in ("claim", "both") and not _clear_self_alibi(reply, tactic):
         # Reply named the place without saying the speaker was there (e.g. "Tavern's buzzing!").
         reply = _append_fact(reply, npc, outcome)
         result["repaired"] = True
@@ -726,10 +791,11 @@ def npc_line(npc, tactic, label, outcome, memory):
         if not outcome.get("reveal") and outcome.get("known_claim"):
             reply += " " + f"Last night I was {_M.AT[outcome['claim']]}."
     reply = fix_voice(npc, reply)
-    clipped = clip(reply, MAX_REPLY)
+    limit = MAX_REPLY_BOTH if outcome.get("reveal") == "both" else MAX_REPLY
+    clipped = clip(reply, limit)
     if outcome.get("reveal") and not _faithful(clipped, npc, outcome):
         # Ensure clipping never cuts off the revealed clue.
-        clipped = clip(fix_voice(npc, _append_fact("", npc, outcome)), MAX_REPLY)
+        clipped = clip(fix_voice(npc, _append_fact("", npc, outcome)), limit)
         result["repaired"] = True
     result.update({"reply": clipped, "source": source})
     if meta.get("tok_s") is not None:

@@ -269,6 +269,7 @@
     <span class="pill"><span class="k">Display</span><span id="nxVal">Browser mirror</span></span>
     <span class="pill" id="phasePill"><span class="k">Phase</span><span id="phaseVal">DAY</span></span>
     <span class="pill"><span class="k">Turns</span><span id="turnsVal">8</span></span>
+        <span class="pill"><span class="k">Panic</span><span id="panicVal">0/3</span></span>
     <span class="pill"><span class="k">Suspects</span><span id="suspVal">5</span></span>
     <span class="pill"><span class="k">Case</span><span id="seedVal">#—</span></span>
   </div>
@@ -652,6 +653,12 @@ function onState(st) {
   document.getElementById('phaseVal').textContent = phase;
 
   document.getElementById('turnsVal').textContent = String(st.left ?? 0);
+        const pv = document.getElementById('panicVal');
+        if (pv) {
+          const p = st.panic ?? 0, mp = st.max_panic ?? 3;
+          pv.textContent = p >= mp ? p + '/' + mp + ' LOCK' : p + '/' + mp;
+          pv.style.color = p >= mp ? '#ff7066' : (p >= 2 ? '#ffb066' : '');
+        }
   document.getElementById('suspVal').textContent = String((st.suspects_left || []).length);
   document.getElementById('seedVal').textContent = '#' + (st.debug_seed ?? '—');
 }

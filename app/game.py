@@ -7,7 +7,8 @@ Rules
      Herobrine really was.
   2. 8 actions until midnight. Each dialogue reply costs 1; inspecting is free.
      Day -> Dusk -> Night as the clock runs down.
-  3. Every reply is CHARM / PRESS / SILLY (Omori-style emotion leverage).
+  3. Bayesian Prisoner's Dilemma: TRUST (cooperate), PRESS/CONFRONT (defect),
+     and SILLY (safe screening probe), with Town Panic (0..3) and Lockdown at 3.
 """
 import os
 import sys
@@ -50,7 +51,8 @@ LEAVE_RECT = (262, 6, 313, 24)
 INSPECT_OK = (110, 170, 210, 194)
 
 SPEED = 84.0  # px per second
-TACTICS = ["charm", "press", "silly"]
+MAX_PANIC = 3
+TACTICS = ["trust", "press", "silly"]
 SILLY_AGAIN = {
     "barnaby": "SILLY: Still trading potatoes for gossip?",
     "steve": "SILLY: Did the chicken come back?",
@@ -95,6 +97,10 @@ class Game:
         self.queued_dir = None
         self.step_t = 0.0
         self.left = M.TURNS
+        self.panic = 0
+        self.tactic_counts = {"trust": 0, "press": 0, "silly": 0, "confront": 0}
+        self.defected_by = set()
+        self.screened = {}
         self.mood = {n: "NEUTRAL" for n in NPCS}
         self.strikes = {n: 0 for n in NPCS}
         self.closed = {n: False for n in NPCS}
@@ -395,21 +401,38 @@ class Game:
             return f"CONFRONT: {short[m]} also says {claim}!"
         return "CONFRONT: Your story doesn't add up!"
 
+    def strategy_profile(self):
+        """Summarize the player's game-theory style for the ending screen."""
+        t = self.tactic_counts["trust"]
+        p = self.tactic_counts["press"] + self.tactic_counts["confront"]
+        s = self.tactic_counts["silly"]
+        if t + p + s == 0:
+            return "Silent Observer"
+        if t >= p + 2 and t >= s:
+            return "Trust Builder"
+        if p >= t + 2 and p >= s:
+            return "Iron Interrogator"
+        if s >= t and s >= p and s >= 2:
+            return "Witty Screener"
+        return "Sharp Strategist"
+
     def choice_labels(self, n):
         ev = self.confront_evidence(n)
         press = self._confront_label(n, ev)
         # Follow-up prompts change once the notebook already has this villager's
         # alibi / sighting, so repeated visits don't show the same three lines.
-        if n in self.known_claim and n in self.known_seen:
-            charm = "CHARM: Anything else you remember?"
+        if self.panic >= MAX_PANIC:
+            trust = "TRUST: Locked (Panic 3/3! Use SILLY)"
+        elif n in self.known_claim and n in self.known_seen:
+            trust = "TRUST: Share notes & calm Oakwood."
         elif n in self.known_claim:
-            charm = "CHARM: And who did you see last night?"
+            trust = "TRUST: Share a clue - who did you see?"
         else:
-            charm = llm.CHARM_LABEL[n]
+            trust = llm.TRUST_LABEL[n]
         silly = llm.SILLY_LABEL[n]
         if self.memory[n]:
             silly = SILLY_AGAIN[n]
-        return [charm, press, silly]
+        return [trust, press, silly]
 
     def start_conversation(self, n):
         self.mode = "dialogue"
@@ -443,6 +466,10 @@ class Game:
         if self.closed[n] or self.left <= 0:
             return
         tactic = TACTICS[idx]
+        if tactic == "trust" and self.panic >= MAX_PANIC:
+            c["flash"] = "PANIC LOCKDOWN! USE SILLY/PRESS"
+            c["flash_until"] = time.time() + 3.0
+            return
         label = c["choices"][idx]
         self._spend()
         outcome = self._resolve(n, tactic)
@@ -470,22 +497,64 @@ class Game:
         threading.Thread(target=work, daemon=True).start()
 
     def _resolve(self, n, tactic):
-        """Apply the tactic to n's mood and decide what they reveal."""
+        """Resolve the Bayesian Prisoner's Dilemma payoff for (n, tactic)."""
         case = self.case
-        culprit = n == case.culprit
-        out = {"tactic": tactic, "culprit": culprit, "reveal": None, "slip": False,
-               "closed": False, "glow": False, "confront": None, "silly_kind": None}
-        if tactic == "charm":
-            self.mood[n] = "HAPPY"
-            self.strikes[n] = 0
-            if n not in self.known_claim:
-                out["reveal"] = "claim"
-            elif n not in self.known_seen:
-                out["reveal"] = "seen"
+        disp = case.disposition(n)
+        culprit = disp == "herobrine"
+        ev = self.confront_evidence(n) if tactic == "press" else None
+        out = {
+            "tactic": tactic, "culprit": culprit, "disposition": disp,
+            "payoff": None, "reveal": None, "slip": False, "closed": False,
+            "glow": False, "confront": ev, "silly_kind": None,
+            "screen": None, "panic_delta": 0, "extra_turn_lost": 0,
+        }
+        panic_delta = 0
+
+        if tactic == "trust":
+            self.tactic_counts["trust"] += 1
+            if disp == "coop":
+                # Mutual Cooperation: 2-for-1 info payoff and calms the town.
+                out["payoff"] = "mutual_trust"
+                self.mood[n] = "HAPPY"
+                self.strikes[n] = 0
+                panic_delta = -1
+                if n not in self.known_claim and n not in self.known_seen:
+                    out["reveal"] = "both"
+                elif n not in self.known_claim:
+                    out["reveal"] = "claim"
+                elif n not in self.known_seen:
+                    out["reveal"] = "seen"
+            elif disp == "skeptic":
+                # Paranoid Innocent defects: truthful single clue, stalls you (-1 turn, +1 Panic).
+                out["payoff"] = "defected"
+                self.mood[n] = "SHOCKED"
+                self.defected_by.add(n)
+                panic_delta = 1
+                if self.left > 0:
+                    self.left = max(0, self.left - 1)
+                    out["extra_turn_lost"] = 1
+                if n not in self.known_claim:
+                    out["reveal"] = "claim"
+                elif n not in self.known_seen:
+                    out["reveal"] = "seen"
+            else:
+                # Herobrine exploits your trust: slick lie, sabotages clock (-1 turn, +1 Panic).
+                out["payoff"] = "betrayed"
+                self.mood[n] = "HAPPY"
+                self.defected_by.add(n)
+                panic_delta = 1
+                if self.left > 0:
+                    self.left = max(0, self.left - 1)
+                    out["extra_turn_lost"] = 1
+                if n not in self.known_claim:
+                    out["reveal"] = "claim"
+                elif n not in self.known_seen:
+                    out["reveal"] = "seen"
+
         elif tactic == "press":
-            ev = self.confront_evidence(n)
-            out["confront"] = ev
-            if culprit:
+            self.tactic_counts["confront" if ev else "press"] += 1
+            if disp == "herobrine":
+                out["payoff"] = "press_hit"
                 self.mood[n] = "ANGRY" if ev else "SHOCKED"
                 out["glow"] = True
                 self.glow_seen.add(n)
@@ -494,52 +563,77 @@ class Game:
                     out["reveal"] = "claim"
                 elif n not in self.known_seen:
                     out["reveal"] = "seen"
+            elif disp == "skeptic":
+                # Paranoid Innocent respects a firm detective: truthful answer, no Panic.
+                out["payoff"] = "press_firm"
+                self.mood[n] = "ANGRY" if ev else "NEUTRAL"
+                if n not in self.known_claim:
+                    out["reveal"] = "claim"
+                elif n not in self.known_seen:
+                    out["reveal"] = "seen"
             else:
+                # Pressing a Cooperative Innocent breaks trust (+1 Panic unless confronting).
+                out["payoff"] = "press_hurt"
                 self.strikes[n] += 1
+                if not ev:
+                    panic_delta = 1
                 if self.strikes[n] >= 2:
                     self.mood[n] = "ANGRY"
                     self.closed[n] = True
                     out["closed"] = True
                 else:
                     self.mood[n] = "SHOCKED" if not ev else "ANGRY"
-                    # First press asks "where were you?" - innocents answer truthfully.
-                    # A second press still shuts them up.
                     if n not in self.known_claim:
                         out["reveal"] = "claim"
                     elif ev and n not in self.known_seen:
                         out["reveal"] = "seen"
-        else:  # silly
+
+        else:  # silly (safe screening probe)
+            self.tactic_counts["silly"] += 1
             r = self.rng.random()
-            if culprit:
+            if self.panic >= 2:
+                panic_delta = -1
+            if disp == "coop":
+                self.screened[n] = "warm"
+                out["screen"] = "warm"
+                out["payoff"] = "screen_warm"
+                out["silly_kind"] = "laugh"
+                self.mood[n] = "HAPPY"
+                self.strikes[n] = 0
                 if r < 0.5:
+                    if n not in self.known_claim:
+                        out["reveal"] = "claim"
+                    elif n not in self.known_seen:
+                        out["reveal"] = "seen"
+            elif disp == "skeptic":
+                self.screened[n] = "guarded"
+                out["screen"] = "guarded"
+                out["payoff"] = "screen_guarded"
+                out["silly_kind"] = "guarded"
+                self.mood[n] = "SHOCKED"
+            else:
+                self.screened[n] = "guarded"
+                out["screen"] = "guarded"
+                out["payoff"] = "screen_guarded"
+                if r < 0.4:
                     out["silly_kind"] = "slip"
                     out["slip"] = True
                     self.mood[n] = "SHOCKED"
                     out["glow"] = True
                     self.glow_seen.add(n)
                 else:
-                    out["silly_kind"] = "joke"
-                    self.mood[n] = "HAPPY"
-                if n not in self.known_claim:
-                    out["reveal"] = "claim"
-                elif out["slip"] and n not in self.known_seen:
-                    out["reveal"] = "seen"
-            else:
-                if r < 0.45:
-                    out["silly_kind"] = "laugh"
-                    self.mood[n] = "HAPPY"
-                    self.strikes[n] = 0
-                    if n not in self.known_claim:
-                        out["reveal"] = "claim"
-                    elif n not in self.known_seen:
-                        out["reveal"] = "seen"
-                elif r < 0.8:
-                    out["silly_kind"] = "joke"
-                    self.mood[n] = self.rng.choice(["NEUTRAL", "HAPPY"])
-                else:
-                    out["silly_kind"] = "weird"
-                    self.mood[n] = "SHOCKED"
-        if out["reveal"] == "claim":
+                    out["silly_kind"] = "guarded"
+                    self.mood[n] = "NEUTRAL"
+
+        old_panic = self.panic
+        self.panic = max(0, min(MAX_PANIC, self.panic + panic_delta))
+        out["panic_delta"] = self.panic - old_panic
+        out["panic"] = self.panic
+
+        if out["reveal"] == "both":
+            self.known_claim[n] = case.claimed_place(n)
+            self.known_seen[n] = case.saw(n)
+        elif out["reveal"] == "claim":
             self.known_claim[n] = case.claimed_place(n)
         elif out["reveal"] == "seen":
             self.known_seen[n] = case.saw(n)
@@ -571,14 +665,43 @@ class Game:
             self.tok_s_samples.append(res["tok_s"])
         self.memory[n].append((label, res["reply"]))
         self.memory[n] = self.memory[n][-3:]
+        payoff = outcome.get("payoff")
         if outcome["closed"]:
             c["flash"] = "REFUSES TO TALK!"
+        elif payoff in ("defected", "betrayed"):
+            if outcome.get("extra_turn_lost"):
+                c["flash"] = "DEFECTED! -1 TURN! PANIC+"
+            else:
+                c["flash"] = "DEFECTED! PANIC+"
+        elif payoff == "mutual_trust":
+            if outcome["reveal"] == "both":
+                c["flash"] = "MUTUAL TRUST! +2 CLUES"
+            elif outcome.get("panic_delta", 0) < 0:
+                c["flash"] = "MUTUAL TRUST! PANIC -1"
+            elif outcome["reveal"] == "claim":
+                c["flash"] = "MUTUAL TRUST! ALIBI"
+            elif outcome["reveal"] == "seen":
+                c["flash"] = "MUTUAL TRUST! SIGHTING"
+            else:
+                c["flash"] = "MUTUAL TRUST!"
+        elif outcome["glow"]:
+            c["flash"] = "EYES FLICKER WHITE!"
+        elif payoff == "press_hurt" and outcome.get("panic_delta", 0) > 0:
+            c["flash"] = "ALIBI NOTED! PANIC+" if outcome["reveal"] == "claim" else "TRUST BROKEN! PANIC+"
+        elif outcome.get("screen"):
+            tag = "SEEMS WARM" if outcome["screen"] == "warm" else "GUARDED"
+            if outcome.get("panic_delta", 0) < 0:
+                c["flash"] = f"PANIC -1! {tag}"
+            elif outcome["reveal"] == "claim":
+                c["flash"] = f"ALIBI! {tag}"
+            elif outcome["reveal"] == "seen":
+                c["flash"] = f"SIGHTING! {tag}"
+            else:
+                c["flash"] = f"READ: {tag}"
         elif outcome["reveal"] == "claim":
             c["flash"] = "ALIBI NOTED!"
         elif outcome["reveal"] == "seen":
             c["flash"] = "SIGHTING NOTED!"
-        elif outcome["glow"]:
-            c["flash"] = "EYES FLICKER WHITE!"
         else:
             c["flash"] = None
         if self.left in (1, 2) and not outcome["closed"]:
@@ -595,6 +718,8 @@ class Game:
                          "reply": res["reply"], "latency": round(res["latency"], 2),
                          "tok_s": res.get("tok_s"), "eval_tokens": res.get("eval_tokens"),
                          "source": res.get("source"), "reveal": outcome["reveal"],
+                         "payoff": payoff, "panic": self.panic,
+                         "extra_turn_lost": outcome.get("extra_turn_lost", 0),
                          "glow": outcome["glow"], "closed": outcome["closed"],
                          "left": self.left, "error": res.get("error")})
 
@@ -621,9 +746,12 @@ class Game:
         steps = case.solution_steps(dict(case.claim), sightings,
                                     [case.omen_place()]) or []
         self.ending = {"accused": accused, "win": win, "reason": reason, "left": self.left,
-                       "culprit": case.culprit, "lie": case.lie, "real": case.loc[case.culprit],
+                       "culprit": case.culprit, "skeptic": case.skeptic,
+                       "lie": case.lie, "real": case.loc[case.culprit],
                        "steps": steps, "seed": case.seed,
-                       "glow": case.culprit in self.glow_seen}
+                       "glow": case.culprit in self.glow_seen,
+                       "panic": self.panic, "style": self.strategy_profile(),
+                       "tactic_counts": dict(self.tactic_counts)}
         self.mode = "ending"
 
     def _accuse(self):
@@ -809,6 +937,11 @@ class Game:
                 "nearby_omen": self.nearby_omen() if self.mode == "overworld" else None,
                 "turns": self.turns,
                 "left": self.left,
+                "panic": self.panic,
+                "max_panic": MAX_PANIC,
+                "tactic_counts": dict(self.tactic_counts),
+                "defected_by": sorted(self.defected_by),
+                "screened": dict(self.screened),
                 "phase": self.phase,
                 "known_claim": dict(self.known_claim),
                 "known_seen": {k: list(v) for k, v in self.known_seen.items()},
@@ -834,6 +967,7 @@ class Game:
             }
             if os.environ.get("OAKWOOD_DEBUG") == "1" or self.mode == "ending":
                 st["debug_culprit"] = self.case.culprit
+                st["debug_skeptic"] = self.case.skeptic
                 st["debug_loc"] = dict(self.case.loc)
                 st["debug_lie"] = self.case.lie
             return st

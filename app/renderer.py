@@ -504,6 +504,41 @@ def _pill(img, x, y, text, fg, right=False):
 
 
 PHASE_COL = {"DAY": (255, 236, 150), "DUSK": (255, 170, 110), "NIGHT": (170, 190, 255)}
+PANIC_COL = [(120, 225, 160), (255, 220, 110), (255, 150, 75), (255, 95, 85)]
+
+
+def _panic_col(panic):
+    return PANIC_COL[max(0, min(len(PANIC_COL) - 1, int(panic)))]
+
+
+def _panic_pips(img, x, y, panic, max_panic=3):
+    d = ImageDraw.Draw(img)
+    col = _panic_col(panic)
+    lbl = "PANIC"
+    draw_text(img, x, y, lbl, col)
+    px0 = x + text_width(lbl) + 4
+    for i in range(max_panic):
+        rx = px0 + i * 7
+        fill = col if i < panic else (42, 46, 68)
+        d.rectangle([rx, y, rx + 5, y + 6], fill=fill, outline=(210, 214, 230))
+    return px0 + max_panic * 7 - x
+
+
+def _panic_pill(img, cx, y, panic, max_panic=3):
+    d = ImageDraw.Draw(img)
+    lbl = "LOCK!" if panic >= max_panic else "PANIC"
+    col = _panic_col(panic)
+    inner_w = text_width(lbl) + 4 + max_panic * 7 - 2
+    bw = inner_w + 8
+    x0 = cx - bw // 2
+    d.rectangle([x0, y, x0 + bw, y + 11], fill=(16, 18, 40))
+    d.rectangle([x0, y, x0 + bw, y + 11], outline=col if panic >= max_panic else WHITE)
+    draw_text(img, x0 + 4, y + 2, lbl, col)
+    px0 = x0 + 4 + text_width(lbl) + 4
+    for i in range(max_panic):
+        rx = px0 + i * 7
+        fill = col if i < panic else (42, 46, 68)
+        d.rectangle([rx, y + 2, rx + 5, y + 8], fill=fill, outline=(200, 206, 224))
 
 
 def draw_overworld(img, g, t):
@@ -571,6 +606,7 @@ def draw_overworld(img, g, t):
     elif g.left == 0:
         clock = "MIDNIGHT"
     _pill(img, 3, 1, clock, (255, 120, 90) if g.left <= 2 else PHASE_COL[g.phase])
+    _panic_pill(img, 168, 1, g.panic, GM.MAX_PANIC)
     found = len(g.known_claim) + len(g.known_seen) + (1 if g.omens_found else 0)
     _pill(img, W - 3, 1, f"NOTES {found}", (255, 230, 140), right=True)
     near = g.nearby_npc()
@@ -659,9 +695,11 @@ def draw_dialogue(img, g, t):
     _emotion_badge(img, 98, 10, c["emotion"])
     clock = f"{g.phase} {g.left} LEFT"
     draw_text(img, GM.LEAVE_RECT[0] - 8 - text_width(clock), 11, clock, PHASE_COL[g.phase])
-    # notebook summary for this villager
+    # notebook summary for this villager + Town Panic pips
     y = 30
-    draw_text(img, 100, y, "NOTEBOOK:", (255, 226, 120)); y += 11
+    draw_text(img, 100, y, "NOTEBOOK:", (255, 226, 120))
+    _panic_pips(img, 226, y, g.panic, GM.MAX_PANIC)
+    y += 11
     if n in g.known_claim:
         s = "Says: " + M.AT[g.known_claim[n]]
     else:
@@ -685,6 +723,12 @@ def draw_dialogue(img, g, t):
         draw_text(img, 100, y, "Won't talk to you.", (240, 120, 110))
     elif g.confront_evidence(n):
         draw_text(img, 100, y, "Story conflicts!", (255, 170, 90))
+    elif n in g.defected_by:
+        draw_text(img, 100, y, "Defected on TRUST!", (255, 165, 90))
+    elif g.screened.get(n) == "warm":
+        draw_text(img, 100, y, "Read: seems warm", (130, 230, 150))
+    elif g.screened.get(n) == "guarded":
+        draw_text(img, 100, y, "Read: guarded", (255, 185, 100))
     _small_button(img, GM.LEAVE_RECT, "LEAVE", g.pressed == "leave")
     _panel(img, 4, 110, 315, 152, (250, 250, 252))
     lines = fit(c["text"], 296, 3)
@@ -702,9 +746,17 @@ def draw_dialogue(img, g, t):
         s = c["flash"]
         bw = text_width(s) + 10
         x0 = 313 - bw
-        d.rectangle([x0, 100, 313, 112], fill=(255, 214, 72))
+        if "DEFECTED" in s or "LOCKDOWN" in s:
+            fbg, ffg = (235, 85, 70), WHITE
+        elif "MUTUAL TRUST" in s:
+            fbg, ffg = (95, 210, 125), INK
+        elif "PANIC -1" in s:
+            fbg, ffg = (120, 210, 235), INK
+        else:
+            fbg, ffg = (255, 214, 72), INK
+        d.rectangle([x0, 100, 313, 112], fill=fbg)
         d.rectangle([x0, 100, 313, 112], outline=INK)
-        draw_text(img, x0 + 5, 103, s, INK)
+        draw_text(img, x0 + 5, 103, s, ffg)
     blocked = g.closed[n] or g.left <= 0
     for i, rect in enumerate(GM.CHOICE_RECTS):
         x0, y0, x1, y1 = rect
@@ -721,12 +773,18 @@ def draw_dialogue(img, g, t):
                 draw_text(img, (W - base_w) // 2, (y0 + y1 - 7) // 2, msg, (255, 236, 150))
             continue
         pressed = g.pressed == f"choice{i}"
-        fill = (255, 236, 150) if pressed else ((200, 200, 206) if blocked else (250, 250, 252))
+        trust_locked = (not blocked) and i == 0 and g.panic >= GM.MAX_PANIC
+        if pressed and not trust_locked:
+            fill = (255, 236, 150)
+        elif blocked or trust_locked:
+            fill = (212, 206, 212) if trust_locked else (200, 200, 206)
+        else:
+            fill = (250, 250, 252)
         d.rectangle([x0, y0, x1, y1], fill=WHITE)
         d.rectangle([x0 + 1, y0 + 1, x1 - 1, y1 - 1], fill=fill)
         d.rectangle([x0 + 2, y0 + 2, x1 - 2, y1 - 2], outline=(8, 8, 12))
         d.rectangle([x0 + 3, y0 + 3, x1 - 3, y1 - 3], fill=fill)
-        draw_text(img, x0 + 8, (y0 + y1 - 7) // 2, f"[{i + 1}]", (180, 60, 40))
+        draw_text(img, x0 + 8, (y0 + y1 - 7) // 2, f"[{i + 1}]", (140, 80, 80) if trust_locked else (180, 60, 40))
         if blocked:
             if i == 1:
                 msg = "They won't talk any more. LEAVE." if g.closed[n] else "Midnight! LEAVE."
@@ -736,8 +794,10 @@ def draw_dialogue(img, g, t):
             lab = c["choices"][i]
             tag, _, rest = lab.partition(": ")
             ty = (y0 + y1 - 7) // 2
-            draw_text(img, x0 + 30, ty, tag, TACTIC_COL[i])
-            draw_text(img, x0 + 30 + text_width(tag + ": "), ty, fit(rest, 270 - text_width(tag + ": "), 1)[0], INK)
+            tag_col = (165, 65, 65) if trust_locked else TACTIC_COL[i]
+            body_col = (95, 75, 80) if trust_locked else INK
+            draw_text(img, x0 + 30, ty, tag, tag_col)
+            draw_text(img, x0 + 30 + text_width(tag + ": "), ty, fit(rest, 270 - text_width(tag + ": "), 1)[0], body_col)
 
 
 SHORT = {"barnaby": "Barnaby", "steve": "Steve", "alex": "Alex", "grim": "Grim", "normal_steve": "N.Steve"}
@@ -752,8 +812,11 @@ def draw_clues(img, g, t):
     d = ImageDraw.Draw(img)
     _panel(img, 4, 4, 315, 156, (250, 250, 252))
     draw_text(img, 12, 9, "DETECTIVE NOTEBOOK", INK)
+    ptxt = f"PANIC {g.panic}/{GM.MAX_PANIC}"
+    pcol = (50, 130, 80) if g.panic == 0 else ((170, 110, 20) if g.panic < GM.MAX_PANIC else (190, 40, 40))
+    draw_text(img, 130, 9, ptxt, pcol)
     clock = f"{g.phase} {g.left} LEFT"
-    draw_text(img, 254 - text_width(clock), 9, clock, (120, 80, 40))
+    draw_text(img, 256 - text_width(clock), 9, clock, (120, 80, 40))
     if g.midnight:
         _small_button(img, (262, 4, 313, 20), "GIVE UP", False, (255, 210, 200))
     else:
@@ -790,6 +853,8 @@ def draw_clues(img, g, t):
             draw_text(img, 232, y, "eyes!", (120, 60, 170))
         if g.closed[n]:
             draw_text(img, 262, y, "mute", (180, 60, 40))
+        if n in g.defected_by:
+            draw_text(img, 288, y, "def!", (195, 95, 25))
     y = 34 + 5 * 12 + 2
     d.line([(12, y), (306, y)], fill=(170, 170, 180))
     y += 4
@@ -811,13 +876,13 @@ def draw_clues(img, g, t):
         if len(left) < 5:
             s = "Still possible: " + ", ".join(SHORT[n] for n in left)
         else:
-            s = "Charm villagers to learn alibis. Find the lie!"
+            s = "Trust cooperators, press suspects. Find the lie!"
         draw_text(img, 12, y, fit(s, 294, 1)[0], (90, 90, 104))
     if g.midnight:
         draw_text(img, 10, 159, "MIDNIGHT! ACCUSE:", (255, 130, 110))
     else:
         draw_text(img, 10, 159, "ACCUSE HEROBRINE:", (255, 226, 120))
-    hints = ["Charm = alibi", "Press = rattle", "Silly = wildcard", "Omens are free"]
+    hints = ["Trust = 2 clues/risk", "Press = firm/+Panic", "Silly = screen/calm", "Omens are free"]
     for i, s in enumerate(hints):
         draw_text(img, 10, 172 + i * 12, s, (200, 206, 226))
     for i, n in enumerate(GM.NPCS):
@@ -893,7 +958,6 @@ def draw_ending(img, g, t):
     if e["win"]:
         L.append((f"It was {GM.NAMES[culprit]}!", INK))
         L.append((f"Turns left: {e['left']}", (120, 80, 40)))
-        L.append(("How you caught them:", (90, 90, 104)))
     elif e["reason"] == "midnight":
         L.append(("Midnight! Too late.", INK))
         L.append(("Herobrine was", (120, 80, 40)))
@@ -901,6 +965,10 @@ def draw_ending(img, g, t):
     else:
         L.append((f"{GM.NAMES[e['accused']]} was innocent!", INK))
         L.append((f"Herobrine was {GM.NAMES[culprit]}!", (190, 40, 40)))
+    if e.get("style"):
+        L.append((f"Style: {e['style']}", (50, 95, 165)))
+    if e.get("skeptic"):
+        L.append((f"Skeptic: {GM.NAMES[e['skeptic']]}", (145, 90, 35)))
     for i, (s, cc) in enumerate(L):
         draw_text(img, x, 38 + i * 11, fit(s, 212, 1)[0], cc)
     # explanation block

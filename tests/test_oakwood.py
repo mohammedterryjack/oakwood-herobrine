@@ -649,7 +649,7 @@ class TestEndingTextFits(unittest.TestCase):
         g.known_seen[n] = g.case.saw(n)
         g.memory[n].append(("x", "y"))
         third = g.choice_labels(n)
-        self.assertIn("anything else", third[0].lower())
+        self.assertIn("calm oakwood", third[0].lower())
         self.assertNotEqual(third[2], first[2])
         self.assertTrue(third[2].startswith("SILLY:"))
 
@@ -789,6 +789,203 @@ class TestGameplaySmoothnessPass(unittest.TestCase):
         g.mode = "clues"
         img3 = renderer.render(g)
         self.assertEqual(img3.size, (320, 240))
+
+
+class TestBayesianGameTheory(unittest.TestCase):
+    def test_deterministic_skeptic_distinct_from_culprit(self):
+        for s in range(1, 51):
+            c1 = M.generate(s)
+            c2 = M.generate(s)
+            self.assertEqual(c1.skeptic, c2.skeptic)
+            self.assertNotEqual(c1.skeptic, c1.culprit)
+            disps = [c1.disposition(n) for n in M.NPCS]
+            self.assertEqual(disps.count("herobrine"), 1)
+            self.assertEqual(disps.count("skeptic"), 1)
+            self.assertEqual(disps.count("coop"), 3)
+
+    def test_trust_payoff_matrix(self):
+        g = G.Game(seed=42)
+        coop = [n for n in M.NPCS if g.case.disposition(n) == "coop"][0]
+        skep = g.case.skeptic
+        hero = g.case.culprit
+
+        # Mutual Cooperation vs Cooperative Innocent: 2-for-1 clues + calms Panic
+        g.panic = 2
+        g._spend()
+        out_c = g._resolve(coop, "trust")
+        self.assertEqual(out_c["payoff"], "mutual_trust")
+        self.assertEqual(out_c["reveal"], "both")
+        self.assertEqual(out_c["extra_turn_lost"], 0)
+        self.assertEqual(out_c["panic_delta"], -1)
+        self.assertEqual(g.panic, 1)
+        self.assertIn(coop, g.known_claim)
+        self.assertIn(coop, g.known_seen)
+
+        # Defection vs Paranoid Innocent (Skeptic): truthful claim only, -1 extra turn, +1 Panic
+        before_left = g.left
+        g._spend()
+        out_s = g._resolve(skep, "trust")
+        self.assertEqual(out_s["payoff"], "defected")
+        self.assertEqual(out_s["reveal"], "claim")
+        self.assertEqual(out_s["extra_turn_lost"], 1)
+        self.assertEqual(g.left, before_left - 2)
+        self.assertEqual(g.panic, 2)
+        self.assertIn(skep, g.defected_by)
+        self.assertEqual(g.known_claim[skep], g.case.true_place(skep))
+        self.assertNotIn(skep, g.known_seen)
+
+        # Betrayal vs Herobrine: lie claim only, -1 extra turn, +1 Panic
+        before_left = g.left
+        g._spend()
+        out_h = g._resolve(hero, "trust")
+        self.assertEqual(out_h["payoff"], "betrayed")
+        self.assertEqual(out_h["reveal"], "claim")
+        self.assertEqual(out_h["extra_turn_lost"], 1)
+        self.assertEqual(g.left, before_left - 2)
+        self.assertEqual(g.panic, 3)
+        self.assertIn(hero, g.defected_by)
+        self.assertEqual(g.known_claim[hero], g.case.lie)
+        self.assertNotIn(hero, g.known_seen)
+
+    def test_press_and_confront_payoff_matrix(self):
+        g = G.Game(seed=42)
+        coop = [n for n in M.NPCS if g.case.disposition(n) == "coop"][0]
+        skep = g.case.skeptic
+        hero = g.case.culprit
+
+        # Pressing Herobrine rattles (glow), 0 Panic
+        out_h = g._resolve(hero, "press")
+        self.assertEqual(out_h["payoff"], "press_hit")
+        self.assertTrue(out_h["glow"])
+        self.assertEqual(out_h["panic_delta"], 0)
+        self.assertEqual(g.panic, 0)
+
+        # Pressing Skeptic is respected: truthful claim then seen, 0 Panic, never closes
+        out_s1 = g._resolve(skep, "press")
+        out_s2 = g._resolve(skep, "press")
+        self.assertEqual(out_s1["payoff"], "press_firm")
+        self.assertEqual(out_s1["reveal"], "claim")
+        self.assertEqual(out_s2["reveal"], "seen")
+        self.assertFalse(out_s2["closed"])
+        self.assertEqual(g.panic, 0)
+
+        # Pressing Cooperative Innocent breaks trust (+1 Panic), 2nd press closes
+        out_c1 = g._resolve(coop, "press")
+        self.assertEqual(out_c1["payoff"], "press_hurt")
+        self.assertEqual(out_c1["panic_delta"], 1)
+        self.assertEqual(g.panic, 1)
+        out_c2 = g._resolve(coop, "press")
+        self.assertTrue(out_c2["closed"])
+        self.assertEqual(g.panic, 2)
+
+        # Confronting with contradiction evidence raises 0 Panic
+        coop2 = [n for n in M.NPCS if g.case.disposition(n) == "coop" and n != coop][0]
+        g.known_claim[coop2] = g.case.claimed_place(coop2)
+        other = [n for n in M.NPCS if n != coop2][0]
+        g.known_claim[other] = g.known_claim[coop2]  # force double-alibi evidence
+        p_before = g.panic
+        out_cf = g._resolve(coop2, "press")
+        self.assertIsNotNone(out_cf["confront"])
+        self.assertEqual(out_cf["panic_delta"], 0)
+        self.assertEqual(g.panic, p_before)
+
+    def test_panic_lockdown_blocks_trust_and_silly_calms(self):
+        g = G.Game(seed=42)
+        coop = [n for n in M.NPCS if g.case.disposition(n) == "coop"][0]
+        skep = g.case.skeptic
+        g.panic = G.MAX_PANIC
+        g.start_conversation(coop)
+        self.assertIn("Locked", g.conv["choices"][0])
+        left_before = g.left
+        g.choose(0)  # TRUST blocked by Lockdown — must NOT spend a turn
+        self.assertEqual(g.left, left_before)
+        self.assertFalse(g.conv["thinking"])
+        self.assertIn("LOCKDOWN", g.conv["flash"])
+
+        # SILLY screens reliably and calms Panic from 3 -> 2
+        out_w = g._resolve(coop, "silly")
+        self.assertEqual(out_w["screen"], "warm")
+        self.assertEqual(out_w["panic_delta"], -1)
+        self.assertEqual(g.panic, 2)
+        out_g = g._resolve(skep, "silly")
+        self.assertEqual(out_g["screen"], "guarded")
+        self.assertEqual(g.panic, 1)
+
+    def test_extra_turn_drain_clamps_cleanly_at_zero(self):
+        g = G.Game(seed=42)
+        g.left = 1
+        g._spend()  # left -> 0
+        out = g._resolve(g.case.culprit, "trust")
+        self.assertEqual(out["extra_turn_lost"], 0)
+        self.assertEqual(g.left, 0)
+
+    def test_llm_faithful_for_both_reveal(self):
+        outcome = {
+            "tactic": "trust", "culprit": False, "disposition": "coop",
+            "payoff": "mutual_trust", "reveal": "both",
+            "claim": "Library", "saw": ("alex", "Tavern"), "known_claim": "Library",
+        }
+        good = "I trust you! Last night I was at the Library, and I saw Alex at the Tavern."
+        bad_missing_seen = "I trust you! Last night I was at the Library."
+        bad_extra_place = "Last night I was at the Library, saw Alex at the Tavern, then visited the Tower."
+        self.assertTrue(llm._faithful(good, "barnaby", outcome))
+        self.assertFalse(llm._faithful(bad_missing_seen, "barnaby", outcome))
+        self.assertFalse(llm._faithful(bad_extra_place, "barnaby", outcome))
+        self.assertTrue(llm._conflicts(bad_extra_place, "barnaby", outcome))
+        self.assertFalse(llm._misplaced_self(good, outcome))
+
+    def test_strategy_profile_and_ending_fields(self):
+        g = G.Game(seed=42)
+        self.assertEqual(g.strategy_profile(), "Silent Observer")
+        g.tactic_counts = {"trust": 4, "press": 1, "silly": 0, "confront": 0}
+        self.assertEqual(g.strategy_profile(), "Trust Builder")
+        g.tactic_counts = {"trust": 0, "press": 3, "silly": 0, "confront": 1}
+        self.assertEqual(g.strategy_profile(), "Iron Interrogator")
+        g.tactic_counts = {"trust": 2, "press": 2, "silly": 1, "confront": 0}
+        self.assertEqual(g.strategy_profile(), "Sharp Strategist")
+        g._finish(g.case.culprit, "accuse")
+        self.assertEqual(g.ending["style"], "Sharp Strategist")
+        self.assertEqual(g.ending["skeptic"], g.case.skeptic)
+        img = renderer.render(g)
+        self.assertEqual(img.size, (320, 240))
+
+    def test_50_seed_balance_and_solvability(self):
+        smart_wins = 0
+        press_lockdowns = 0
+        for seed in range(1, 51):
+            # Smart mixed strategy
+            g = G.Game(seed=seed)
+            g.inspect_omen("tunnel")
+            for n in M.NPCS:
+                if g.left <= 0 or len(g.suspects_left()) == 1:
+                    break
+                if g.panic >= G.MAX_PANIC:
+                    g._spend()
+                    g._resolve(n, "silly")
+                    if g.left <= 0 or len(g.suspects_left()) == 1:
+                        break
+                g._spend()
+                g._resolve(n, "trust")
+            for n in list(g.defected_by):
+                if g.left <= 0 or len(g.suspects_left()) == 1:
+                    break
+                if n not in g.known_seen:
+                    g._spend()
+                    g._resolve(n, "press")
+            if g.suspects_left() == [g.case.culprit]:
+                smart_wins += 1
+
+            # Spamming PRESS triggers Panic Lockdown
+            gp = G.Game(seed=seed)
+            for n in M.NPCS:
+                gp._spend()
+                gp._resolve(n, "press")
+            if gp.panic >= G.MAX_PANIC:
+                press_lockdowns += 1
+
+        self.assertGreaterEqual(smart_wins, 46, f"Expected >=46/50 smart wins, got {smart_wins}")
+        self.assertEqual(press_lockdowns, 50)
+
 
 if __name__ == "__main__":
     unittest.main()

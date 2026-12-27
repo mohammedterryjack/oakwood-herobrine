@@ -35,11 +35,11 @@ Built for the [Holiday Pi Bake Off](https://admrl.co/holiday-pi-bake-off) and de
 
 1. **Explore.** Walk Oakwood and inspect the four map omens (2×2 tunnel, dead tree, redstone torch, sand pyramid). Inspecting an omen is **free** and shows where Herobrine actually was.
 2. **Question.** Talk to the five villagers at the Library, Tower, Smithy, Tavern, and Square. Each conversation costs 1 of your 8 actions. Innocent villagers tell the truth; Herobrine tells **one lie**.
-3. **Lean on them.** Each turn offers an emotional approach:
-   - **CHARM** warms a villager up, so they share their alibi and then who they saw.
-   - **PRESS** asks where they were and rattles a suspect. Press the real culprit and their **eyes flicker Herobrine white**. An innocent answers the first press truthfully, but a second press makes them stop talking.
-   - **SILLY** is a wildcard joke that can make the culprit slip or win an innocent over.
-   - **CONFRONT** unlocks when the notebook finds a contradiction.
+3. **Play the trust dilemma.** Every conversation is a **Bayesian Prisoner's Dilemma** with **Town Panic (0–3)**. Alongside Herobrine, one random innocent is a **Paranoid Skeptic** who always tells the truth but defects if you try to be chummy:
+   - **TRUST (Cooperate)** — Against a cooperative innocent, earns **Mutual Trust**: both their alibi *and* who they saw in 1 turn (2-for-1) and calms Panic by 1. Against Herobrine or the Skeptic, they **defect** (only 1 clue, **-1 extra turn**, **+1 Panic**). Locked at Panic 3/3.
+   - **PRESS (Defect)** — Safe against Herobrine (makes their **eyes flicker white**) and respected by the Skeptic (truthful answer, 0 Panic), but pressing a cooperative innocent breaks trust (**+1 Panic**, and a second press mutes them).
+   - **SILLY (Screen)** — A safe probe that reads whether a villager is **warm** or **guarded** and calms high Panic (breaking Lockdown at 3/3).
+   - **CONFRONT** — Unlocks when the notebook finds a contradiction and presses a suspect with 0 Panic penalty.
 4. **Accuse.** Open the Detective Notebook (`C` or `NOTES`), compare statements, and accuse Herobrine before midnight.
 
 ### The cast
