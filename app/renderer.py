@@ -109,8 +109,6 @@ class Town:
         # oak forest border around the village
         for tx in range(20):
             for ty in (0, 14):
-                if not (tx == 0 or tx == 19 or True):
-                    continue
                 self._mark_tile(tx, ty)
         for ty in range(15):
             for tx in (0, 19):
@@ -792,7 +790,6 @@ def draw_clues(img, g, t):
         draw_text(img, 10, 159, "MIDNIGHT! ACCUSE:", (255, 130, 110))
     else:
         draw_text(img, 10, 159, "ACCUSE HEROBRINE:", (255, 226, 120))
-    draw_text(img, 176, 159, "", (255, 226, 120))
     hints = ["Charm = alibi", "Press = rattle", "Silly = wildcard", "Omens are free"]
     for i, s in enumerate(hints):
         draw_text(img, 10, 172 + i * 12, s, (200, 206, 226))
@@ -862,7 +859,7 @@ def draw_ending(img, g, t):
         L.append(("How you caught them:", (90, 90, 104)))
     elif e["reason"] == "midnight":
         L.append(("Midnight! Too late.", INK))
-        L.append((f"Herobrine was", (120, 80, 40)))
+        L.append(("Herobrine was", (120, 80, 40)))
         L.append((f"{GM.NAMES[culprit]}!", (190, 40, 40)))
     else:
         L.append((f"{GM.NAMES[e['accused']]} was innocent!", INK))

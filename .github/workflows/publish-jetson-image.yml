@@ -36,6 +36,11 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Run unit tests
+        run: |
+          python3 -m pip install --quiet pillow numpy || python3 -m pip install --quiet --break-system-packages pillow numpy
+          python3 -m unittest discover -s tests -p 'test_*.py' -v
+
       - name: Build and push linux/arm64 CUDA image
         run: |
           docker build -f Dockerfile.jetson \

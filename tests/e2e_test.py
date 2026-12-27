@@ -1,166 +1,89 @@
 #!/usr/bin/env python3
-"""End-to-end test for Oakwood: Tiny Town - The Herobrine Incident.
+"""End-to-end smoke test for Oakwood: Herobrine? (procedural v3 mystery).
 
 Talks to the running server (default http://127.0.0.1:8091) through the same
-touch/key API the browser and Nextion use, plays with real LLM turns, and saves
-2x nearest-neighbour screenshots to tests/samples/.
+touch/key API the browser and Nextion use, plays real LLM turns, checks that a
+wrong accusation loses and the correct accusation wins, and saves 2x
+nearest-neighbour screenshots to tests/samples/.
+
+    python3 tests/e2e_test.py [seed]        # default seed 1
+
+For the full mechanics sweep across several seeds use tests/v3_test.py.
 """
 import json
 import os
+import sys
 import time
-import urllib.request
 
-BASE = os.environ.get("TINYTOWN_URL", "http://127.0.0.1:8091")
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "samples")
-NPC_POS = {"barnaby": (5, 4), "steve": (14, 4), "grim": (10, 4), "alex": (13, 9), "normal_steve": (17, 8)}
-CHOICE_RECTS = [(6, 156, 313, 180), (6, 183, 313, 207), (6, 210, 313, 234)]
-TRANSCRIPT = []
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import v3_test as T  # noqa: E402
 
-
-def get(path):
-    with urllib.request.urlopen(BASE + path, timeout=10) as r:
-        return r.read()
-
-
-def post(path, data):
-    req = urllib.request.Request(BASE + path, data=json.dumps(data).encode(),
-                                 headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=10) as r:
-        return json.loads(r.read())
-
-
-def state():
-    return json.loads(get("/api/state"))
-
-
-def touch(x, y):
-    return post("/api/touch", {"x": int(x), "y": int(y)})
-
-
-def key(k):
-    return post("/api/key", {"key": k})
-
-
-def shot(name):
-    path = os.path.join(OUT, name)
-    with open(path, "wb") as f:
-        f.write(get("/frame.png?scale=2"))
-    print("saved", path)
-
-
-def wait_for(pred, timeout=30, what=""):
-    t0 = time.time()
-    while time.time() - t0 < timeout:
-        st = state()
-        if pred(st):
-            return st
-        time.sleep(0.1)
-    raise AssertionError("timeout waiting for " + what + " state=" + json.dumps(state())[:400])
-
-
-def tap_npc(n):
-    tx, ty = NPC_POS[n]
-    touch(tx * 16 + 8, ty * 16 + 4)
-    wait_for(lambda s: s["mode"] == "dialogue" and s["npc"] == n, 30, "dialogue with " + n)
-    time.sleep(0.3)
-
-
-def say(n, idx):
-    choice = state()["choices"][idx]
-    x0, y0, x1, y1 = CHOICE_RECTS[idx]
-    touch((x0 + x1) // 2, (y0 + y1) // 2)
-    time.sleep(0.2)
-    wait_for(lambda s: not s["thinking"], 90, "LLM reply")
-    time.sleep(0.2)
-    st = state()
-    last = st["log"][-1] if st["log"] else {}
-    line = {"npc": n, "choice": choice, "emotion": st["emotion"], "reply": st["text"],
-            "next_choices": st["choices"], "latency_s": round(st["latencies"][-1], 2) if st["latencies"] else None,
-            "source": last.get("source"), "choices_source": last.get("choices_source")}
-    TRANSCRIPT.append(line)
-    print(json.dumps(line))
-    return st
-
-
-def leave():
-    key("Escape")
-    wait_for(lambda s: s["mode"] == "overworld", 5, "leave")
+NPCS = T.NPCS
 
 
 def main():
-    os.makedirs(OUT, exist_ok=True)
-    post("/api/reset", {})
+    seed = int(sys.argv[1]) if len(sys.argv) > 1 else 1
+    os.makedirs(T.OUT, exist_ok=True)
+    T.post("/api/reset", {"seed": seed})
     time.sleep(0.4)
-    st = state()
+    st = T.state()
     assert st["mode"] == "title", st["mode"]
     assert st["llm"], "llama-server is not reachable"
-    shot("1_title.png")
-    key(" ")
-    wait_for(lambda s: s["mode"] == "overworld", 5, "overworld")
+    T.shot("1_title.png")
+    culprit = T.culprit_for(seed)
+    innocent = next(n for n in NPCS if n != culprit)
+    print(f"seed {seed}: culprit={culprit}")
+
+    T.key(" ")
+    T.wait_for(lambda s: s["mode"] == "overworld", 5, "overworld")
     time.sleep(0.3)
-    shot("2_overworld_herobrine.png")
+    T.shot("2_overworld_herobrine.png")
 
-    # Barnaby (villager)
-    tap_npc("barnaby")
-    say("barnaby", 0)
-    say("barnaby", 2)
-    shot("4_dialogue_villager_or_golem.png")
-    leave()
+    # Free omen inspection
+    T.tap_omen("tunnel")
+    assert T.state()["left"] == 8, "inspecting must be free"
+    T.close_inspect()
 
-    # Grim (iron golem)
-    tap_npc("grim")
-    say("grim", 0)
-    say("grim", 2)
-    leave()
+    # Charm two villagers so the notebook has alibis
+    for n in NPCS[:2]:
+        T.tap_npc(n)
+        T.say(0)
+        T.leave()
+    T.shot("4_dialogue_villager_or_golem.png")
 
-    # Normal Steve: press him until his eyes glow (SHOCKED / ANGRY)
-    tap_npc("normal_steve")
-    say("normal_steve", 0)
-    st = say("normal_steve", 1)
-    tries = 0
-    while st["emotion"] not in ("SHOCKED", "ANGRY") and tries < 3:
-        st = say("normal_steve", 2)
-        tries += 1
-    assert st["emotion"] in ("SHOCKED", "ANGRY"), st["emotion"]
-    shot("3_dialogue_normal_steve.png")
-    leave()
+    # Press the culprit: eyes glow white
+    T.tap_npc(culprit)
+    st = T.say(1)
+    assert st["glow"] is True, "pressing the culprit should make the eyes glow"
+    T.shot("3_dialogue_normal_steve.png")
+    T.leave()
 
-    key("c")
-    wait_for(lambda s: s["mode"] == "clues", 5, "clues")
-    time.sleep(0.3)
-    shot("5_clues_accuse.png")
-    print("clues:", state()["clues"])
+    T.notebook()
+    T.shot("5_clues_accuse.png")
+    print("contradictions:", T.state()["contradictions"])
 
-    # wrong accusation: Alex (row 2)
-    touch(100, 148 + 2 * 18 + 8)
-    wait_for(lambda s: s["mode"] == "confirm" and s["accuse_sel"] == "alex", 5, "confirm alex")
-    touch(100, 156)
-    st = wait_for(lambda s: s["mode"] == "ending", 5, "ending")
-    print("accusation 1:", st["ending"])
+    # Wrong accusation loses
+    st = T.accuse(innocent)
+    print("wrong accusation:", json.dumps(st["ending"]))
     assert st["ending"]["win"] is False
-    touch(160, 218)
-    wait_for(lambda s: s["mode"] == "overworld", 5, "play again")
+    T.touch(160, 222)
+    T.wait_for(lambda s: s["mode"] == "overworld", 5, "play again")
 
-    # correct accusation: Normal Steve (row 4). Replay a bit so clues > 0 first.
-    tap_npc("steve")
-    say("steve", 0)
-    say("steve", 1)
-    leave()
-    key("c")
-    wait_for(lambda s: s["mode"] == "clues", 5, "clues")
-    touch(100, 148 + 4 * 18 + 8)
-    wait_for(lambda s: s["mode"] == "confirm" and s["accuse_sel"] == "normal_steve", 5, "confirm normal steve")
-    touch(100, 156)
-    st = wait_for(lambda s: s["mode"] == "ending", 5, "ending")
-    print("accusation 2:", st["ending"])
+    # Correct accusation wins (same seed again)
+    T.new_game(seed)
+    T.tap_npc(culprit)
+    T.say(0)
+    T.leave()
+    st = T.accuse(culprit)
+    print("correct accusation:", json.dumps(st["ending"]))
     assert st["ending"]["win"] is True
     time.sleep(0.2)
-    shot("6_ending_win.png")
+    T.shot("6_ending_win.png")
 
-    with open(os.path.join(OUT, "transcript.json"), "w") as f:
-        json.dump(TRANSCRIPT, f, indent=2)
-    lats = [t["latency_s"] for t in TRANSCRIPT if t["latency_s"]]
-    print("LLM latencies:", lats, "avg", round(sum(lats) / len(lats), 2))
+    with open(os.path.join(T.OUT, "transcript.json"), "w") as f:
+        json.dump(T.TRANSCRIPT, f, indent=2)
+    lats = [t["latency_s"] for t in T.TRANSCRIPT if t["latency_s"]]
+    print("LLM latencies:", lats, "avg", round(sum(lats) / max(1, len(lats)), 2))
     print("E2E OK")
 
 

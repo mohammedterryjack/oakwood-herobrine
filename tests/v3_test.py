@@ -12,6 +12,9 @@ import sys
 import time
 import urllib.request
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app"))
+import mystery as M  # noqa: E402
+
 BASE = os.environ.get("TINYTOWN_URL", "http://127.0.0.1:8091")
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "samples")
 NPCS = ["barnaby", "steve", "alex", "grim", "normal_steve"]
@@ -112,6 +115,11 @@ def leave():
     wait_for(lambda s: s["mode"] in ("overworld", "clues"), 5, "leave")
 
 
+def culprit_for(seed):
+    """The culprit is hidden from /api/state until the ending, so derive it from the seed."""
+    return M.generate(seed).culprit
+
+
 def new_game(seed):
     post("/api/reset", {"seed": seed})
     time.sleep(0.3)
@@ -141,9 +149,8 @@ def notebook():
 
 def play_seed(seed, shots, wrong_first=False):
     st = new_game(seed)
-    culprit = st["debug_culprit"]
-    print(f"\n=== seed {seed}: culprit={culprit} loc={st['debug_loc']} lie={st['debug_lie']} "
-          f"left={st['left']} phase={st['phase']}")
+    culprit = culprit_for(seed)
+    print(f"\n=== seed {seed}: culprit={culprit} left={st['left']} phase={st['phase']}")
     assert st["left"] == 8 and st["phase"] == "DAY"
     if shots.get("day"):
         shot(shots["day"])
@@ -224,7 +231,7 @@ def play_seed(seed, shots, wrong_first=False):
 
 def press_innocent_twice(seed):
     st = new_game(seed)
-    culprit = st["debug_culprit"]
+    culprit = culprit_for(seed)
     innocent = next(n for n in NPCS if n != culprit)
     tap_npc(innocent)
     s1 = say(1)
@@ -239,7 +246,7 @@ def press_innocent_twice(seed):
 
 def silly_check(seed):
     st = new_game(seed)
-    culprit = st["debug_culprit"]
+    culprit = culprit_for(seed)
     tap_npc(culprit)
     st = say(2)
     print("silly on culprit:", st["emotion"], "glow", st["glow"], "claim known:", culprit in st["known_claim"])
@@ -248,7 +255,7 @@ def silly_check(seed):
 
 def midnight_check(seed):
     st = new_game(seed)
-    culprit = st["debug_culprit"]
+    culprit = culprit_for(seed)
     phases = []
     i = 0
     while state()["left"] > 0:

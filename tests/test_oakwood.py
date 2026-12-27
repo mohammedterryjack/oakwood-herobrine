@@ -7,6 +7,7 @@ import io
 import json
 import os
 import sys
+import time
 import threading
 import unittest
 import urllib.error
@@ -96,6 +97,23 @@ class TestLLM(unittest.TestCase):
         self.assertEqual(res["source"], "fallback")
         self.assertTrue(res["reply"].isupper())
         self.assertIn("TAVERN", res["reply"])
+
+    def test_soft_admission_only_blocks_the_culprit(self):
+        reply = "You caught me, I was at the Library last night."
+        innocent = {"reveal": "claim", "claim": "Library", "known_claim": "Library",
+                    "culprit": False}
+        culprit = dict(innocent, culprit=True)
+        self.assertTrue(llm._faithful(reply, "normal_steve", innocent))
+        self.assertFalse(llm._faithful(reply, "normal_steve", culprit))
+        self.assertTrue(llm._conflicts(reply, "normal_steve", culprit))
+        # An explicit Herobrine confession is rejected for everyone.
+        self.assertFalse(llm._faithful("I am Herobrine, at the Library.", "steve", innocent))
+
+        with mock.patch.object(llm, "_call", return_value=(
+                {"emotion": "HAPPY", "reply": reply}, {"tok_s": 22.5})):
+            res = llm.npc_line("normal_steve", "charm", "CHARM: Hi", innocent, [])
+        self.assertEqual(res["source"], "llm")
+        self.assertIn("library", res["reply"].lower())
 
 
 class TestGame(unittest.TestCase):
@@ -410,6 +428,113 @@ class TestHTTPFixes(unittest.TestCase):
         code, body = self._post_error("/api/key", {"key": ""})
         self.assertEqual(code, 400)
         self.assertEqual(body["error"], "key must be a non-empty string")
+
+class TestPolishFixes(unittest.TestCase):
+    def test_dialogue_worker_crash_does_not_stick_on_thinking(self):
+        g = G.Game(seed=3)
+        g.mode = "overworld"
+        g.start_conversation("barnaby")
+
+        def boom(*_a, **_k):
+            raise RuntimeError("worker exploded")
+
+        with mock.patch.object(llm, "npc_line", side_effect=boom):
+            g.handle_key("1")
+            deadline = time.time() + 3
+            while time.time() < deadline:
+                g.update_pending()
+                if not g.conv["thinking"]:
+                    break
+                time.sleep(0.02)
+        self.assertFalse(g.conv["thinking"])
+        self.assertTrue(g.conv["text"].strip())
+        self.assertEqual(g.log[-1]["source"], "fallback")
+        self.assertIn("worker exploded", g.log[-1]["error"])
+
+    def test_touch_pad_can_accuse_villagers_four_and_five(self):
+        html = (APP_DIR / "static" / "index.html").read_text()
+        for key in ("4", "5", "Enter"):
+            self.assertIn(f'data-key="{key}"', html)
+
+
+class TestHTTPPolishFixes(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        server.GAME = G.Game(seed=101)
+        cls.srv = server.ReusableThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+        cls.port = cls.srv.server_address[1]
+        cls.base = f"http://127.0.0.1:{cls.port}"
+        cls.thread = threading.Thread(target=cls.srv.serve_forever, daemon=True)
+        cls.thread.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.srv.shutdown()
+        cls.srv.server_close()
+
+    def _reset(self, raw):
+        req = urllib.request.Request(self.base + "/api/reset", data=raw,
+                                     headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                return r.status, json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read())
+
+    def test_reset_seed_rejects_bool_float_and_infinity(self):
+        for raw in (b'{"seed": true}', b'{"seed": false}', b'{"seed": 2.7}',
+                    b'{"seed": Infinity}', b'{"seed": -Infinity}', b'{"seed": 1e400}',
+                    b'{"seed": NaN}', b'{"seed": [1]}'):
+            code, body = self._reset(raw)
+            self.assertEqual(code, 400, raw)
+            self.assertEqual(body["error"], "seed must be an integer", raw)
+
+    def test_reset_seed_accepts_ints_and_digit_strings(self):
+        code, body = self._reset(b'{"seed": 42}')
+        self.assertEqual(code, 200)
+        self.assertEqual(body["debug_seed"], 42)
+        code, body = self._reset(b'{"seed": "7"}')
+        self.assertEqual(code, 200)
+        self.assertEqual(body["debug_seed"], 7)
+        code, body = self._reset(b'{"seed": null}')
+        self.assertEqual(code, 200)
+        self.assertIn("debug_seed", body)
+
+    def _raw(self, payload):
+        import socket
+        s = socket.create_connection(("127.0.0.1", self.port), timeout=5)
+        s.sendall(payload)
+        s.settimeout(3)
+        data = b""
+        try:
+            while True:
+                chunk = s.recv(65536)
+                if not chunk:
+                    break
+                data += chunk
+        except socket.timeout:
+            pass
+        s.close()
+        return data
+
+    def test_oversized_body_closes_connection_instead_of_desync(self):
+        big = b'{"x": 1, "pad": "' + b"a" * 70000 + b'"}'
+        req = (b"POST /api/touch HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\n"
+               b"Content-Length: %d\r\n\r\n" % len(big)) + big
+        req += b"GET /health HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"
+        out = self._raw(req)
+        self.assertIn(b"400", out.split(b"\r\n", 1)[0])
+        self.assertIn(b"request body too large", out)
+        # Server closed the connection (the read loop ended without timing out).
+        # The leftover body must not be parsed as a second request.
+        self.assertEqual(out.count(b"HTTP/1.1 "), 1)
+        self.assertNotIn(b"414", out.split(b"\r\n", 1)[0])
+
+    def test_invalid_content_length_is_400_and_closes(self):
+        out = self._raw(b"POST /api/key HTTP/1.1\r\nHost: x\r\nContent-Length: abc\r\n\r\n")
+        self.assertIn(b"400", out.split(b"\r\n", 1)[0])
+        self.assertIn(b"invalid Content-Length", out)
+
 
 if __name__ == "__main__":
     unittest.main()

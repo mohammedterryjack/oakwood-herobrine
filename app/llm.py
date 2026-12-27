@@ -16,6 +16,8 @@ import re
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
+import mystery as _M
+
 LLAMA_URL = os.environ.get("LLAMA_URL", "http://127.0.0.1:8092")
 LLM_CHOICES = os.environ.get("LLM_CHOICES", "0") == "1"
 EMOTIONS = ["NEUTRAL", "HAPPY", "SHOCKED", "ANGRY"]
@@ -369,7 +371,6 @@ def npc_turn(npc, choice, memory, clues, turn):
 
 # ==================================================================== v3
 # Structured, ground-truth-faithful dialogue for the procedural mystery.
-import mystery as _M
 
 CHARM_LABEL = {
     "barnaby": "CHARM: Hrmm, you seem wise, Barnaby.",
@@ -532,7 +533,7 @@ def _mentions_unrevealed_place(low, outcome):
 
 
 def _faithful(reply, npc, outcome):
-    if CONFESS.search(reply):
+    if _confesses(reply, outcome):
         return False
     low = reply.lower()
     if outcome.get("reveal") == "claim":
@@ -545,8 +546,16 @@ def _faithful(reply, npc, outcome):
     return not _mentions_unrevealed_place(low, outcome)
 
 
-CONFESS = re.compile(r"(i am herobrine|i'm herobrine|i was herobrine|it was me|i did it|"
-                     r"i dug|i'm so sorry|i am sorry|you caught me|i confess)", re.I)
+# Softer admissions: harmless from an innocent villager ("You caught me, I was at the
+# Library last night."), but a giveaway from the culprit, so only blocked there.
+SOFT_CONFESS = re.compile(r"(you caught me|i did it|it was me|i'm so sorry|i am sorry)", re.I)
+HARD_CONFESS = re.compile(r"(i am herobrine|i'm herobrine|i was herobrine|i dug|i confess)", re.I)
+
+
+def _confesses(reply, outcome):
+    if HARD_CONFESS.search(reply):
+        return True
+    return bool(outcome.get("culprit")) and SOFT_CONFESS.search(reply) is not None
 
 
 INVENTED = re.compile(r"\b(mill|bridge|bakery|garden|farm|mine|mines|church|market|well|river|"
@@ -588,7 +597,7 @@ def _other_person(low, npc, who):
 
 def _conflicts(reply, npc, outcome):
     low = reply.lower()
-    if CONFESS.search(reply):
+    if _confesses(reply, outcome):
         return True
     if outcome.get("reveal") == "claim":
         return _other_place(low, outcome["claim"])
@@ -621,7 +630,7 @@ def npc_line(npc, tactic, label, outcome, memory):
             raise ValueError("bad reply %r" % reply)
         if len(reply.split()) < 3 and outcome.get("reveal"):
             reply = _append_fact("", npc, outcome)
-        if CONFESS.search(reply):
+        if _confesses(reply, outcome):
             raise ValueError("confession %r" % reply)
         if not _faithful(reply, npc, outcome):
             # The reply dodged or conflicted with the fact. If it conflicts, retry

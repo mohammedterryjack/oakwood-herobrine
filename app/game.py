@@ -10,6 +10,7 @@ Rules
   3. Every reply is CHARM / PRESS / SILLY (Omori-style emotion leverage).
 """
 import os
+import sys
 import random
 import threading
 import time
@@ -128,7 +129,7 @@ class Game:
             return True
         if TOWN.solid[ty][tx]:
             return True
-        for n, (nx, ny) in NPC_POS.items():
+        for _n, (nx, ny) in NPC_POS.items():
             if (nx, ny) == (tx, ty):
                 return True
         return False
@@ -181,8 +182,6 @@ class Game:
         ptx, pty = self.tile_of_player()
         nx, ny = ptx + dx, pty + dy
         if self.solid(nx, ny):
-            if (nx, ny) in TILE_OMEN and d == self.facing:
-                pass
             return
         self.moving = True
         self.target = (nx * T, ny * T - 6)
@@ -406,7 +405,16 @@ class Game:
 
         def work():
             t0 = time.time()
-            res = llm.npc_line(n, tactic, label, outcome, mem)
+            try:
+                res = llm.npc_line(n, tactic, label, outcome, mem)
+            except Exception as e:
+                # Never leave the dialogue stuck on "thinking" if the worker fails.
+                sys.stderr.write("dialogue worker error: %r\n" % e)
+                try:
+                    reply = llm.fix_voice(n, llm._fallback_v3(n, outcome))
+                except Exception:
+                    reply = "..."
+                res = {"reply": reply, "source": "fallback", "error": str(e)[:200]}
             res["latency"] = time.time() - t0
             with self.lock:
                 if self.conv is c:

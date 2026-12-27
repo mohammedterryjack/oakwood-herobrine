@@ -13,7 +13,6 @@ Three simple rules:
 Every generated case is checked by a brute-force solver: exactly one villager can
 be the liar, and a short, human-style line of reasoning explains the contradiction.
 """
-import itertools
 import random
 
 NPCS = ["barnaby", "steve", "alex", "grim", "normal_steve"]
@@ -43,7 +42,7 @@ class Case:
         self.culprit = rng.choice(NPCS)
         order = PLACES[:]
         rng.shuffle(order)
-        self.loc = dict(zip(NPCS, order))           # true place of each villager
+        self.loc = dict(zip(NPCS, order, strict=True))           # true place of each villager
         others = [p for p in PLACES if p != self.loc[self.culprit]]
         self.lie = rng.choice(others)                # where Herobrine CLAIMS he was
         self.claim = dict(self.loc)
@@ -109,7 +108,7 @@ class Case:
                     pass  # fine: he claims someone else's place
                 elif len(left) == 1 and left[0] == claims[h] and len(claims) == len(NPCS) - 1:
                     good = False
-            for (w, s, p) in sightings:
+            for (_w, s, p) in sightings:
                 if s in real and real[s] != p:
                     good = False
                 if s not in real:
@@ -153,7 +152,7 @@ class Case:
             if dbl:
                 cands = [n for n in NPCS if claims[n] == dbl[0]]
                 cleared = set()
-                for (w, s, p) in sightings:
+                for (_w, s, p) in sightings:
                     if s in cands and p != op:
                         cleared.add(s)
                 rest = [c for c in cands if c not in cleared]

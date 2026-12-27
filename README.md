@@ -4,7 +4,9 @@
 
 Someone dug a 2×2 tunnel in Oakwood's town square, planted redstone torches, and built a tiny sand pyramid. Villagers whisper about **Herobrine**. Every playthrough generates a brand-new, solver-verified mystery: **one random villager is Herobrine in disguise** and tells a single lie about where they were last night.
 
-Talk to five blocky villagers on a 320×240 pixel-art framebuffer (mirrored pixel-for-pixel to any browser and optionally driven live over UART to a **Nextion 2.4" 320×240 touchscreen** with zero `.tft` editor needed). A local **Qwen2.5-3B-Instruct** model running on **NVIDIA Jetson Orin Nano CUDA** via `llama.cpp` writes every villager's in-character replies in ~1.4 seconds, while a ground-truth faithfulness guard guarantees the LLM never breaks the logic puzzle or confesses.
+**Demo video (78 s):** [GitHub Release v1.0.0-bakeoff](https://github.com/mohammedterryjack/oakwood-herobrine/releases/tag/v1.0.0-bakeoff) · [direct MP4](https://github.com/mohammedterryjack/oakwood-herobrine/releases/download/v1.0.0-bakeoff/oakwood-herobrine-demo.mp4)
+
+Talk to five blocky villagers on a 320×240 pixel-art framebuffer (mirrored pixel-for-pixel to any browser and optionally driven live over UART to a **Nextion 2.4" 320×240 touchscreen** with zero `.tft` editor needed). A local **Qwen2.5-3B-Instruct** model running on **NVIDIA Jetson Orin Nano CUDA** via `llama.cpp` writes every villager's in-character replies in about 1.5 seconds on AdmiralOS, while a ground-truth faithfulness guard guarantees the LLM never breaks the logic puzzle or confesses.
 
 ---
 
@@ -58,19 +60,41 @@ flowchart LR
 
 ---
 
-## Measured Jetson Orin Nano Super Benchmarks
+## Screenshots
 
-Measured live on an **NVIDIA Jetson Orin Nano Super** (JetPack 6.2.1 / L4T R36.4.4, CUDA 12.6, SM 8.7) running `tiny-town:jetson` (`Qwen2.5-3B-Instruct-Q4_K_M`, all layers offloaded to GPU via `-ngl 99`) across 3 full end-to-end playthroughs (17 live dialogue turns):
+| Title | Oakwood at day | Confronting the culprit |
+|---|---|---|
+| ![Title screen](docs/screenshots/1_title.png) | ![Overworld](docs/screenshots/2_overworld.png) | ![Dialogue with white-eye glow](docs/screenshots/3_dialogue_confront.png) |
 
-| Metric | Measured Value |
+| Detective notebook | Case solved |
 |---|---|
-| Token generation speed | **27.0 tok/s avg** (min 24.3, max 28.9 tok/s) |
-| End-to-end dialogue turn latency | **1.37 s avg** (min 0.86 s, max 2.54 s) |
-| Model cold-load time | **~3.3 s** |
-| Peak GPU utilization (`tegrastats GR3D_FREQ`) | **99%** |
-| System unified RAM under load | **~3.4 GB / 7.6 GB** |
-| GPU temperature / peak board power | **62.6 °C** / **15.5 W** (`VDD_IN`) |
-| Automated unit test suite (`tests/test_oakwood.py`) | **15/15 passing** (0.71 s inside arm64 container) |
+| ![Detective notebook](docs/screenshots/4_notebook.png) | ![Win screen](docs/screenshots/5_ending_win.png) |
+
+---
+
+## Measured Performance
+
+**Live on AdmiralOS (current deployment).** Oakwood v2 runs on an **NVIDIA Jetson Orin Nano Super** under **AdmiralOS**, deployed from `ghcr.io/mohammedterryjack/oakwood-herobrine:jetson` with device isolation disabled so AdmiralOS injects the host CUDA driver (`libcuda.so.1`). A live playthrough served 4/4 dialogue turns from Qwen2.5-3B-Instruct on CUDA with no server errors:
+
+| Metric | AdmiralOS live value |
+|---|---|
+| Token generation speed | **~22.5 tok/s** (about 22–25 tok/s across turns) |
+| End-to-end dialogue turn latency | **1.49 s avg** |
+| Dialogue turns served by the local LLM | **4/4** (0 fallbacks, 0 HTTP 500s) |
+| Container health check (`GET /health`) | **passing** |
+
+**Earlier JetPack baseline.** Before the AdmiralOS deployment, the same CUDA image was measured on JetPack 6.2.1 / L4T R36.4.4 (CUDA 12.6, SM 8.7, `-ngl 99`) across 3 full playthroughs (17 dialogue turns):
+
+| Metric | JetPack baseline |
+|---|---|
+| Token generation speed | 27.0 tok/s avg (min 24.3, max 28.9 tok/s) |
+| End-to-end dialogue turn latency | 1.37 s avg (min 0.86 s, max 2.54 s) |
+| Model cold-load time | ~3.3 s |
+| Peak GPU utilization (`tegrastats GR3D_FREQ`) | 99% |
+| System unified RAM under load | ~3.4 GB / 7.6 GB |
+| GPU temperature / peak board power | 62.6 °C / 15.5 W (`VDD_IN`) |
+
+The browser mirror shows the latest turn's tok/s and latency in the **Speed** pill.
 
 ---
 
@@ -83,11 +107,18 @@ Measured live on an **NVIDIA Jetson Orin Nano Super** (JetPack 6.2.1 / L4T R36.4
 - Includes `HEALTHCHECK` against `http://127.0.0.1:8091/health`
 
 ### Admiral Portal Settings
-1. Use the prebuilt public `linux/arm64` image `ghcr.io/mohammedterryjack/oakwood-herobrine:jetson` (or build from `Dockerfile.jetson` in [`mohammedterryjack/oakwood-herobrine`](https://github.com/mohammedterryjack/oakwood-herobrine)).
-2. Deploy through the standard userspace workflow with **device isolation disabled**:
-   - `isolateDevices: false`
-   - Expose port `8091` (web mirror) and optionally `8092` (`llama-server`)
+1. Enrol an NVIDIA Jetson Orin Nano (or another AdmiralOS device with aarch64 + NVIDIA GPU) in [Admiral](https://admrl.co/).
+2. Create an app from the prebuilt public `linux/arm64` image `ghcr.io/mohammedterryjack/oakwood-herobrine:jetson` (or build it from `Dockerfile.jetson` in [`mohammedterryjack/oakwood-herobrine`](https://github.com/mohammedterryjack/oakwood-herobrine)).
+3. Deploy it with **device isolation disabled** so the CUDA driver is injected into the container:
+   - `isolateDevices: false` (required for Jetson CUDA)
+   - Expose port `8091` (web mirror). Port `8092` (`llama-server`) is optional and only needed for debugging.
    - Optional env vars: `NEXTION_PORT=/dev/ttyTHS1` (auto-falls back to browser-only if no panel answers), `NEXTION_BAUD=115200`
+4. Wait for the rollout health check (`GET /health` on port 8091) to pass, then open `http://<device-ip>:8091`.
+5. Check the LLM is on the GPU: the HUD pill reads `LLM: Qwen2.5 3B Q4`, and after the first reply the **Speed** pill shows tok/s.
+
+The image is rebuilt automatically by GitHub Actions on every push to `main` that changes the app, scripts, or `Dockerfile.jetson`.
+
+![Oakwood running live on AdmiralOS (Jetson Orin Nano Super)](docs/screenshots/6_admiral_running.png)
 
 ---
 
@@ -161,7 +192,16 @@ If connecting a Nextion 2.4" Enhanced (`NX3224K024`) directly to Jetson UART1 (`
 ## Running Tests
 
 ```bash
-python3 -m unittest tests/test_oakwood.py -v
+python3 -m unittest discover -s tests -p 'test_*.py' -v
+```
+
+The suite uses only the standard library plus Pillow/numpy and needs no running LLM or hardware.
+
+Live end-to-end checks against a running server (real LLM turns):
+
+```bash
+python3 tests/e2e_test.py        # smoke playthrough, saves screenshots
+python3 tests/v3_test.py 1 2     # full mechanics sweep across seeds
 ```
 
 ## Project Layout
@@ -182,6 +222,12 @@ scripts/
   test_nextion.py  Standalone Nextion hardware probe
 tests/
   test_oakwood.py  Automated unit + HTTP API + Nextion + solver test suite
+docs/screenshots/  Current in-game screenshots used above
 Dockerfile         Original Raspberry Pi 5 / CPU multi-arch image
 Dockerfile.jetson  NVIDIA Jetson Orin Nano CUDA image (JetPack + AdmiralOS)
+LICENSE            MIT License
 ```
+
+## License
+
+MIT. See [LICENSE](LICENSE).

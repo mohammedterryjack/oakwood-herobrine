@@ -31,7 +31,7 @@ def sightings(order):
 def main():
     # ---- seed 1 (culprit Steve)
     st = T.new_game(1)
-    print("seed 1 culprit", st["debug_culprit"])
+    print("seed 1 culprit", T.culprit_for(1))
     T.shot("v3_overworld_day.png")
     claims_round()
     st = T.state()
@@ -43,7 +43,7 @@ def main():
     sightings(["grim", "alex", "normal_steve"])
     st = T.state()
     print("seen", st["known_seen"], "contra", st["contradictions"], st["left"], st["phase"])
-    culprit = st["debug_culprit"]
+    culprit = T.culprit_for(1)
     T.tap_npc(culprit)
     st = T.say(1)
     print("confront", st["emotion"], st["glow"], st["text"])
@@ -62,7 +62,7 @@ def main():
 
     # ---- seed 2 (culprit Barnaby)
     st = T.new_game(2)
-    print("seed 2 culprit", st["debug_culprit"])
+    print("seed 2 culprit", T.culprit_for(2))
     claims_round()
     T.tap_omen("tunnel")
     print("inspect", T.state()["phase"], T.state()["inspect"])
@@ -72,7 +72,7 @@ def main():
     print("seed2 seen", st["known_seen"], "contra", st["contradictions"], st["left"], st["phase"])
     T.notebook()
     T.shot("v3_notebook_clues_seed2.png")
-    wrong = next(n for n in T.NPCS if n != st["debug_culprit"])
+    wrong = next(n for n in T.NPCS if n != T.culprit_for(2))
     st = T.accuse(wrong)
     print("wrong ending", st["ending"]["win"], st["ending"]["culprit"])
     T.shot("v3_ending_lose.png")

@@ -77,7 +77,6 @@ class ReusableThreadingHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
 
 
-
 def _require_int(data, name):
     if name not in data:
         raise ValueError("%s must be an integer" % name)
@@ -119,14 +118,17 @@ class Handler(BaseHTTPRequestHandler):
         try:
             n = int(self.headers.get("Content-Length", "0") or 0)
         except ValueError:
-            raise ValueError("invalid Content-Length")
+            # The unread body would desync the next request on this connection.
+            self.close_connection = True
+            raise ValueError("invalid Content-Length") from None
         if n < 0 or n > MAX_BODY_BYTES:
+            self.close_connection = True
             raise ValueError("request body too large")
         raw = self.rfile.read(n) if n else b"{}"
         try:
             data = json.loads(raw or b"{}")
         except Exception:
-            raise ValueError("invalid JSON body")
+            raise ValueError("invalid JSON body") from None
         if not isinstance(data, dict):
             raise ValueError("JSON body must be an object")
         return data
@@ -207,8 +209,8 @@ class Handler(BaseHTTPRequestHandler):
             seed = d.get("seed")
             if seed is not None:
                 try:
-                    seed = int(seed)
-                except (TypeError, ValueError):
+                    seed = _require_int(d, "seed")
+                except ValueError:
                     return self.send(400, json.dumps({"error": "seed must be an integer"}))
             with GAME.lock:
                 GAME.reset(seed)

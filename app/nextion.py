@@ -80,7 +80,7 @@ def _runs_in_row(row):
     idx = np.nonzero(row[1:] != row[:-1])[0] + 1
     starts = np.concatenate(([0], idx))
     ends = np.concatenate((idx, [w]))
-    for a, b in zip(starts, ends):
+    for a, b in zip(starts, ends, strict=True):
         yield int(a), int(b), int(row[a])
 
 
@@ -184,7 +184,7 @@ class Nextion:
                 view = view[n:]
             except BlockingIOError:
                 if time.time() > deadline:
-                    raise OSError("serial write timeout")
+                    raise OSError("serial write timeout") from None
                 time.sleep(0.002)
         self.stats["bytes"] += len(data)
 
