@@ -21,7 +21,7 @@
 
 ## Story & Objective
 
-**The Story.** Midnight fog is closing in on the blocky frontier village of **Oakwood**, and the legend of **Herobrine** is watching from the treeline. Only the village's central **Torch Beacon** keeps the fog—and Herobrine—at bay. Each dusk for **5 nights**, you and 5 villagers (**Barnaby, Steve, Alex, Grim, and Normal Steve**) meet at the **Beacon Council** to secretly pitch in Emeralds to keep the fire burning. Every villager claims they'll do their part—but behind closed doors, some are free-riding, bluffing, or waiting to see who blinks first.
+**The Story.** Midnight fog is closing in on the blocky frontier village of **Oakwood**, and the legend of **Herobrine** is watching from the treeline. Only the village's central **Torch Beacon** keeps the fog—and Herobrine—at bay. Each dusk for **5 nights**, you and 5 villagers (**Barnaby, Steve, Alex, Grim, and Otto**) meet at the **Beacon Council** to secretly pitch in Emeralds to keep the fire burning. Every villager claims they'll do their part—but behind closed doors, some are free-riding, bluffing, or waiting to see who blinks first.
 
 **The Objective.**
 
@@ -33,7 +33,7 @@
 
 ## What it is
 
-Herobrine's fog closes in on Oakwood every midnight. To keep the village safe, you and **5 villagers** (**Barnaby, Steve, Alex, Grim, and Normal Steve**) must fund **Oakwood's Torch Beacon** across **5 nights**.
+Herobrine's fog closes in on Oakwood every midnight. To keep the village safe, you and **5 villagers** (**Barnaby, Steve, Alex, Grim, and Otto**) must fund **Oakwood's Torch Beacon** across **5 nights**.
 
 Under the hood is a 100% deterministic **Public Goods / Free-Rider** game-theory engine in Python, paired with an **airtight local LLM layer** (**Qwen2.5-3B-Instruct Q4_K_M** on Jetson CUDA via `llama.cpp`):
 

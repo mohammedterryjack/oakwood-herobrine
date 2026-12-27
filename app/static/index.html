@@ -7,325 +7,232 @@
 <title>Oakwood: Keep the Beacon Lit</title>
 <style>
   :root {
-    --bg: #0c0e14;
-    --panel: #151924;
-    --panel-2: #1c2231;
-    --border: #2c354b;
+    --bg: #0b0d13;
+    --panel: #141824;
+    --panel-2: #1b2130;
+    --border: #2a3348;
     --text: #eef2ff;
-    --muted: #98a6c4;
+    --muted: #93a1bf;
     --emerald: #34d399;
-    --emerald-dark: #065f46;
     --gold: #fbbf24;
     --danger: #f87171;
-    --fog: #a78bfa;
     --accent: #38bdf8;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body {
-    margin: 0; padding: 0;
-    background: var(--bg);
-    color: var(--text);
-    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    min-height: 100vh;
-  }
-  .wrap { max-width: 960px; margin: 0 auto; padding: 12px 12px 28px; }
-  .stage-card {
-    position: relative; border: 2px solid var(--border); border-radius: 12px;
-    overflow: hidden; margin-bottom: 10px;
-    background: #090b10 url("/img/beacon_banner.webp") center / cover no-repeat;
-    box-shadow: 0 10px 28px rgba(0,0,0,0.45);
-  }
-  #beaconCanvas {
-    display: block; width: 100%; height: 132px;
-    image-rendering: pixelated; image-rendering: crisp-edges;
-  }
-  .stage-overlay {
-    position: absolute; inset: 0; pointer-events: none;
-    display: flex; flex-direction: column; justify-content: space-between;
-    padding: 10px 14px;
-    background: linear-gradient(180deg, rgba(8,10,16,0.58) 0%, rgba(8,10,16,0.08) 55%, rgba(8,10,16,0.72) 100%);
-  }
-  .top-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-  .brand { font-weight: 800; letter-spacing: 0.04em; font-size: 16px; text-shadow: 0 2px 6px rgba(0,0,0,0.9); }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); overflow-x: hidden;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; min-height: 100vh; }
+  button { font-family: inherit; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 10px 12px 24px; }
+
+  /* Hero */
+  .hero { position: relative; border: 1.5px solid var(--border); border-radius: 14px; overflow: hidden;
+    background: #090b10 url("/img/beacon_banner.webp") center / cover no-repeat; margin-bottom: 10px; }
+  #beaconCanvas { display: block; width: 100%; height: 118px; image-rendering: pixelated; image-rendering: crisp-edges; }
+  .hero-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between;
+    padding: 8px 12px; pointer-events: none;
+    background: linear-gradient(180deg, rgba(8,10,16,0.62) 0%, rgba(8,10,16,0.05) 50%, rgba(8,10,16,0.78) 100%); }
+  .top-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .brand { font-weight: 900; letter-spacing: 0.05em; font-size: 15px; text-shadow: 0 2px 6px rgba(0,0,0,0.9); white-space: nowrap; }
   .brand span { color: var(--gold); }
-  .llm-pill {
-    pointer-events: auto; font-size: 11px; font-weight: 700; padding: 3px 9px;
-    border-radius: 999px; border: 1px solid rgba(255,255,255,0.16);
-    background: rgba(15,20,30,0.82); color: var(--muted);
-    display: inline-flex; align-items: center; gap: 6px;
-  }
-  .llm-pill .dot { width: 7px; height: 7px; border-radius: 50%; background: #64748b; }
-  .llm-pill.live { color: #86efac; border-color: rgba(52,211,153,0.45); }
-  .llm-pill.live .dot { background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
-  .stage-caption {
-    font-size: 12px; color: #dbe4ff; text-shadow: 0 1px 4px rgba(0,0,0,0.95);
-    display: flex; justify-content: space-between; align-items: center; gap: 8px;
-  }
-  .hud { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
-  @media (max-width: 540px) { .hud { grid-template-columns: repeat(2, 1fr); } }
-  .stat {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
-    padding: 8px 10px; display: flex; flex-direction: column; gap: 2px;
-  }
-  .stat-k { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
-  .stat-v { font-size: 18px; font-weight: 800; display: flex; align-items: center; gap: 5px; }
-  .stat-v.em { color: var(--emerald); }
-  .stat-v.gold { color: var(--gold); }
-  .stat-v.danger { color: var(--danger); }
-  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 12px; }
-  .title-card {
-    position: relative; overflow: hidden;
-    background-color: var(--panel);
-    background-image:
-      linear-gradient(180deg, rgba(8,10,16,0.38) 0%, rgba(10,12,18,0.62) 38%, rgba(12,14,20,0.82) 100%),
-      url("/img/beacon_banner.webp");
-    background-size: cover;
-    background-position: center 42%;
-  }
-  .title-card h1 { margin: 0 0 6px; font-size: 24px; letter-spacing: 0.02em; text-shadow: 0 2px 8px rgba(0,0,0,0.85); }
-  .title-card p.sub { margin: 0 0 14px; color: var(--muted); font-size: 14px; line-height: 1.45; }
-  .rules { list-style: none; padding: 0; margin: 0 0 18px; display: grid; gap: 10px; }
-  .rules li { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 13.5px; line-height: 1.45; }
-  .rules strong { color: var(--gold); }
-  .section-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
-  .section-head h2 { margin: 0; font-size: 14px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
-  .villagers { display: grid; grid-template-columns: repeat(auto-fill, minmax(265px, 1fr)); gap: 10px; margin-bottom: 12px; }
-  .vcard {
-    background: var(--panel); border: 1.5px solid var(--border); border-radius: 12px;
-    padding: 11px; display: flex; flex-direction: column; gap: 8px;
-    transition: border-color 0.15s, box-shadow 0.15s;
-  }
-  .vcard.called {
-    border-color: var(--gold);
-    box-shadow: 0 0 0 1px rgba(251,191,36,0.35), 0 8px 20px rgba(251,191,36,0.12);
-    background: linear-gradient(180deg, #211d15 0%, var(--panel) 100%);
-  }
-  .vtop { display: flex; align-items: center; gap: 10px; }
-  .portrait {
-    width: 68px; height: 68px; border-radius: 10px; background: #0d111a;
-    border: 1px solid var(--border); object-fit: cover; flex-shrink: 0;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.45);
-    image-rendering: auto;
-  }
-  .vmeta { flex: 1; min-width: 0; }
-  .vname { font-weight: 800; font-size: 15px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-  .vrole { font-size: 12px; color: var(--muted); }
-  .wallet-chip {
-    font-size: 12px; font-weight: 800; color: var(--emerald);
-    background: rgba(52,211,153,0.12); border: 1px solid rgba(52,211,153,0.35);
-    border-radius: 999px; padding: 2px 8px; white-space: nowrap;
-  }
-  .quote {
-    background: var(--panel-2); border-left: 3px solid var(--accent); border-radius: 6px;
-    padding: 8px 10px; font-size: 13px; line-height: 1.4; color: #e2e8f0; min-height: 46px;
-  }
-  .quote.thinking { opacity: 0.72; font-style: italic; }
-  .hist-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; min-height: 22px; }
-  .hbadge { font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: #1f2738; color: #cbd5e1; border: 1px solid #334155; }
+  .top-controls { display: flex; gap: 6px; align-items: center; pointer-events: auto; }
+  .pill-btn { cursor: pointer; font-size: 12px; font-weight: 800; padding: 5px 10px; border-radius: 999px; min-height: 30px;
+    border: 1px solid rgba(255,255,255,0.18); background: rgba(15,20,30,0.84); color: var(--text); white-space: nowrap; }
+  .sound-pill { border-color: rgba(52,211,153,0.45); color: #a7f3d0; }
+  .sound-pill.muted { border-color: rgba(148,163,184,0.3); color: var(--muted); }
+  .objective { margin: 0; font-size: 13.5px; font-weight: 700; color: #f1f5ff; text-shadow: 0 1px 4px rgba(0,0,0,0.95); }
+
+  /* HUD pills */
+  .hud { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; }
+  .hpill { font-size: 13px; font-weight: 800; padding: 6px 11px; border-radius: 999px; background: var(--panel);
+    border: 1px solid var(--border); white-space: nowrap; }
+  .hpill.gold { color: var(--gold); }
+  .hpill.em { color: var(--emerald); }
+  .hpill.danger { color: var(--danger); border-color: rgba(248,113,113,0.5); }
+  .hud .llm-dot { margin-left: auto; width: 8px; height: 8px; border-radius: 50%; background: #64748b; }
+  .hud .llm-dot.live { background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
+
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 10px; }
+
+  /* Title */
+  .title-card { text-align: center; padding: 18px 14px; }
+  .title-card .objective-big { margin: 0 0 14px; font-size: 17px; font-weight: 800; line-height: 1.35; }
+  .title-actions { display: flex; justify-content: center; gap: 8px; margin-bottom: 12px; }
+  .rules-btn { cursor: pointer; font-size: 13px; font-weight: 800; padding: 8px 14px; border-radius: 999px; min-height: 38px;
+    border: 1px solid var(--border); background: var(--panel-2); color: var(--muted); }
+  .rules-btn[aria-expanded="true"] { color: var(--gold); border-color: rgba(251,191,36,0.5); }
+  .rules { list-style: none; padding: 0; margin: 0 0 14px; display: grid; gap: 6px; text-align: left; }
+  .rules li { background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px; padding: 8px 11px; font-size: 13px; }
+  .rules b { color: var(--gold); }
+
+  /* Villager cards */
+  .villagers { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; margin-bottom: 10px; }
+  .vcard { background: var(--panel); border: 1.5px solid var(--border); border-radius: 12px; padding: 9px 10px;
+    display: grid; grid-template-columns: 56px 1fr auto; gap: 6px 10px; align-items: center; }
+  .vcard.called { border-color: var(--gold); background: linear-gradient(180deg, #211d15 0%, var(--panel) 100%); }
+  .portrait { width: 56px; height: 56px; border-radius: 10px; background: #0d111a; border: 1px solid var(--border);
+    object-fit: cover; grid-row: span 2; }
+  .vhead { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
+  .vname { font-weight: 900; font-size: 15px; }
+  .role-badge { font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: #232c42; color: #c7d2fe; white-space: nowrap; }
+  .wallet-chip { font-size: 12.5px; font-weight: 900; color: var(--emerald); white-space: nowrap; }
+  .quote { grid-column: 2 / 4; font-size: 13px; line-height: 1.35; color: #dbe4ff; font-style: italic; }
+  .quote.thinking { opacity: 0.6; }
+  .vfoot { grid-column: 1 / 4; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .hist-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .hbadge { font-size: 11px; font-weight: 800; padding: 1px 6px; border-radius: 6px; background: #1f2738; color: #cbd5e1; border: 1px solid #334155; }
   .hbadge.zero { background: rgba(248,113,113,0.16); border-color: rgba(248,113,113,0.5); color: #fca5a5; }
   .hbadge.high { background: rgba(52,211,153,0.14); border-color: rgba(52,211,153,0.4); color: #86efac; }
   .hbadge.co { border-color: var(--gold); }
-  .callout-btn {
-    width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border);
-    background: #1d2434; color: var(--text); font-weight: 700; font-size: 12.5px; cursor: pointer;
-  }
-  .callout-btn:hover:not(:disabled) { background: #263047; border-color: #4b5d82; }
+  .callout-btn { cursor: pointer; padding: 7px 11px; min-height: 36px; border-radius: 9px; border: 1px solid var(--border);
+    background: #1d2434; color: var(--text); font-weight: 800; font-size: 12.5px; white-space: nowrap; }
   .callout-btn.active { background: rgba(251,191,36,0.18); border-color: var(--gold); color: var(--gold); }
-  .callout-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-  .action-panel {
-    background: linear-gradient(180deg, #171e2e 0%, #121723 100%);
-    border: 1.5px solid #334155; border-radius: 14px; padding: 14px;
-  }
-  .callout-status { font-size: 13px; color: var(--muted); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
-  .callout-status strong { color: var(--gold); }
-  .picker { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 12px; }
-  .amt-btn {
-    padding: 12px 6px; border-radius: 10px; border: 1.5px solid var(--border);
-    background: var(--panel-2); color: var(--text); font-size: 17px; font-weight: 800;
-    cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px;
-  }
-  .amt-btn span.sub { font-size: 10px; font-weight: 600; color: var(--muted); }
-  .amt-btn:hover:not(:disabled) { border-color: var(--emerald); }
-  .amt-btn.selected { background: rgba(52,211,153,0.18); border-color: var(--emerald); color: #a7f3d0; box-shadow: 0 0 16px rgba(52,211,153,0.2); }
-  .amt-btn:disabled { opacity: 0.32; cursor: not-allowed; }
-  .primary-btn {
-    width: 100%; padding: 14px 16px; border-radius: 11px; border: none;
-    background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #032117;
-    font-size: 16px; font-weight: 900; letter-spacing: 0.02em; cursor: pointer;
-    box-shadow: 0 6px 18px rgba(16,185,129,0.28);
-  }
-  .primary-btn:hover:not(:disabled) { filter: brightness(1.07); }
+  .callout-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  /* Action bar */
+  .action-panel { background: linear-gradient(180deg, #171e2e 0%, #121723 100%); border: 1.5px solid #334155;
+    border-radius: 14px; padding: 12px; }
+  .ctl-label { font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
+  .picker { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; margin-bottom: 10px; }
+  .amt-btn { min-height: 48px; padding: 8px 4px; border-radius: 10px; border: 1.5px solid var(--border); cursor: pointer;
+    background: var(--panel-2); color: var(--text); font-size: 18px; font-weight: 900; }
+  .amt-btn.selected { background: rgba(52,211,153,0.18); border-color: var(--emerald); color: #a7f3d0; box-shadow: 0 0 14px rgba(52,211,153,0.2); }
+  .amt-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+  .callout-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .callout-row select { flex: 1; min-height: 44px; border-radius: 10px; border: 1.5px solid var(--border); background: var(--panel-2);
+    color: var(--text); font-size: 14px; font-weight: 700; padding: 6px 10px; }
+  .primary-btn { width: 100%; min-height: 52px; padding: 13px 16px; border-radius: 12px; border: none; cursor: pointer;
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #032117; font-size: 17px; font-weight: 900; }
   .primary-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-  .secondary-btn {
-    pointer-events: auto; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border);
-    background: rgba(20,25,38,0.88); color: var(--text); font-weight: 700; font-size: 12px; cursor: pointer;
-  }
-  .herobrine-reveal {
-    position: relative; margin: 0 0 12px; border-radius: 12px; overflow: hidden;
-    border: 2px solid rgba(139,92,246,0.75);
-    box-shadow: 0 0 22px rgba(124,58,237,0.55), 0 0 60px rgba(76,29,149,0.35), inset 0 0 30px rgba(46,16,101,0.6);
-    background: #07050d; animation: herobrineRevealIn 1.4s ease-out both;
-  }
-  .herobrine-reveal img { display: block; width: 100%; height: auto; aspect-ratio: 960 / 360; object-fit: cover; }
-  .herobrine-reveal figcaption {
-    position: absolute; left: 0; right: 0; bottom: 0; padding: 22px 12px 9px; text-align: center;
-    font-size: 14px; font-weight: 800; letter-spacing: 0.02em; color: #ede9fe;
-    text-shadow: 0 0 10px rgba(167,139,250,0.9), 0 2px 6px #000;
-    background: linear-gradient(180deg, rgba(7,5,13,0) 0%, rgba(7,5,13,0.88) 70%);
-  }
-  @keyframes herobrineRevealIn { from { opacity: 0; transform: scale(1.04); filter: brightness(0.3); } to { opacity: 1; transform: scale(1); filter: brightness(1); } }
-  @media (prefers-reduced-motion: reduce) { .herobrine-reveal { animation: none; } }
-  .reveal-banner { border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+
+  /* Reveal + game over */
+  .reveal-banner { border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .reveal-banner.pass { background: rgba(16,185,129,0.16); border: 1.5px solid rgba(52,211,153,0.55); }
   .reveal-banner.fail { background: rgba(248,113,113,0.16); border: 1.5px solid rgba(248,113,113,0.55); }
-  .tally-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 8px; margin-bottom: 12px; }
-  .tally-cell { background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px; padding: 9px 10px; display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+  .reveal-banner .t { font-size: 20px; font-weight: 900; }
+  .reveal-banner .n { font-size: 22px; font-weight: 900; white-space: nowrap; }
+  .tally-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+  .tally-cell { background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px; padding: 7px 9px;
+    display: flex; justify-content: space-between; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; }
   .tally-cell.zero { border-color: rgba(248,113,113,0.5); }
-  .tally-cell .amt { font-weight: 900; font-size: 16px; }
-  .reaction-box { display: flex; align-items: center; gap: 12px; background: var(--panel-2); border: 1px solid var(--border); border-left: 4px solid var(--gold); border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; }
-  .reaction-box .speaker { font-size: 12px; font-weight: 800; color: var(--gold); margin-bottom: 2px; }
-  .reaction-box .text { font-size: 14px; line-height: 1.4; }
-  .lb-table { width: 100%; border-collapse: collapse; margin: 12px 0 16px; font-size: 13.5px; }
-  .lb-table th, .lb-table td { padding: 9px 8px; border-bottom: 1px solid var(--border); text-align: left; }
-  .lb-table th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .tally-cell .amt { font-weight: 900; font-size: 15px; }
+  .tally-cell .tag { font-size: 11px; color: var(--gold); }
+  .reaction-box { display: flex; align-items: center; gap: 10px; background: var(--panel-2); border-left: 4px solid var(--gold);
+    border-radius: 10px; padding: 8px 10px; margin-bottom: 12px; }
+  .reaction-box .portrait { width: 44px; height: 44px; grid-row: auto; }
+  .reaction-box .speaker { font-size: 12px; font-weight: 900; color: var(--gold); }
+  .reaction-box .text { font-size: 14px; line-height: 1.35; }
+  .herobrine-reveal { position: relative; margin: 0 0 10px; border-radius: 12px; overflow: hidden; border: 2px solid rgba(139,92,246,0.75);
+    box-shadow: 0 0 22px rgba(124,58,237,0.55); background: #07050d; animation: herobrineRevealIn 1.2s ease-out both; }
+  .herobrine-reveal img { display: block; width: 100%; height: auto; aspect-ratio: 960 / 360; object-fit: cover; }
+  @keyframes herobrineRevealIn { from { opacity: 0; transform: scale(1.04); filter: brightness(0.3); } to { opacity: 1; transform: scale(1); filter: brightness(1); } }
+  .lb-table { width: 100%; border-collapse: collapse; margin: 0 0 10px; font-size: 13.5px; }
+  .lb-table th, .lb-table td { padding: 7px 6px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+  .lb-table th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
   .lb-table tr.me { background: rgba(52,211,153,0.12); font-weight: 800; }
   .arch-tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: #232c42; color: #c7d2fe; }
-  .debrief-box { background: var(--panel-2); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 10px; padding: 12px 14px; margin: 12px 0; }
-  .debrief-box .profile-title { font-size: 16px; font-weight: 900; color: var(--gold); margin-bottom: 4px; }
-  .debrief-box p { margin: 0; font-size: 14px; line-height: 1.5; color: #e2e8f0; }
-  .lb-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-  @media (max-width: 540px) {
-    .lb-table { font-size: 12.5px; }
-    .lb-table th, .lb-table td { padding: 8px 5px; }
-    .lb-table th { letter-spacing: 0.03em; }
-    .lb-table th, .lb-table td { padding-left: 4px; padding-right: 4px; }
-    .lb-table td { white-space: nowrap; }
-    .lb-table td:nth-child(3) { white-space: normal; }
-  }
-  @media (max-width: 340px) {
-    .lb-table { font-size: 11.5px; }
-    .lb-table th { font-size: 9.5px; }
-    .lb-table th, .lb-table td { padding-left: 2px; padding-right: 2px; }
-  }
+  .debrief-line { margin: 0 0 12px; font-size: 13.5px; color: #dbe4ff; }
 
-  .top-controls { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-  .sound-pill {
-    pointer-events: auto; cursor: pointer; font-size: 11px; font-weight: 700;
-    padding: 3px 9px; border-radius: 999px;
-    border: 1px solid rgba(52,211,153,0.45);
-    background: rgba(15,20,30,0.84); color: #a7f3d0;
-    display: inline-flex; align-items: center; gap: 4px;
-    transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
-  }
-  .sound-pill:hover { background: rgba(28,34,49,0.94); }
-  .sound-pill.muted { border-color: rgba(148,163,184,0.3); color: var(--muted); }
-  @media (max-width: 540px) {
-    .brand { font-size: 14px; }
-    .top-controls { gap: 5px; }
-    .llm-pill, .sound-pill { font-size: 10.5px; padding: 3px 7px; }
-    .secondary-btn { font-size: 11px; padding: 4px 8px; }
-  }
-  @keyframes viewFadeIn {
-    from { opacity: 0; transform: translateY(6px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-  .view-enter { animation: viewFadeIn 0.28s ease-out both; }
-  @keyframes wardCrackShake {
-    0%, 100% { transform: translateX(0); }
-    15% { transform: translateX(-5px); }
-    30% { transform: translateX(5px); }
-    45% { transform: translateX(-4px); }
-    60% { transform: translateX(3px); }
-    75% { transform: translateX(-2px); }
-  }
-  @keyframes wardCrackFlash {
-    0% { box-shadow: 0 0 0 0 rgba(167,139,250,0), inset 0 0 0 0 rgba(248,113,113,0); }
-    25% { box-shadow: 0 0 26px rgba(167,139,250,0.65), inset 0 0 24px rgba(248,113,113,0.45); }
-    100% { box-shadow: 0 0 0 0 rgba(167,139,250,0), inset 0 0 0 0 rgba(248,113,113,0); }
-  }
-  .ward-crack-fx { animation: wardCrackShake 0.48s ease-in-out, wardCrackFlash 0.9s ease-out; }
-  @media (prefers-reduced-motion: reduce) {
-    .view-enter, .ward-crack-fx { animation: none !important; }
-  }
-  .hidden { display: none !important; }
   .err-toast { background: rgba(248,113,113,0.18); border: 1px solid var(--danger); color: #fecaca; padding: 8px 12px; border-radius: 8px; font-size: 13px; margin-bottom: 10px; }
+  .hidden { display: none !important; }
+  @keyframes viewFadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  .view-enter { animation: viewFadeIn 0.25s ease-out both; }
+  @keyframes wardCrackShake { 0%,100% { transform: translateX(0);} 20% { transform: translateX(-5px);} 40% { transform: translateX(5px);} 60% { transform: translateX(-3px);} 80% { transform: translateX(2px);} }
+  .ward-crack-fx { animation: wardCrackShake 0.48s ease-in-out; }
+  @media (prefers-reduced-motion: reduce) { .view-enter, .ward-crack-fx, .herobrine-reveal { animation: none !important; } }
+  @media (max-width: 540px) {
+    .wrap { padding: 8px 8px 20px; }
+    #beaconCanvas { height: 104px; }
+    .brand { font-size: 13px; }
+    .objective { font-size: 12.5px; }
+    .villagers { grid-template-columns: 1fr; }
+    .tally-grid { grid-template-columns: repeat(2, 1fr); }
+    .hpill { font-size: 12.5px; padding: 5px 9px; }
+  }
+  @media (max-width: 420px) { .new-lbl { display: none; } .brand { font-size: 12.5px; letter-spacing: 0.03em; } }
+  @media (max-width: 350px) { .brand span { display: none; } }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="stage-card">
-    <canvas id="beaconCanvas" width="320" height="92"></canvas>
-    <div class="stage-overlay">
+  <header class="hero">
+    <canvas id="beaconCanvas" width="320" height="92" aria-hidden="true"></canvas>
+    <div class="hero-overlay">
       <div class="top-row">
         <div class="brand">OAKWOOD: <span>KEEP THE BEACON LIT</span></div>
         <div class="top-controls">
-          <div id="llmPill" class="llm-pill"><span class="dot"></span><span id="llmLabel">Checking LLM...</span></div>
-          <button id="soundBtn" class="sound-pill" type="button" aria-pressed="true" title="Toggle music &amp; sound effects">🔊 Sound</button>
-          <button id="resetBtn" class="secondary-btn" title="Start a fresh game">New Game</button>
+          <button id="soundBtn" class="pill-btn sound-pill" type="button" aria-pressed="true">🔊 Sound</button>
+          <button id="resetBtn" class="pill-btn" type="button" title="New game" aria-label="New game">↻<span class="new-lbl"> New</span></button>
         </div>
       </div>
-      <div class="stage-caption">
-        <span id="stageStatus">The Torch Beacon keeps Herobrine's fog at bay.</span>
-        <span id="seedLabel"></span>
-      </div>
+      <p class="objective">Hold the Beacon at 11+ for 5 nights. End richest to win.</p>
     </div>
-  </div>
+  </header>
+
   <div id="errBox" class="err-toast hidden"></div>
+
   <div id="hud" class="hud hidden">
-    <div class="stat"><div class="stat-k">Night</div><div id="hudNight" class="stat-v">1 / 5</div></div>
-    <div class="stat"><div class="stat-k">Beacon Wards</div><div id="hudWards" class="stat-v gold">2 / 2</div></div>
-    <div class="stat"><div class="stat-k">Your Emeralds</div><div id="hudWallet" class="stat-v em">3</div></div>
-    <div class="stat"><div class="stat-k">Beacon Goal</div><div id="hudGoal" class="stat-v">11</div></div>
+    <span id="hudNight" class="hpill">Night 1/5</span>
+    <span id="hudWards" class="hpill gold">Wards ♥♥</span>
+    <span id="hudGoal" class="hpill">Beacon 11+</span>
+    <span id="hudWallet" class="hpill em">You 💎 3</span>
+    <span id="llmDot" class="llm-dot" title="Local LLM status"></span>
   </div>
-  <div id="titleView" class="panel title-card">
-    <h1>The Beacon Council</h1>
-    <p class="sub">A 5-night <strong>Public Goods &amp; Free-Rider</strong> dilemma in Oakwood. Herobrine's fog closes in every midnight—and someone at the council isn't paying their share.</p>
-    <ul class="rules">
-      <li><strong>11 Emeralds to Hold the Fog:</strong> Everyone gets <strong>+3 Emeralds</strong> each night and secretly puts in <strong>0–4</strong>. Hit <strong>11+</strong> for a <strong>1.5× return</strong> split evenly; miss 11 and a <strong>Beacon Ward cracks</strong> (lose both = Herobrine wins).</li>
-      <li><strong>Read the Live Dusk Pledges:</strong> The 5 villagers hide distinct game-theory types (<em>Cooperator, Copycat, Free-Rider, Bluffer, Cautious</em>). Compare their on-device LLM pledges against their past-night tally.</li>
-      <li><strong>Call Out (-1 💎): forces +2 tonight; caught freeloaders forfeit tonight's bonus!</strong> Optionally spend 1 Emerald to <strong>Call Out</strong> a villager, forcing them to pay <strong>+2</strong> tonight. If their own planned share was 0 or 1, they are a caught freeloader and forfeit tonight's Beacon bonus. Survive all 5 nights and finish with the most Emeralds to claim <strong>Master of Oakwood</strong>.</li>
+
+  <section id="titleView" class="panel title-card">
+    <div class="title-actions">
+      <button id="rulesToggle" class="rules-btn" type="button" aria-expanded="false" aria-controls="rulesBox">? Rules</button>
+    </div>
+    <ul id="rulesBox" class="rules hidden">
+      <li><b>+3 💎</b> each night · pledge <b>0–4</b> in secret</li>
+      <li><b>11+</b> total → <b>1.5×</b> split evenly · under 11 → a Ward cracks</li>
+      <li><b>0 Wards</b> → Herobrine wins, everyone loses</li>
+      <li><b>Call Out -1 💎</b> → forces +2 · caught freeloader loses the bonus</li>
+      <li>Survive 5 nights · most 💎 wins</li>
     </ul>
-    <button id="startBtn" class="primary-btn">Enter the Beacon Council</button>
-  </div>
-  <div id="duskView" class="hidden">
-    <div class="section-head"><h2>Dusk Pledges &amp; Past Tally</h2><span id="pledgeMeta" style="font-size:11.5px;color:var(--muted);"></span></div>
+    <button id="startBtn" class="primary-btn">Start</button>
+  </section>
+
+  <section id="duskView" class="hidden">
     <div id="villagersGrid" class="villagers"></div>
     <div class="action-panel">
-      <div class="callout-status"><span id="calloutSummary">No Call Out selected (save your Emerald).</span><span id="spendSummary"></span></div>
+      <p class="ctl-label">Pledge 0–4 💎</p>
       <div id="picker" class="picker"></div>
-      <button id="submitBtn" class="primary-btn">Light the Beacon</button>
+      <div class="callout-row">
+        <label class="ctl-label" for="calloutSelect" style="margin:0;white-space:nowrap;">Call Out (-1 💎)</label>
+        <select id="calloutSelect"><option value="">None</option></select>
+      </div>
+      <button id="submitBtn" class="primary-btn">Submit</button>
     </div>
-  </div>
-  <div id="revealView" class="panel hidden">
+  </section>
+
+  <section id="revealView" class="panel hidden">
     <div id="revealBanner" class="reveal-banner pass">
-      <div><div id="revealTitle" style="font-size:19px;font-weight:900;"></div><div id="revealSub" style="font-size:13px;color:#dbe4ff;margin-top:2px;"></div></div>
-      <div id="revealTotal" style="font-size:24px;font-weight:900;"></div>
+      <div id="revealTitle" class="t"></div>
+      <div id="revealTotal" class="n"></div>
     </div>
     <div id="tallyGrid" class="tally-grid"></div>
     <div class="reaction-box">
-      <img id="reactorImg" class="portrait" alt="Villager" />
+      <img id="reactorImg" class="portrait" alt="" />
       <div><div id="reactorName" class="speaker"></div><div id="reactorText" class="text"></div></div>
     </div>
     <button id="nextNightBtn" class="primary-btn">Next Night</button>
-  </div>
-  <div id="gameoverView" class="panel hidden">
+  </section>
+
+  <section id="gameoverView" class="panel hidden">
     <figure id="herobrineReveal" class="herobrine-reveal hidden">
-      <img src="/img/herobrine_loss.webp" alt="Herobrine emerging from purple-black fog behind Oakwood's extinguished Torch Beacon" width="960" height="360" />
-      <figcaption>The Torch Beacon has fallen dark. Herobrine claims Oakwood.</figcaption>
+      <img src="/img/herobrine_loss.webp" alt="Herobrine in the fog behind the dark Beacon" width="960" height="360" />
     </figure>
     <div id="goBanner" class="reveal-banner pass">
-      <div><div id="goTitle" style="font-size:22px;font-weight:900;"></div><div id="goSub" style="font-size:13.5px;color:#dbe4ff;margin-top:2px;"></div></div>
-      <div id="goRank" style="font-size:24px;font-weight:900;"></div>
+      <div id="goTitle" class="t"></div>
+      <div id="goRank" class="n"></div>
     </div>
-    <div class="debrief-box"><div id="goProfileTitle" class="profile-title"></div><p id="goDebriefText"></p></div>
-    <div class="lb-scroll">
     <table class="lb-table">
-      <thead><tr><th>#</th><th>Player</th><th>Hidden Type</th><th>Gave</th><th>Emeralds</th></tr></thead>
+      <thead><tr><th>#</th><th>Player</th><th>Type</th><th>💎</th></tr></thead>
       <tbody id="lbBody"></tbody>
     </table>
-    </div>
-    <button id="playAgainBtn" class="primary-btn">Play Again (New Shuffle)</button>
-  </div>
+    <p id="goDebriefText" class="debrief-line"></p>
+    <button id="playAgainBtn" class="primary-btn">Play Again</button>
+  </section>
 </div>
 <script>
 let STATE = null;
@@ -348,57 +255,37 @@ const AUDIO = (() => {
   let muted = false;
   try { muted = localStorage.getItem(STORAGE_KEY) === "1"; } catch (_) {}
   let unlocked = false;
-  let desiredTrack = null; // "dusk" | "fog" | null
-  let duckUntil = 0;
-  let duckFactor = 1.0;
-  let ctx = null;
-  let fadeRaf = null;
-
+  let desiredTrack = null;
+  let duckUntil = 0, duckFactor = 1.0;
+  let ctx = null, fadeRaf = null, lastTs = 0;
   const VOL = { dusk: 0.36, fog: 0.44 };
   const tracks = {};
   const curVol = { dusk: 0, fog: 0 };
   const targetVol = { dusk: 0, fog: 0 };
   const fadeRate = { dusk: 0.0004, fog: 0.0004 };
   let activeSting = null;
+  const LOG = []; // last sound cues, for smoke tests
+  window.__oakwoodSfx = LOG;
+  function note(name, how) { LOG.push({ name, how, t: Math.round(performance.now()) }); if (LOG.length > 40) LOG.shift(); }
 
   function makeLoop(url) {
-    try {
-      const a = new Audio(url);
-      a.loop = true;
-      a.preload = "auto";
-      a.volume = 0;
-      return a;
-    } catch (_) { return null; }
+    try { const a = new Audio(url); a.loop = true; a.preload = "auto"; a.volume = 0; return a; } catch (_) { return null; }
   }
-
   function ensureTracks() {
     if (!tracks.dusk) tracks.dusk = makeLoop("/audio/dusk_loop.mp3");
     if (!tracks.fog) tracks.fog = makeLoop("/audio/fog_loop.mp3");
   }
-
   function ensureCtx() {
-    if (muted || !unlocked) return null;
+    if (muted) return null;
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
       if (!ctx) ctx = new AC();
-      if (ctx.state === "suspended") Promise.resolve(ctx.resume()).catch(() => {});
+      if (ctx.state !== "running") Promise.resolve(ctx.resume()).catch(() => {});
       return ctx;
     } catch (_) { return null; }
   }
-
-  function safePlay(a) {
-    if (!a) return;
-    try {
-      const p = a.play();
-      if (p && typeof p.catch === "function") p.catch(() => {});
-    } catch (_) {}
-  }
-
-  function safePause(a) {
-    if (!a) return;
-    try { a.pause(); } catch (_) {}
-  }
+  function safePause(a) { if (a) { try { a.pause(); } catch (_) {} } }
 
   function updateBtn() {
     const btn = $("soundBtn");
@@ -408,7 +295,6 @@ const AUDIO = (() => {
     btn.textContent = muted ? "\uD83D\uDD07 Muted" : "\uD83D\uDD0A Sound";
   }
 
-  let lastTs = 0;
   function stepFade(ts) {
     if (!lastTs) lastTs = ts;
     const dt = Math.min(80, Math.max(0, ts - lastTs));
@@ -425,77 +311,80 @@ const AUDIO = (() => {
         const step = Math.max(0.00025, fadeRate[k]) * dt;
         curVol[k] = Math.abs(diff) <= step ? tgt : curVol[k] + Math.sign(diff) * step;
         active = true;
-      } else {
-        curVol[k] = tgt;
-      }
+      } else curVol[k] = tgt;
       try { a.volume = Math.max(0, Math.min(1, curVol[k])); } catch (_) {}
       if (curVol[k] <= 0.001 && tgt === 0 && !a.paused) safePause(a);
     }
-    if (active || now < duckUntil) {
-      fadeRaf = requestAnimationFrame(stepFade);
-    } else {
-      fadeRaf = null;
-      lastTs = 0;
-    }
+    if (active || now < duckUntil) fadeRaf = requestAnimationFrame(stepFade);
+    else { fadeRaf = null; lastTs = 0; }
   }
-
-  function kickFade() {
-    if (!fadeRaf) {
-      lastTs = 0;
-      fadeRaf = requestAnimationFrame(stepFade);
-    }
-  }
+  function kickFade() { if (!fadeRaf) { lastTs = 0; fadeRaf = requestAnimationFrame(stepFade); } }
 
   function setAmbience(trackName, durationMs = 1200) {
     desiredTrack = trackName;
     if (muted || !unlocked) return;
     ensureTracks();
     for (const k of ["dusk", "fog"]) {
-      const isTarget = k === trackName;
-      targetVol[k] = isTarget ? VOL[k] : 0;
+      targetVol[k] = k === trackName ? VOL[k] : 0;
       fadeRate[k] = Math.max(VOL[k], 0.36) / Math.max(150, durationMs);
-      if (isTarget && tracks[k] && tracks[k].paused) safePlay(tracks[k]);
+      if (k === trackName && tracks[k] && tracks[k].paused) {
+        try { const p = tracks[k].play(); if (p && p.catch) p.catch(() => {}); } catch (_) {}
+      }
     }
     kickFade();
   }
+  function stopSting() { if (activeSting) { safePause(activeSting); activeSting = null; } }
+  function duck(ms) { if (ms > 0) { duckFactor = 0.34; duckUntil = performance.now() + ms; kickFade(); } }
 
-  function stopSting() {
-    if (activeSting) {
-      safePause(activeSting);
-      activeSting = null;
-    }
-  }
-
-  function playSting(url, vol, duckMs) {
+  // Play an MP3 sting; if blocked, missing or failing, play the synthesized fallback instead.
+  function playSting(name, url, vol, duckMs, fallback) {
     if (muted || !unlocked) return;
+    let fellBack = false;
+    const fb = () => { if (fellBack) return; fellBack = true; note(name, "synth-fallback"); try { fallback(); } catch (_) {} };
     try {
       stopSting();
       const s = new Audio(url);
       s.volume = Math.max(0, Math.min(1, vol));
       activeSting = s;
-      if (duckMs > 0) {
-        duckFactor = 0.34;
-        duckUntil = performance.now() + duckMs;
-        kickFade();
-      }
-      safePlay(s);
-    } catch (_) {}
+      duck(duckMs);
+      s.addEventListener("error", fb);
+      const p = s.play();
+      if (p && typeof p.then === "function") p.then(() => note(name, "mp3")).catch(fb);
+      else note(name, "mp3");
+    } catch (_) { fb(); }
   }
 
   function syncForState(st) {
     if (!st || st.phase === "title") return;
-    if (st.wards === 2) {
-      if (desiredTrack !== "dusk") setAmbience("dusk", 1200);
-    } else if (st.wards === 1) {
-      if (desiredTrack !== "fog") setAmbience("fog", 1200);
-    } else {
-      if (desiredTrack !== null) setAmbience(null, 800);
-    }
+    const want = st.wards === 2 ? "dusk" : (st.wards === 1 ? "fog" : null);
+    if (desiredTrack !== want) setAmbience(want, want ? 1200 : 800);
   }
 
+  // iOS Safari unlock: must run inside a user gesture. Resumes the AudioContext,
+  // plays a silent buffer, and primes the looping ambience elements.
   function unlock(st) {
+    const first = !unlocked;
     unlocked = true;
-    ensureCtx();
+    const c = ensureCtx();
+    if (c && first) {
+      try {
+        const buf = c.createBuffer(1, 1, 22050);
+        const src = c.createBufferSource();
+        src.buffer = buf; src.connect(c.destination); src.start(0);
+      } catch (_) {}
+    }
+    if (first && !muted) {
+      ensureTracks();
+      for (const k of ["dusk", "fog"]) {
+        const a = tracks[k];
+        if (!a) continue;
+        try {
+          const p = a.play();
+          const settle = () => { if (targetVol[k] === 0) safePause(a); };
+          if (p && p.then) p.then(settle).catch(() => {}); else settle();
+        } catch (_) {}
+      }
+    }
     if (!muted && st) syncForState(st);
   }
 
@@ -506,96 +395,145 @@ const AUDIO = (() => {
     if (muted) {
       stopSting();
       for (const k of ["dusk", "fog"]) {
-        targetVol[k] = 0;
-        curVol[k] = 0;
-        if (tracks[k]) {
-          try { tracks[k].volume = 0; } catch (_) {}
-          safePause(tracks[k]);
-        }
+        targetVol[k] = 0; curVol[k] = 0;
+        if (tracks[k]) { try { tracks[k].volume = 0; } catch (_) {} safePause(tracks[k]); }
       }
     } else {
-      unlocked = true;
-      ensureCtx();
-      if (st && st.phase !== "title") {
-        const want = st.wards === 2 ? "dusk" : (st.wards === 1 ? "fog" : null);
-        setAmbience(want, 600);
-      }
+      unlock(st && st.phase !== "title" ? st : null);
     }
   }
 
-  function sfxEmerald(amt) {
-    const c = ensureCtx();
-    if (!c) return;
-    try {
-      const now = c.currentTime;
-      const base = 740 + (Math.max(0, Math.min(4, amt || 0)) * 95);
-      const osc = c.createOscillator();
-      const osc2 = c.createOscillator();
-      const g = c.createGain();
-      osc.type = "sine";
-      osc2.type = "triangle";
-      osc.frequency.setValueAtTime(base, now);
-      osc.frequency.exponentialRampToValueAtTime(base * 1.48, now + 0.055);
-      osc2.frequency.setValueAtTime(base * 2, now);
-      g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(0.09, now + 0.008);
-      g.gain.exponentialRampToValueAtTime(0.0008, now + 0.11);
-      osc.connect(g); osc2.connect(g); g.connect(c.destination);
-      osc.start(now); osc2.start(now);
-      osc.stop(now + 0.12); osc2.stop(now + 0.12);
-    } catch (_) {}
+  // ---- Web Audio synth helpers ----
+  function tone(c, o) {
+    const t = c.currentTime + (o.at || 0);
+    const osc = c.createOscillator();
+    const g = c.createGain();
+    osc.type = o.type || "sine";
+    osc.frequency.setValueAtTime(o.f, t);
+    if (o.f2) osc.frequency.exponentialRampToValueAtTime(o.f2, t + (o.dur || 0.2));
+    let node = osc;
+    if (o.lp) { const flt = c.createBiquadFilter(); flt.type = "lowpass"; flt.frequency.setValueAtTime(o.lp, t); osc.connect(flt); node = flt; }
+    const peak = o.gain == null ? 0.1 : o.gain;
+    g.gain.setValueAtTime(0.0008, t);
+    g.gain.linearRampToValueAtTime(peak, t + (o.attack || 0.008));
+    g.gain.exponentialRampToValueAtTime(0.0006, t + (o.dur || 0.2));
+    node.connect(g); g.connect(c.destination);
+    osc.start(t); osc.stop(t + (o.dur || 0.2) + 0.05);
+  }
+  function noise(c, o) {
+    const t = c.currentTime + (o.at || 0);
+    const dur = o.dur || 0.2;
+    const buf = c.createBuffer(1, Math.ceil(c.sampleRate * dur), c.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = c.createBufferSource(); src.buffer = buf;
+    const flt = c.createBiquadFilter(); flt.type = o.filter || "bandpass";
+    flt.frequency.setValueAtTime(o.f || 1200, t);
+    if (o.f2) flt.frequency.exponentialRampToValueAtTime(o.f2, t + dur);
+    flt.Q.value = o.q || 1;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0008, t);
+    g.gain.linearRampToValueAtTime(o.gain == null ? 0.12 : o.gain, t + (o.attack || 0.005));
+    g.gain.exponentialRampToValueAtTime(0.0006, t + dur);
+    src.connect(flt); flt.connect(g); g.connect(c.destination);
+    src.start(t); src.stop(t + dur + 0.02);
+  }
+  function synth(name, fn) {
+    return function () {
+      const c = ensureCtx();
+      if (!c || !unlocked) return;
+      note(name, "synth");
+      try { fn(c); } catch (_) {}
+    };
   }
 
-  function sfxCallOut(activating) {
-    const c = ensureCtx();
-    if (!c) return;
-    try {
-      const now = c.currentTime;
-      const osc = c.createOscillator();
-      const flt = c.createBiquadFilter();
-      const g = c.createGain();
-      osc.type = "sawtooth";
-      const f0 = activating ? 196 : 165;
-      const f1 = activating ? 146.8 : 130.8;
-      osc.frequency.setValueAtTime(f0, now);
-      osc.frequency.exponentialRampToValueAtTime(f1, now + 0.18);
-      flt.type = "lowpass";
-      flt.frequency.setValueAtTime(activating ? 680 : 420, now);
-      g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(0.11, now + 0.015);
-      g.gain.exponentialRampToValueAtTime(0.0008, now + 0.22);
-      osc.connect(flt); flt.connect(g); g.connect(c.destination);
-      osc.start(now); osc.stop(now + 0.24);
-    } catch (_) {}
+  // Tap/select pledge amount: crisp stone click
+  const sfxClick = synth("pledge_click", (c) => {
+    noise(c, { f: 2600, q: 3, dur: 0.045, gain: 0.16 });
+    tone(c, { type: "square", f: 1500, f2: 900, dur: 0.04, gain: 0.05 });
+  });
+  // Select/clear Call Out target: sharp accusation bell/ping
+  function sfxPing(on) {
+    synth(on ? "callout_select" : "callout_clear", (c) => {
+      const f = on ? 1760 : 1175;
+      tone(c, { type: "sine", f, dur: 0.38, gain: 0.12 });
+      tone(c, { type: "sine", f: f * 2.76, dur: 0.18, gain: 0.05 });
+      tone(c, { type: "triangle", f: f * 1.5, dur: 0.12, gain: 0.03 });
+    })();
   }
+  // Submit night pledge: obsidian thud
+  const sfxSubmit = synth("submit", (c) => {
+    tone(c, { type: "sine", f: 120, f2: 42, dur: 0.32, gain: 0.32 });
+    noise(c, { filter: "lowpass", f: 500, dur: 0.09, gain: 0.18 });
+  });
+  // Call Out caught a freeloader: bright emerald coin chime
+  const sfxCaught = synth("callout_caught", (c) => {
+    [1318.5, 1760, 2093, 2637].forEach((f, i) => tone(c, { type: "triangle", f, at: i * 0.07, dur: 0.28, gain: 0.1 }));
+  });
+  // Call Out missed: hollow wooden thunk
+  const sfxMissed = synth("callout_missed", (c) => {
+    tone(c, { type: "triangle", f: 210, f2: 120, dur: 0.2, gain: 0.22, lp: 700 });
+    noise(c, { filter: "lowpass", f: 900, dur: 0.08, gain: 0.12 });
+  });
+  // Beacon held fallback: warm shimmer
+  const fbHeld = (c) => {
+    [523.25, 659.25, 783.99, 987.77].forEach((f, i) => tone(c, { type: "sine", f, at: i * 0.06, dur: 0.9, gain: 0.08, attack: 0.05 }));
+    noise(c, { f: 5000, f2: 8000, dur: 0.8, gain: 0.025, attack: 0.2 });
+  };
+  // Ward cracked fallback: shatter
+  const fbCrack = (c) => {
+    noise(c, { filter: "highpass", f: 1800, dur: 0.5, gain: 0.22 });
+    [3100, 2300, 1700].forEach((f, i) => tone(c, { type: "square", f, f2: f * 0.6, at: 0.03 + i * 0.08, dur: 0.16, gain: 0.04 }));
+    tone(c, { type: "sine", f: 140, f2: 60, dur: 0.5, gain: 0.2 });
+  };
+  // 0-Ward Herobrine defeat fallback: dramatic low dread horn/boom
+  const fbLoss = (c) => {
+    tone(c, { type: "sawtooth", f: 58, f2: 41, dur: 2.6, gain: 0.22, lp: 320, attack: 0.25 });
+    tone(c, { type: "sawtooth", f: 61.5, f2: 43.5, dur: 2.6, gain: 0.16, lp: 300, attack: 0.3 });
+    tone(c, { type: "sine", f: 90, f2: 30, at: 0.05, dur: 1.4, gain: 0.35 });
+    tone(c, { type: "triangle", f: 311, f2: 293, at: 0.6, dur: 1.8, gain: 0.05, attack: 0.4 });
+    noise(c, { filter: "lowpass", f: 220, dur: 2.2, gain: 0.08, attack: 0.5 });
+  };
+  // 1st place victory: triumphant fanfare chord + emerald cascade
+  const sfxVictory = synth("victory_first", (c) => {
+    [392, 523.25, 659.25, 783.99].forEach((f, i) => tone(c, { type: "triangle", f, at: i * 0.11, dur: 0.3, gain: 0.11 }));
+    [523.25, 659.25, 783.99, 1046.5].forEach((f) => tone(c, { type: "sawtooth", f, at: 0.46, dur: 1.1, gain: 0.05, lp: 2400, attack: 0.03 }));
+    [1568, 2093, 1760, 2637, 2349, 3136].forEach((f, i) => tone(c, { type: "sine", f, at: 0.7 + i * 0.06, dur: 0.22, gain: 0.05 }));
+  });
+  // Survived but 2nd-5th: bittersweet dawn bell chord
+  const sfxDawn = synth("survived_outranked", (c) => {
+    [440, 523.25, 659.25].forEach((f, i) => { tone(c, { type: "sine", f, at: i * 0.18, dur: 1.3, gain: 0.1, attack: 0.02 }); tone(c, { type: "sine", f: f * 2.01, at: i * 0.18, dur: 0.6, gain: 0.025 }); });
+    tone(c, { type: "sine", f: 349.23, at: 0.6, dur: 1.4, gain: 0.07, attack: 0.05 });
+  });
+  // New game / play again: torch ignite whoosh
+  const sfxTorch = synth("new_game", (c) => {
+    noise(c, { f: 300, f2: 3200, dur: 0.45, gain: 0.16, attack: 0.12, q: 0.8 });
+    noise(c, { f: 3200, f2: 700, at: 0.3, dur: 0.35, gain: 0.08, q: 0.8 });
+    tone(c, { type: "sine", f: 180, f2: 90, at: 0.25, dur: 0.3, gain: 0.08 });
+  });
 
-  function sfxVictory() {
-    const c = ensureCtx();
-    if (!c) return;
-    try {
-      const now = c.currentTime;
-      const notes = [523.25, 659.25, 783.99, 1046.5];
-      notes.forEach((freq, i) => {
-        const t = now + i * 0.095;
-        const osc = c.createOscillator();
-        const g = c.createGain();
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(freq, t);
-        g.gain.setValueAtTime(0.001, t);
-        g.gain.linearRampToValueAtTime(0.095, t + 0.018);
-        g.gain.exponentialRampToValueAtTime(0.0008, t + 0.34);
-        osc.connect(g); g.connect(c.destination);
-        osc.start(t); osc.stop(t + 0.36);
-      });
-    } catch (_) {}
-  }
+  function stingHeld() { playSting("beacon_held", "/audio/sting_beacon_held.mp3", 0.60, 2800, () => { const c = ensureCtx(); if (c) fbHeld(c); }); }
+  function stingCrack() { playSting("ward_cracked", "/audio/sting_ward_cracked.mp3", 0.70, 3200, () => { const c = ensureCtx(); if (c) fbCrack(c); }); }
+  function stingLoss() { playSting("herobrine_loss", "/audio/sting_herobrine_loss.mp3", 0.72, 0, () => { const c = ensureCtx(); if (c) fbLoss(c); }); }
 
   updateBtn();
-  return { unlock, toggle, syncForState, setAmbience, playSting, stopSting, sfxEmerald, sfxCallOut, sfxVictory };
+  return { unlock, toggle, syncForState, setAmbience, stopSting, sfxClick, sfxPing, sfxSubmit, sfxCaught, sfxMissed,
+           stingHeld, stingCrack, stingLoss, sfxVictory, sfxDawn, sfxTorch, isUnlocked: () => unlocked };
 })();
 
-async function api(path, body) {
-  if (BUSY_REQ) return;
+// First tap anywhere unlocks audio on iOS Safari.
+["pointerdown", "touchend", "keydown"].forEach((ev) =>
+  document.addEventListener(ev, () => AUDIO.unlock(STATE), { passive: true })
+);
+
+let REQ_CHAIN = Promise.resolve();
+function api(path, body) {
+  // Serialize requests so a quick Call Out followed by Submit is never dropped.
+  const run = REQ_CHAIN.then(() => apiNow(path, body));
+  REQ_CHAIN = run.catch(() => {});
+  return run;
+}
+async function apiNow(path, body) {
   BUSY_REQ = true; showErr("");
   try {
     const opts = body !== undefined
@@ -616,37 +554,26 @@ function schedulePoll() {
     }, 450);
   }
 }
-function villagerEmotion(v, wards) {
-  // Portraits must not depend on hidden signal tags (that would leak archetypes).
-  if (v.called_out || wards === 0) return "SHOCKED";
-  return "NEUTRAL";
-}
 function triggerViewEnter(el) {
   if (!el) return;
   el.classList.remove("view-enter");
   void el.offsetWidth;
   el.classList.add("view-enter");
 }
+function hearts(n, max) { let s = ""; for (let i = 0; i < max; i++) s += i < n ? "\u2665" : "\u2661"; return s; }
+
 function render(st) {
   const phaseChanged = st.phase !== LAST_PHASE;
   LAST_PHASE = st.phase;
   STATE = st; schedulePoll();
-  const pill = $("llmPill"), lbl = $("llmLabel");
-  if (st.llm) {
-    pill.classList.add("live");
-    lbl.textContent = st.model ? ("LLM: " + st.model.replace(/\.gguf$/i, "").slice(0, 22)) : "Local LLM Live";
-  } else {
-    pill.classList.remove("live"); lbl.textContent = "Deterministic Mode";
-  }
-  $("seedLabel").textContent = "Seed #" + st.seed;
-  if (st.wards === 2) $("stageStatus").textContent = "2/2 Beacon Wards intact. Oakwood's torchlight holds back the fog.";
-  else if (st.wards === 1) $("stageStatus").textContent = "1/2 Beacon Wards left! Herobrine's fog creeps to the edge of town...";
-  else $("stageStatus").textContent = "0/2 Wards! The Beacon went dark and Herobrine claimed Oakwood.";
+  $("llmDot").classList.toggle("live", !!st.llm);
+  $("llmDot").title = st.llm ? "Local LLM live" : "Offline lines";
   $("hud").classList.toggle("hidden", st.phase === "title");
-  $("hudNight").textContent = st.night + " / " + st.max_nights;
-  const hw = $("hudWards"); hw.textContent = st.wards + " / " + st.max_wards; hw.className = "stat-v " + (st.wards === 2 ? "gold" : "danger");
-  $("hudWallet").textContent = st.player.wallet + " \uD83D\uDC8E";
-  $("hudGoal").textContent = st.threshold + " \uD83D\uDC8E";
+  $("hudNight").textContent = "Night " + st.night + "/" + st.max_nights;
+  const hw = $("hudWards"); hw.textContent = "Wards " + hearts(st.wards, st.max_wards);
+  hw.className = "hpill " + (st.wards === st.max_wards ? "gold" : "danger");
+  $("hudWallet").textContent = "You \uD83D\uDC8E " + st.player.wallet;
+  $("hudGoal").textContent = "Beacon " + st.threshold + "+";
   $("titleView").classList.toggle("hidden", st.phase !== "title");
   $("duskView").classList.toggle("hidden", st.phase !== "dusk");
   $("revealView").classList.toggle("hidden", st.phase !== "reveal");
@@ -660,63 +587,57 @@ function render(st) {
   if (st.phase === "reveal") renderReveal(st);
   if (st.phase === "gameover") renderGameOver(st);
 }
+
 function renderDusk(st) {
   const maxAmt = st.player.max_contribution;
   if (SELECTED_AMT > maxAmt) SELECTED_AMT = maxAmt;
-  $("pledgeMeta").textContent = st.llm_busy ? "Generating live Dusk Pledges on local LLM..." : (st.pledge_source === "llm" ? "Live local LLM pledges" : "Council pledges ready");
   const grid = $("villagersGrid"); grid.innerHTML = "";
   for (const v of st.villagers) {
     const card = document.createElement("div");
     card.className = "vcard" + (v.called_out ? " called" : "");
-    let histHtml = "";
-    if (!v.history.length) histHtml = '<span style="font-size:11px;color:var(--muted);">No prior nights yet</span>';
-    else histHtml = v.history.map(h => {
+    card.dataset.vid = v.id;
+    const histHtml = v.history.map(h => {
       const cls = h.amount === 0 ? "zero" : (h.amount >= 3 ? "high" : "");
-      const co = h.called_out ? " co" : "";
-      return '<span class="hbadge ' + cls + co + '">N' + h.night + ": " + h.amount + (h.called_out ? "!" : "") + "</span>";
+      return '<span class="hbadge ' + cls + (h.called_out ? " co" : "") + '">' + h.amount + (h.called_out ? "!" : "") + "</span>";
     }).join("");
     const canCall = st.player.can_callout || v.called_out;
-    const btnText = v.called_out ? "Called Out (-1 \uD83D\uDC8E, forces +2) — Cancel" : "Call Out (-1 \uD83D\uDC8E): forces +2 tonight; caught freeloaders forfeit tonight's bonus!";
     card.innerHTML =
-      '<div class="vtop">' +
-        '<img class="portrait" src="/img/' + v.id + '.webp" data-vid="' + esc(v.id) + '" alt="' + esc(v.name) + '" onerror="this.onerror=null;this.src=\'/sprite/\'+this.dataset.vid+\'.png\'" />' +
-        '<div class="vmeta"><div class="vname"><span>' + esc(v.name) + '</span><span class="wallet-chip">\uD83D\uDC8E ' + v.wallet + '</span></div><div class="vrole">' + esc(v.role) + '</div></div>' +
-      "</div>" +
-      '<div class="quote ' + (st.llm_busy ? "thinking" : "") + '">"' + esc(v.pledge || "...") + '"</div>' +
-      '<div class="hist-row">' + histHtml + "</div>" +
-      '<button class="callout-btn ' + (v.called_out ? "active" : "") + '" ' + (canCall ? "" : "disabled") + ">" + btnText + "</button>";
+      '<img class="portrait" src="/img/' + v.id + '.webp" data-vid="' + esc(v.id) + '" alt="' + esc(v.name) + '" onerror="this.onerror=null;this.src=\'/sprite/\'+this.dataset.vid+\'.png\'" />' +
+      '<div class="vhead"><span class="vname">' + esc(v.name) + '</span><span class="role-badge">' + esc(v.role) + "</span></div>" +
+      '<span class="wallet-chip">\uD83D\uDC8E ' + v.wallet + "</span>" +
+      '<div class="quote ' + (st.llm_busy ? "thinking" : "") + '">\u201C' + esc(st.llm_busy ? "\u2026" : (v.pledge || "\u2026")) + "\u201D</div>" +
+      '<div class="vfoot"><div class="hist-row">' + histHtml + "</div>" +
+      '<button class="callout-btn ' + (v.called_out ? "active" : "") + '" ' + (canCall ? "" : "disabled") + ">" + (v.called_out ? "Called Out \u2715" : "Call Out") + "</button></div>";
     card.querySelector(".callout-btn").addEventListener("click", () => {
       AUDIO.unlock(STATE);
-      AUDIO.sfxCallOut(!v.called_out);
+      AUDIO.sfxPing(!v.called_out);
       api("/api/callout", { target: v.called_out ? null : v.id });
     });
     grid.appendChild(card);
   }
-  const targetId = st.player.pending_callout;
-  if (targetId) {
-    const vObj = st.villagers.find(x => x.id === targetId);
-    $("calloutSummary").innerHTML = "Calling Out <strong>" + esc(vObj ? vObj.name : targetId) + "</strong> (-1 \uD83D\uDC8E, forces +2 tonight)";
-  } else {
-    $("calloutSummary").textContent = "No Call Out selected (optional: tap a villager above to force +2 for 1 \uD83D\uDC8E).";
-  }
-  const coCost = targetId ? st.callout_cost : 0;
-  $("spendSummary").textContent = "Total spent tonight: " + (SELECTED_AMT + coCost) + " \uD83D\uDC8E (keep " + (st.player.wallet - SELECTED_AMT - coCost) + ")";
+  const sel = $("calloutSelect");
+  const targetId = st.player.pending_callout || "";
+  sel.innerHTML = '<option value="">None</option>' + st.villagers.map(v => '<option value="' + esc(v.id) + '">' + esc(v.name) + "</option>").join("");
+  sel.value = targetId;
+  sel.disabled = !st.player.can_callout && !targetId;
+
   const picker = $("picker"); picker.innerHTML = "";
   for (let amt = 0; amt <= 4; amt++) {
     const b = document.createElement("button");
     b.className = "amt-btn" + (SELECTED_AMT === amt ? " selected" : "");
     b.disabled = amt > maxAmt;
-    b.innerHTML = "<span>" + amt + ' \uD83D\uDC8E</span><span class="sub">' + (amt === 0 ? "Free-Ride" : (amt >= 3 ? "Carry" : "Share")) + "</span>";
+    b.textContent = String(amt);
+    b.setAttribute("aria-label", "Pledge " + amt);
     b.addEventListener("click", () => {
       AUDIO.unlock(STATE);
-      AUDIO.sfxEmerald(amt);
+      AUDIO.sfxClick();
       SELECTED_AMT = amt;
       renderDusk(STATE);
     });
     picker.appendChild(b);
   }
-  $("submitBtn").textContent = "Light the Beacon (Pledge " + SELECTED_AMT + " \uD83D\uDC8E" + (coCost ? " + Call Out" : "") + ")";
 }
+
 function renderReveal(st) {
   const rec = st.last_night; if (!rec) return;
   const banner = $("revealBanner");
@@ -724,29 +645,30 @@ function renderReveal(st) {
   const revealKey = st.seed + ":" + rec.night;
   if (revealKey !== LAST_REVEAL_KEY) {
     LAST_REVEAL_KEY = revealKey;
-    if (rec.passed) {
-      AUDIO.playSting("/audio/sting_beacon_held.mp3", 0.60, 2800);
-    } else if (rec.ward_cracked && st.wards > 0) {
-      AUDIO.playSting("/audio/sting_ward_cracked.mp3", 0.70, 3200);
+    const lost = rec.ward_cracked && st.wards === 0;
+    if (rec.passed) AUDIO.stingHeld();
+    else if (!lost) {
+      AUDIO.stingCrack();
       void banner.offsetWidth;
       banner.classList.add("ward-crack-fx");
     }
+    if (rec.callout) {
+      const caught = rec.punished === rec.callout;
+      setTimeout(() => caught ? AUDIO.sfxCaught() : AUDIO.sfxMissed(), lost ? 200 : 900);
+    }
   }
-  $("revealTitle").textContent = rec.passed ? ("Night " + rec.night + ": The Beacon Holds!") : ("Night " + rec.night + ": A Beacon Ward Cracked!");
-  $("revealSub").textContent = rec.passed
-    ? ("Herobrine's fog retreats. Public goods bonus: +" + rec.bonus + " Emeralds to every player.")
-    : ("Total fell short of " + rec.threshold + ". No bonus payout — " + rec.wards_after + "/" + st.max_wards + " Wards left!");
-  $("revealTotal").textContent = rec.total + " / " + rec.threshold + " \uD83D\uDC8E";
+  $("revealTitle").textContent = rec.passed ? "Beacon Held" : (st.wards === 0 ? "Beacon Out" : "Ward Cracked");
+  $("revealTotal").textContent = rec.total + "/" + rec.threshold + (rec.passed ? "  +\u2009" + rec.bonus : "");
   const grid = $("tallyGrid"); grid.innerHTML = "";
-  const order = ["you", "barnaby", "steve", "alex", "grim", "normal_steve"];
-  const names = { you: "You", barnaby: "Barnaby", steve: "Steve", alex: "Alex", grim: "Grim", normal_steve: "Normal Steve" };
-  for (const pid of order) {
+  const names = { you: "You" };
+  for (const v of st.villagers) names[v.id] = v.name;
+  for (const pid of ["you"].concat(st.villagers.map(v => v.id))) {
     const amt = rec.contributions[pid];
     const cell = document.createElement("div");
     cell.className = "tally-cell" + (amt === 0 ? " zero" : "");
-    const coTag = rec.callout === pid ? (' <span style="color:var(--gold);font-size:11px;">(Called Out +' + rec.callout_gain + ")</span>") : "";
-    const punishTag = (rec.punished === pid && rec.bonus_forfeited) ? (' <span style="color:var(--danger);font-size:11px;">(forfeits bonus)</span>') : "";
-    cell.innerHTML = "<span>" + names[pid] + coTag + punishTag + '</span><span class="amt" style="color:' + (amt === 0 ? "var(--danger)" : "var(--emerald)") + '">' + amt + " \uD83D\uDC8E</span>";
+    let tag = "";
+    if (rec.callout === pid) tag = rec.punished === pid ? ' <span class="tag">caught</span>' : ' <span class="tag">called</span>';
+    cell.innerHTML = "<span>" + esc(names[pid] || pid) + tag + '</span><span class="amt" style="color:' + (amt === 0 ? "var(--danger)" : "var(--emerald)") + '">' + amt + "</span>";
     grid.appendChild(cell);
   }
   const react = st.reveal_reaction || {};
@@ -755,10 +677,11 @@ function renderReveal(st) {
   reactor.dataset.vid = sp;
   reactor.onerror = function () { this.onerror = null; this.src = "/sprite/" + this.dataset.vid + ".png"; };
   reactor.src = "/img/" + sp + ".webp";
-  $("reactorName").textContent = (names[sp] || sp) + (react.source === "llm" ? " \u00B7 Local LLM" : "");
-  $("reactorText").textContent = react.text || "...";
-  $("nextNightBtn").textContent = st.night >= st.max_nights ? "See Final Verdict" : ("Continue to Night " + (st.night + 1) + " (+" + st.nightly_income + " \uD83D\uDC8E)");
+  $("reactorName").textContent = names[sp] || sp;
+  $("reactorText").textContent = react.text || "\u2026";
+  $("nextNightBtn").textContent = (st.night >= st.max_nights || st.wards === 0) ? "Results" : "Next Night";
 }
+
 function renderGameOver(st) {
   const go = st.gameover; if (!go) return;
   const hr = $("herobrineReveal");
@@ -769,27 +692,27 @@ function renderGameOver(st) {
     if (!go.survived) {
       triggerViewEnter(hr);
       AUDIO.setAmbience(null, 800);
-      AUDIO.playSting("/audio/sting_herobrine_loss.mp3", 0.72, 0);
-    } else {
+      AUDIO.stingLoss();
+    } else if (go.rank === 1) {
       AUDIO.sfxVictory();
+    } else {
+      AUDIO.sfxDawn();
     }
   }
-  $("goBanner").className = "reveal-banner " + (go.survived ? "pass" : "fail");
-  $("goTitle").textContent = go.outcome.label;
-  $("goSub").textContent = go.survived
-    ? ("Oakwood survived all " + st.max_nights + " nights with " + st.wards + "/" + st.max_wards + " Beacon Wards intact.")
-    : ("Herobrine's fog swallowed Oakwood on Night " + st.night + ". Everyone loses.");
-  $("goRank").textContent = go.survived ? ("#" + go.rank + " of 6") : "DEFEAT";
-  $("goProfileTitle").textContent = "Strategy Profile: " + go.strategy_profile.title;
-  $("goDebriefText").textContent = (go.debrief && go.debrief.text) || go.strategy_profile.summary;
+  $("goBanner").className = "reveal-banner " + (go.survived && go.rank === 1 ? "pass" : "fail");
+  if (go.survived && go.rank !== 1) $("goBanner").className = "reveal-banner pass";
+  $("goTitle").textContent = go.survived ? (go.rank === 1 ? "Master of Oakwood" : "Out-earned") : "Herobrine Wins";
+  $("goRank").textContent = go.survived ? ("#" + go.rank + "/6 \u00B7 \uD83D\uDC8E " + st.player.wallet) : ("Night " + st.night);
+  $("goDebriefText").textContent = (go.debrief && go.debrief.text) || "";
   const tbody = $("lbBody"); tbody.innerHTML = "";
   for (const row of go.leaderboard) {
     const tr = document.createElement("tr");
     if (row.is_player) tr.className = "me";
-    tr.innerHTML = "<td>#" + row.rank + "</td><td>" + esc(row.name) + '</td><td><span class="arch-tag">' + esc(row.archetype_label) + "</span></td><td>" + row.total_contributed + ' \uD83D\uDC8E</td><td style="color:var(--emerald);font-weight:800;">' + row.wallet + " \uD83D\uDC8E</td>";
+    tr.innerHTML = "<td>#" + row.rank + "</td><td>" + esc(row.name) + '</td><td><span class="arch-tag">' + esc(row.is_player ? "You" : row.archetype_label) + "</span></td><td style=\"color:var(--emerald);font-weight:800;\">" + row.wallet + "</td>";
     tbody.appendChild(tr);
   }
 }
+
 (function startCanvas() {
   const canvas = $("beaconCanvas"), ctx = canvas.getContext("2d");
   const embers = Array.from({ length: 14 }, (_, i) => ({
@@ -841,7 +764,6 @@ function renderGameOver(st) {
       ctx.fillStyle = "rgba(124, 58, 237, " + fogAlpha + ")";
       ctx.fillRect(0, 48, 86 + drift, 44);
       ctx.fillRect(W - 86 + drift, 48, 86 - drift, 44);
-      // Drifting violet fog wisps
       for (let i = 0; i < 6; i++) {
         const wx = ((tick * (0.35 + (i % 3) * 0.14) + i * 58) % (W + 64)) - 32;
         const wy = 34 + (i % 3) * 16 + Math.floor(Math.sin(tick * 0.03 + i) * 3);
@@ -859,13 +781,9 @@ function renderGameOver(st) {
         }
       }
     } else {
-      // Rising warm golden torch embers
       for (const e of embers) {
         e.y -= e.vy;
-        if (e.y < 6) {
-          e.y = 58 + Math.random() * 6;
-          e.x = cx - 34 + Math.random() * 68;
-        }
+        if (e.y < 6) { e.y = 58 + Math.random() * 6; e.x = cx - 34 + Math.random() * 68; }
         const ex = Math.floor(e.x + Math.sin(tick * 0.05 + e.phase) * 7);
         const ey = Math.floor(e.y);
         const a = Math.max(0.15, Math.min(0.95, (ey - 6) / 48));
@@ -877,18 +795,32 @@ function renderGameOver(st) {
   }
   requestAnimationFrame(draw);
 })();
+
 $("soundBtn").addEventListener("click", () => AUDIO.toggle(STATE));
+$("rulesToggle").addEventListener("click", () => {
+  const box = $("rulesBox");
+  const open = box.classList.toggle("hidden") === false;
+  $("rulesToggle").setAttribute("aria-expanded", open ? "true" : "false");
+});
+$("calloutSelect").addEventListener("change", (e) => {
+  AUDIO.unlock(STATE);
+  const v = e.target.value || null;
+  AUDIO.sfxPing(!!v);
+  api("/api/callout", { target: v });
+});
 $("startBtn").addEventListener("click", () => {
   LAST_REVEAL_KEY = null; LAST_GAMEOVER_KEY = null;
   AUDIO.unlock(STATE);
+  AUDIO.sfxTorch();
   AUDIO.setAmbience("dusk", 900);
   api("/api/start", {});
 });
-$("submitBtn").addEventListener("click", () => { AUDIO.unlock(STATE); api("/api/contribute", { amount: SELECTED_AMT }); });
+$("submitBtn").addEventListener("click", () => { AUDIO.unlock(STATE); AUDIO.sfxSubmit(); api("/api/contribute", { amount: SELECTED_AMT }); });
 $("nextNightBtn").addEventListener("click", () => { AUDIO.unlock(STATE); api("/api/next-night", {}); });
 function startFreshGame() {
   SELECTED_AMT = 2; LAST_REVEAL_KEY = null; LAST_GAMEOVER_KEY = null;
-  AUDIO.stopSting(); AUDIO.unlock(STATE); AUDIO.setAmbience("dusk", 900);
+  AUDIO.stopSting(); AUDIO.unlock(STATE); AUDIO.sfxTorch(); AUDIO.setAmbience("dusk", 900);
+  $("rulesBox").classList.add("hidden"); $("rulesToggle").setAttribute("aria-expanded", "false");
   api("/api/new-game", { start: true });
 }
 $("playAgainBtn").addEventListener("click", startFreshGame);
@@ -897,3 +829,4 @@ api("/api/state");
 </script>
 </body>
 </html>
+

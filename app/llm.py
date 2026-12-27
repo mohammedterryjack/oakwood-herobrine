@@ -5,7 +5,7 @@ ZERO mechanical coupling: Python decides all numbers, contributions, signal tags
 and outcomes deterministically. The LLM only voices:
   #1 Controlled Signal Generator: 1 batched call for 5 Dusk Pledges from strict tags.
   #3 Live Midnight Reveal Reaction: 1 short reaction referencing the exact night tally.
-  #3 End-of-Game Strategy Debrief: 2-sentence game-theory analysis of the player's run.
+  #3 End-of-Game Strategy Debrief: 1-sentence game-theory analysis of the player's run.
 
 Every call has strict JSON schema parsing, output sanitization, and instant varied
 deterministic fallbacks so gameplay never stalls or breaks if the LLM is offline.
@@ -20,15 +20,15 @@ import game as G
 
 LLAMA_URL = os.environ.get("LLAMA_URL", "http://127.0.0.1:8092")
 MAX_PLEDGE_CHARS = 96
-MAX_REACTION_CHARS = 130
-MAX_DEBRIEF_CHARS = 260
+MAX_REACTION_CHARS = 90
+MAX_DEBRIEF_CHARS = 110
 
 PERSONAS = {
     "barnaby": "Barnaby (librarian villager; says 'Hrmm', talks about emeralds and ledgers)",
     "steve": "Steve (jittery blocky miner; nervous about Herobrine's fog and white eyes)",
     "alex": "Alex (sharp, slightly sarcastic redstone engineer; practical and observant)",
-    "grim": "Grim (gentle iron golem; speaks in warm ALL-CAPS, protects Oakwood)",
-    "normal_steve": "Normal Steve (shady guy in sunglasses insisting he is totally normal)",
+    "grim": "Grim (cold, calculating Pillager raider; terse, unimpressed, counts every Emerald)",
+    "otto": "Otto (nervous, paranoid Wandering Trader; clings to his Emeralds, panics when Wards crack)",
 }
 
 SIGNAL_INSTRUCTIONS = {
@@ -45,14 +45,14 @@ FALLBACK_PLEDGES = {
     "barnaby": {
         "pledge_high": [
             "Hrmm. My ledger is clear—I will fund the Beacon generously tonight.",
-            "Hrmm! Take my best Emeralds; Herobrine will not touch my library.",
+            "Hrmm! Take my best Emeralds; the fog will not touch my library.",
         ],
         "pledge_steady": [
             "Hrmm. Fair trade for safety—I will put in my usual share.",
             "Hrmm. Count me in for a steady hand at the Beacon tonight.",
         ],
         "conditional": [
-            "Hrmm. Let us see what everyone else pledges before I open my pouch.",
+            "Hrmm. I will see what everyone else offers before I open my pouch.",
             "Hrmm. I match the village rate—generous if you are, frugal if not.",
         ],
         "empty_boast": [
@@ -61,7 +61,7 @@ FALLBACK_PLEDGES = {
         ],
         "dodge": [
             "Hrmm... my Emerald chest is stuck behind some very heavy bookshelves tonight.",
-            "Hrmm, tough market lately. Surely the rest of you have the Beacon covered?",
+            "Hrmm, tough market lately. I think the rest of you can cover it.",
         ],
         "nervous": [
             "Hrmm! Someone paid zero last night—I am keeping my Emeralds close.",
@@ -74,7 +74,7 @@ FALLBACK_PLEDGES = {
     },
     "steve": {
         "pledge_high": [
-            "I mined extra Emeralds today—keep that Beacon blazing so Herobrine stays out!",
+            "I mined extra Emeralds today. I want that Beacon blazing all night!",
             "Take plenty from me! I am NOT seeing glowing white eyes tonight!",
         ],
         "pledge_steady": [
@@ -82,19 +82,19 @@ FALLBACK_PLEDGES = {
             "Count on me for a solid pledge tonight—just keep the fog back.",
         ],
         "conditional": [
-            "I will put in what everyone else puts in... we are all pitching in, right?",
-            "Tell me the group is paying up and I will match you emerald for emerald.",
+            "I will put in what everyone else puts in, if we all pitch in.",
+            "If the group pays up, I will match you emerald for emerald.",
         ],
         "empty_boast": [
             "Don't even worry! I am a master miner—I will practically fill the Beacon myself!",
-            "Relax, I have stacks of Emeralds! Nobody carries Oakwood like Steve!",
+            "Relax, I have stacks of Emeralds! Nobody carries Oakwood like I do!",
         ],
         "dodge": [
-            "Uh, my pockets have a hole in them from mining... maybe you guys got this?",
+            "Uh, my pockets have a hole from mining. Maybe you guys got this?",
             "I left my spare Emeralds deep in the cave, sorry! Next night for sure!",
         ],
         "nervous": [
-            "Did you see the fog?! People are slacking and I am too scared to spend it all!",
+            "Did you see the fog?! I am too scared to spend all my Emeralds!",
             "Someone held out on us... what if the Beacon fails even if I pay?",
         ],
         "shamed": [
@@ -121,10 +121,10 @@ FALLBACK_PLEDGES = {
         ],
         "dodge": [
             "My Emeralds are tied up in redstone prototypes. You folks can cover tonight.",
-            "Technically the Beacon only needs eleven—surely five of you can manage.",
+            "Technically the Beacon needs little. I think the rest can manage.",
         ],
         "nervous": [
-            "Someone paid zero and the wards are wobbling. Not dumping my stash into a sinkhole.",
+            "Someone paid zero and the Wards wobble. I am not dumping my stash.",
             "Trust is down and the fog is up. I am hedging my Emeralds tonight.",
         ],
         "shamed": [
@@ -134,62 +134,62 @@ FALLBACK_PLEDGES = {
     },
     "grim": {
         "pledge_high": [
-            "I PROTECT OAKWOOD. TAKE MY EMERALDS AND KEEP THE BEACON BRIGHT.",
-            "THE FOG WILL NOT PASS. GRIM GIVES GENEROUSLY FOR THE VILLAGE.",
+            "I pay well tonight. A lit Beacon keeps my raids profitable.",
+            "My crossbow guards the Beacon. I fund it heavily tonight.",
         ],
         "pledge_steady": [
-            "GRIM WILL DO HIS STEADY PART FOR OAKWOOD TONIGHT.",
-            "MY EMERALDS ARE READY FOR THE BEACON, LITTLE FRIENDS.",
+            "I pay my share. Nothing more, nothing less.",
+            "A steady pledge from me. I keep my ledgers balanced.",
         ],
         "conditional": [
-            "IF THE VILLAGE STANDS TOGETHER, GRIM WILL MATCH YOUR STRENGTH.",
-            "I WATCH HOW OAKWOOD GIVES. SHOW HEART AND GRIM GIVES TOO.",
+            "I match whatever the village pays. I do not fund fools.",
+            "Show me your Emeralds first, and I will match them.",
         ],
         "empty_boast": [
-            "FEAR NOT! MIGHTY GRIM WILL CARRY THE ENTIRE BEACON ALONE TONIGHT!",
-            "NO ONE GIVES MORE THAN IRON GRIM! LEAVE THE WHOLE POT TO ME!",
+            "I alone will carry this Beacon. The rest of you are baggage.",
+            "Leave the Beacon to me. I raid, I pay, I win.",
         ],
         "dodge": [
-            "MY IRON HANDS ARE FULL OF POPPIES TONIGHT. MAYBE OTHERS CAN PAY.",
-            "GRIM FORGOT HIS EMERALD POUCH BY THE GARDEN. NEXT TIME, FRIENDS.",
+            "My Emeralds are out on a raid. Cover it yourselves tonight.",
+            "I owe nothing tonight. Let the softer villagers pay.",
         ],
         "nervous": [
-            "THE FOG CREEPED CLOSER AND SOMEONE GAVE ZERO. GRIM IS WORRIED.",
-            "A WARD FEELS WEAK... GRIM DOES NOT KNOW WHO TO TRUST TONIGHT.",
+            "Someone paid zero. I will not waste my Emeralds on cowards.",
+            "The fog creeps closer. I keep my pouch shut tonight.",
         ],
         "shamed": [
-            "GRIM HEARD YOUR CALL LAST NIGHT. I WILL GIVE A LITTLE TONIGHT.",
-            "SORRY, FRIENDS. GRIM WILL TRY HARDER AT THE BEACON TONIGHT.",
+            "You called me out. Fine. I pay a little tonight.",
+            "Noted. I will toss in a few Emeralds tonight.",
         ],
     },
-    "normal_steve": {
+    "otto": {
         "pledge_high": [
-            "Totally normal generous guy here—putting big Emeralds into the Beacon tonight.",
-            "Count on Normal Steve for a huge pledge. Nothing shady, just pure civic pride.",
+            "Take my Emeralds, please! I cannot lose another Ward!",
+            "I pay big tonight! Keep the fog away from my trade cart!",
         ],
         "pledge_steady": [
-            "Just a normal villager doing a normal, steady share for the Beacon.",
-            "I will chip in the usual amount. Totally standard, totally reliable.",
+            "I will pay my fair share. Please let the Beacon hold.",
+            "My usual share goes in. I hope everyone else pays too.",
         ],
         "conditional": [
-            "I just do whatever the normal crowd does. You guys go big, I match.",
-            "Let us see the group vibe first—Normal Steve always mirrors the room.",
+            "I watch the others first. I only match what they pay.",
+            "If the village pays up, I will match it. Maybe.",
         ],
         "empty_boast": [
-            "Relax! Normal Steve is loaded—I will practically light the Beacon all by myself!",
-            "Who needs anyone else? Normal Steve is dropping a massive pile tonight, trust me!",
+            "Relax, my trade profits will light the whole Beacon alone!",
+            "I am the richest trader here! I will carry everyone tonight!",
         ],
         "dodge": [
-            "Whoa, left my wallet in my other totally normal pants. You guys got this, right?",
-            "Normal guys keep an emergency stash, you know? Maybe skip me tonight.",
+            "My Emeralds are tied up in trade goods. Maybe skip me?",
+            "My business is slow. Surely the others can cover tonight?",
         ],
         "nervous": [
-            "Yikes, someone freeloaded and the fog looks real. Keeping my normal Emeralds safe.",
-            "Not loving these vibes—if the Beacon cracks, I am keeping my stash.",
+            "Someone freeloaded! I am clutching my Emeralds tight tonight.",
+            "The Wards feel shaky. I cannot risk my precious Emeralds.",
         ],
         "shamed": [
-            "Whoa, okay, no need to shout! Normal Steve will toss a little something in.",
-            "Alright, alright, you called me out. I will chip in a totally normal bit.",
+            "Please, no more shouting! I will chip in a little tonight.",
+            "Fine, you caught me. I will add a few Emeralds tonight.",
         ],
     },
 }
@@ -312,9 +312,6 @@ def _has_own_name(vid, text):
     name = G.VILLAGER_META[vid]["name"]
     if re.search(r"\b" + re.escape(name) + r"\b", text, re.I):
         return True
-    # "Normal Steve" lines sometimes drop "Normal" and still name the speaker.
-    if vid == "normal_steve" and re.search(r"\bnormal steve\b", text, re.I):
-        return True
     return False
 
 
@@ -340,13 +337,13 @@ def valid_pledge(vid, text):
         return ""
     if re.search(r"herobrine", t, re.I):
         return ""
-    # Broken-character address, e.g. "GENTLE IRON GOLEM, WE NEED YOUR HELP!"
-    if re.search(r"\b(iron golem|golem)\b", t, re.I):
+    # Broken-character address to a role, e.g. "COLD PILLAGER, WE NEED YOUR HELP!"
+    if re.search(r"\b(golem|pillager|wandering trader)\b", t, re.I):
         return ""
     if not _FIRST_PERSON.search(t):
         return ""
-    # Grim's persona is warm ALL-CAPS; everyone else must not shout in narration caps.
-    if vid != "grim" and _uppercase_ratio(t) > 0.40:
+    # Nobody shouts in narration caps.
+    if _uppercase_ratio(t) > 0.40:
         return ""
     if len(t.split()) > 14:
         return ""
@@ -398,11 +395,11 @@ def build_pledge_messages(game):
     sysmsg = (
         "You write short in-character Dusk Pledges for 5 villagers in Oakwood, a Minecraft-style village "
         f"keeping a Torch Beacon lit ({G.THRESHOLD} Emeralds) against Herobrine's fog. "
-        "Return a JSON object with keys barnaby, steve, alex, grim, normal_steve. "
+        "Return a JSON object with keys barnaby, steve, alex, grim, otto. "
         "Each value MUST be 1 crisp sentence, max 12 words, no numbers or exact Emerald counts, "
         "and MUST match that villager's assigned attitude and voice. "
         "Always speak in FIRST PERSON ('I', 'my', 'we'). Never write your own name or describe yourself in third person. "
-        "Never say the Emeralds are for Herobrine. Grim speaks in ALL-CAPS, still in first person."
+        "Never say the Emeralds are for Herobrine. No ALL-CAPS shouting."
     )
     usermsg = context + "\nVillagers tonight:\n" + "\n".join(lines)
     return [{"role": "system", "content": sysmsg}, {"role": "user", "content": usermsg}]
@@ -464,19 +461,18 @@ def fallback_reveal_reaction(record):
         if amt == 0
     ]
     if record["wards_after"] == 0:
-        text = f"THE BEACON IS OUT AT {total}/{G.THRESHOLD}... WHITE EYES ARE IN OAKWOOD!"
+        text = f"{total}/{G.THRESHOLD}. The Beacon is out. White eyes are here."
     elif record["ward_cracked"]:
-        who = f" ({', '.join(zeros)} paid 0!)" if zeros else ""
-        text = f"Only {total}/{G.THRESHOLD}! A Beacon Ward just cracked and Herobrine's fog moved closer!{who}"
+        who = f" {zeros[0]} paid 0." if zeros else ""
+        text = f"Only {total}/{G.THRESHOLD}. A Ward cracked.{who}"
     elif record["contributions"][G.PLAYER_ID] == 0:
-        text = f"We scraped {total}/{G.THRESHOLD} for +{record['bonus']} each—nice zero-Emerald coast, councilor."
+        text = f"{total}/{G.THRESHOLD} held, +{record['bonus']} each. Nice coasting, councilor."
     elif zeros:
-        names = ", ".join(zeros)
-        text = f"Hrmm! {total}/{G.THRESHOLD} saved the Beacon (+{record['bonus']} each), while {names} paid nothing!"
+        text = f"{total}/{G.THRESHOLD} held, +{record['bonus']} each. {zeros[0]} paid nothing."
     elif total == G.THRESHOLD:
-        text = f"EXACTLY {total}/{G.THRESHOLD}! THE BEACON HOLDS AND EVERYONE EARNS +{record['bonus']} EMERALDS!"
+        text = f"Exactly {total}/{G.THRESHOLD}. The Beacon holds, +{record['bonus']} each."
     else:
-        text = f"Solid {total}/{G.THRESHOLD} tonight! The fog retreats and everyone pockets +{record['bonus']} Emeralds."
+        text = f"{total}/{G.THRESHOLD}. The Beacon holds, +{record['bonus']} each."
     return {"speaker": speaker, "text": clip(text, MAX_REACTION_CHARS), "source": "fallback"}
 
 
@@ -510,7 +506,7 @@ def valid_reaction(text, record):
         if re.search(r"\b(beacon holds|fog retreats|we saved)\b", t, re.I):
             return ""
     words = t.split()
-    if len(words) > 16:
+    if len(words) > 14:
         return ""
     return t
 
@@ -559,15 +555,9 @@ def fallback_debrief(game):
     callouts = len(game.player_callouts)
     wallet = game.wallets[G.PLAYER_ID]
     if game.wards == 0:
-        text = (
-            f"Profile: {profile['title']}. With {contrib} Emeralds contributed and {callouts} Call Outs, "
-            f"free-riding drained the commons until Herobrine's fog shattered both Beacon Wards."
-        )
+        text = f"{profile['title']}: {contrib} given, {callouts} Call Outs, and the Wards fell."
     else:
-        text = (
-            f"Profile: {profile['title']}. You survived with {game.wards}/2 Wards, finishing #{rank} "
-            f"with {wallet} Emeralds after contributing {contrib} and using {callouts} Call Outs."
-        )
+        text = f"{profile['title']}: #{rank} with {wallet} Emeralds, {contrib} given, {callouts} Call Outs."
     return {"text": clip(text, MAX_DEBRIEF_CHARS), "source": "fallback"}
 
 
@@ -609,13 +599,13 @@ def valid_debrief(text, game):
         if int(num) not in allowed:
             return ""
     sentences = [p for p in re.split(r"[.!?]+", t) if p.strip()]
-    if len(sentences) > 3:
+    if len(sentences) > 1 or len(t.split()) > 14:
         return ""
     return t
 
 
 def generate_debrief(game, use_llm=True):
-    """Generate a 2-sentence Game Theory debrief at end of game."""
+    """Generate a 1-sentence Game Theory debrief at end of game."""
     fb = fallback_debrief(game)
     if not use_llm:
         return fb
@@ -624,7 +614,7 @@ def generate_debrief(game, use_llm=True):
     outcome = "survived" if game.wards > 0 else "lost to Herobrine"
     sysmsg = (
         "You are a concise game-theory commentator wrapping up a Public Goods / Free-Rider game in Oakwood. "
-        "Write 2 short sentences max. Use only the integers given in the summary. "
+        "Write exactly 1 punchy sentence of at most 14 words. Use only the integers given in the summary. "
         "Do not invent per-night totals, pot sizes, or any other number. "
         'Return JSON {"debrief": "..."}.'
     )

@@ -193,8 +193,8 @@ class TestLLMAirtightLayer(unittest.TestCase):
             "barnaby": "Hrmm. My emeralds are ready for Oakwood's Beacon tonight.",
             "steve": "I am watching the fog and bringing my fair share.",
             "alex": "Let us see what the group puts in first.",
-            "grim": "I WILL KEEP THE BEACON BURNING BRIGHT FOR OAKWOOD.",
-            "normal_steve": "I am a totally normal guy, definitely carrying the whole Beacon!",
+            "grim": "I will keep the Beacon burning bright for Oakwood.",
+            "otto": "I will bring a big share of my trade Emeralds tonight!",
         }
         with mock.patch.object(llm, "_call", return_value=fake):
             pledges, src = llm.generate_pledges(g, use_llm=True)
@@ -209,13 +209,13 @@ class TestLLMAirtightLayer(unittest.TestCase):
             "barnaby": "As an AI, my signal is empty_boast in JSON.",  # blocked by BAD regex
             "steve": "ok",  # too short
             "alex": "I will match whatever the council puts into the Beacon.",  # valid
-            # grim and normal_steve missing!
+            # grim and otto missing!
         }
         with mock.patch.object(llm, "_call", return_value=bad_payload):
             pledges, src = llm.generate_pledges(g, use_llm=True)
         self.assertEqual(src, "mixed")
         self.assertEqual(pledges["alex"], bad_payload["alex"])
-        for vid in ("barnaby", "steve", "grim", "normal_steve"):
+        for vid in ("barnaby", "steve", "grim", "otto"):
             self.assertTrue(len(pledges[vid]) >= 12)
             self.assertNotIn("as an ai", pledges[vid].lower())
 
@@ -282,7 +282,7 @@ class TestHTTPServerAPI(unittest.TestCase):
         self.assertIn("text/html", ctype)
         self.assertIn(b"OAKWOOD", raw)
 
-        for name in ("barnaby", "steve", "alex", "grim", "normal_steve", "herobrine"):
+        for name in ("barnaby", "steve", "alex", "grim", "otto", "herobrine"):
             code, ctype, raw = self._req(f"/sprite/{name}.png?scale=2")
             self.assertEqual(code, 200)
             self.assertEqual(ctype, "image/png")
@@ -571,9 +571,11 @@ class TestBalanceAndValidationRegressions(unittest.TestCase):
         self.assertEqual(llm.valid_pledge("barnaby", "Barnaby pledges his emeralds tonight."), "")
         self.assertEqual(llm.valid_pledge("steve", "BOASTFULLY CLAIMS HE WILL CARRY IT"), "")
         self.assertEqual(llm.valid_pledge("alex", "Tonight my Emeralds are for Herobrine."), "")
-        self.assertEqual(llm.valid_pledge("grim", "GENTLE IRON GOLEM, WE NEED YOUR HELP!"), "")
+        self.assertEqual(llm.valid_pledge("grim", "COLD PILLAGER, WE NEED YOUR HELP!"), "")
+        self.assertEqual(llm.valid_pledge("grim", "I WILL KEEP THE BEACON BRIGHT TONIGHT."), "")
+        self.assertTrue(llm.valid_pledge("grim", "I will keep the Beacon bright tonight."))
+        self.assertTrue(llm.valid_pledge("otto", "I will guard my Emeralds but pay my share."))
         self.assertTrue(llm.valid_pledge("steve", "I will bring my fair share to the Beacon."))
-        self.assertTrue(llm.valid_pledge("grim", "I WILL KEEP THE BEACON BRIGHT TONIGHT."))
 
     def test_reaction_validator_rejects_bad_numbers_and_wrong_tone(self):
         g = G.BeaconGame(seed=31)
@@ -598,10 +600,9 @@ class TestBalanceAndValidationRegressions(unittest.TestCase):
             facts["callouts"], facts["rank"], facts["final_wallet"], facts["wards"], 1, 2,
         }:
             self.assertEqual(llm.valid_debrief(bad, g), "")
-        good = (
-            f"You finished #{facts['rank']} after giving {facts['total_given']} Emeralds. "
-            f"Your profile was steady across the council."
-        )
+        good = f"You finished #{facts['rank']} after giving {facts['total_given']} Emeralds."
+        two_sentences = good + " Your profile was steady."
+        self.assertEqual(llm.valid_debrief(two_sentences, g), "")
         self.assertTrue(llm.valid_debrief(good, g))
 
 
@@ -654,7 +655,7 @@ class TestStrictHTTPValidation(unittest.TestCase):
             "beacon_banner.webp",
             "grim.webp",
             "herobrine_loss.webp",
-            "normal_steve.webp",
+            "otto.webp",
             "steve.webp",
         ]
         for name in expected_imgs:
@@ -716,6 +717,46 @@ class TestStrictHTTPValidation(unittest.TestCase):
             with self.assertRaises(urllib.error.HTTPError) as ctx:
                 urllib.request.urlopen(self.base + p, timeout=5)
             self.assertEqual(ctx.exception.code, 404, f"Expected 404 for {p}")
+
+
+
+class TestV10CastAndMinimalCopy(unittest.TestCase):
+    def test_cast_has_otto_trader_and_grim_pillager(self):
+        self.assertEqual(G.VILLAGERS, ("barnaby", "steve", "alex", "grim", "otto"))
+        self.assertEqual(G.VILLAGER_META["otto"], {"name": "Otto", "role": "Wandering Trader"})
+        self.assertEqual(G.VILLAGER_META["grim"]["role"], "Pillager")
+        self.assertNotIn("normal_steve", G.VILLAGERS)
+        names = [m["name"] for m in G.VILLAGER_META.values()]
+        self.assertEqual(sum(1 for n in names if "Steve" in n), 1)
+
+    def test_no_stale_cast_names_in_shipped_files(self):
+        root = Path(__file__).resolve().parents[1]
+        files = [
+            root / "README.md",
+            root / "SUBMISSION_CHECKLIST.md",
+            root / "app" / "game.py",
+            root / "app" / "llm.py",
+            root / "app" / "server.py",
+            root / "app" / "sprites.py",
+            root / "app" / "static" / "index.html",
+        ]
+        for f in files:
+            text = f.read_text(encoding="utf-8").lower()
+            self.assertNotIn("normal steve", text, f.name)
+            self.assertNotIn("normal_steve", text, f.name)
+            self.assertNotIn("iron golem", text, f.name)
+        self.assertFalse((root / "app" / "static" / "img" / "normal_steve.webp").exists())
+        html = (root / "app" / "static" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("otto", html)
+        self.assertIn("Hold the Beacon at 11+ for 5 nights. End richest to win.", html)
+        self.assertIn('id="rulesToggle"', html)
+
+    def test_fallback_lines_are_short(self):
+        for vid, tags in llm.FALLBACK_PLEDGES.items():
+            for tag, lines in tags.items():
+                for line in lines:
+                    self.assertLessEqual(len(line.split()), 14, (vid, tag, line))
+                    self.assertTrue(llm.valid_pledge(vid, line), (vid, tag, line))
 
 
 if __name__ == "__main__":

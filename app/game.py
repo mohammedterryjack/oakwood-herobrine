@@ -9,15 +9,15 @@ import threading
 import time
 
 PLAYER_ID = "you"
-VILLAGERS = ("barnaby", "steve", "alex", "grim", "normal_steve")
+VILLAGERS = ("barnaby", "steve", "alex", "grim", "otto")
 ALL_PLAYERS = (PLAYER_ID,) + VILLAGERS
 
 VILLAGER_META = {
     "barnaby": {"name": "Barnaby", "role": "Librarian"},
     "steve": {"name": "Steve", "role": "Miner"},
     "alex": {"name": "Alex", "role": "Redstone Engineer"},
-    "grim": {"name": "Grim", "role": "Iron Golem"},
-    "normal_steve": {"name": "Normal Steve", "role": "Totally Normal Guy"},
+    "grim": {"name": "Grim", "role": "Pillager"},
+    "otto": {"name": "Otto", "role": "Wandering Trader"},
 }
 
 ARCHETYPES = ("cooperator", "copycat", "free_rider", "bluffer", "cautious")

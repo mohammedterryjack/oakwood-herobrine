@@ -513,11 +513,11 @@ _STEVE_STEP = _STEVE_ROWS[:17] + [
 ]
 NPC["steve"] = [sprite(_STEVE_ROWS), sprite(_STEVE_STEP)]
 
-# Normal Steve: same, but wearing dark sunglasses
+# Otto (Wandering Trader) fallback: same base, wearing dark sunglasses
 _NS_ROWS = list(_STEVE_ROWS)
 _NS_ROWS[5] = "..K7KKKKKKKK7K.."
 _NS_ROWS[6] = "..K1KKKKKKKK1K.."
-NPC["normal_steve"] = [sprite(_NS_ROWS), sprite(_NS_ROWS[:17] + _STEVE_STEP[17:])]
+NPC["otto"] = [sprite(_NS_ROWS), sprite(_NS_ROWS[:17] + _STEVE_STEP[17:])]
 
 NPC["alex"] = [sprite([
     "................",
@@ -728,7 +728,7 @@ PORTRAIT_BASE["steve"] = [
     "....KTTTTTTTTTTTTTTTTTTTTTTTTTTK....",
     "....KTTTTTTTTTTTTTTTTTTTTTTTTTTK....",
 ]
-PORTRAIT_BASE["normal_steve"] = list(PORTRAIT_BASE["steve"])
+PORTRAIT_BASE["otto"] = list(PORTRAIT_BASE["steve"])
 
 PORTRAIT_BASE["alex"] = [
     "....................................",
@@ -849,7 +849,7 @@ PORTRAIT_BASE["grim"] = [
 
 FACE = {
     "steve":        {"eyes": (13, 21, 13), "mouth": (18, 23), "brow_y": 11},
-    "normal_steve": {"eyes": (13, 21, 13), "mouth": (18, 23), "brow_y": 11},
+    "otto": {"eyes": (13, 21, 13), "mouth": (18, 23), "brow_y": 11},
     "alex":         {"eyes": (13, 21, 13), "mouth": (18, 21), "brow_y": 11},
     "barnaby":      {"eyes": (12, 22, 13), "mouth": (18, 25), "brow_y": 11},
     "grim":         {"eyes": (12, 21, 8), "mouth": (18, 18), "brow_y": 6},
@@ -906,7 +906,7 @@ def _draw_eyes(img, npc, emotion):
                 _px(img, rx - 1 + i, by - 2, OUT)
         return
 
-    sunglasses = npc == "normal_steve" and emotion in ("NEUTRAL", "HAPPY")
+    sunglasses = npc == "otto" and emotion in ("NEUTRAL", "HAPPY")
     # v3: any villager can be Herobrine, so eyes glow only when the game says so
     glowing = False
     if GLOW_OVERRIDE.get((npc, emotion)):
