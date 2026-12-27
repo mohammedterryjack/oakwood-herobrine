@@ -2,7 +2,7 @@
 """End-to-end smoke test for Oakwood: Herobrine? (procedural v3 mystery).
 
 Talks to the running server (default http://127.0.0.1:8091) through the same
-touch/key API the browser and Nextion use, plays real LLM turns, checks that a
+touch/key API the browser uses, plays real LLM turns, checks that a
 wrong accusation loses and the correct accusation wins, and saves 2x
 nearest-neighbour screenshots to tests/samples/.
 

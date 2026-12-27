@@ -4,10 +4,6 @@
 #   docker build -t tiny-town .
 #   docker run --rm -p 8090:8090 tiny-town
 #
-# With the Nextion NX3224K024 touchscreen (shows up as /dev/ttyUSB0). Add -e NEXTION_BAUD=921600 to try a faster baud:
-#   docker run --rm -p 8090:8090 --device /dev/ttyUSB0 tiny-town
-#   (add NEXTION_PORT=/dev/ttyACM0 if it enumerates as ttyACM; NEXTION_BAUD=115200 default)
-#
 # The Qwen2.5-1.5B-Instruct GGUF (~1.1 GB) is downloaded at build time, or you can
 # mount your own:  -e MODEL_PATH=/models/my.gguf -v /path/to/models:/models
 FROM python:3.12-slim-trixie

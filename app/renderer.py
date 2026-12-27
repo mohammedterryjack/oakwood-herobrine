@@ -1,7 +1,7 @@
 """320x240 pixel renderer for Oakwood (Tiny Town: The Herobrine Incident).
 
 Everything is drawn into one exact 320x240 RGB image with a crisp bitmap font,
-so the Nextion and the browser mirror show identical pixels.
+so the browser mirror shows exactly those pixels.
 """
 import time
 

@@ -23,7 +23,6 @@ sys.path.insert(0, str(APP_DIR))
 import game as G  # noqa: E402
 import llm  # noqa: E402
 import mystery as M  # noqa: E402
-import nextion  # noqa: E402
 import renderer  # noqa: E402
 import server  # noqa: E402
 
@@ -202,40 +201,6 @@ class TestGame(unittest.TestCase):
         self.assertEqual(renderer.render(g).size, (320, 240))
         g._finish(None, "midnight")
         self.assertEqual(renderer.render(g).size, (320, 240))
-
-
-class TestNextion(unittest.TestCase):
-    def test_2d_rectangles_and_dirty_diff(self):
-        nx = nextion.Nextion(None, None, port="/dev/null")
-        img1 = Image.new("RGB", (320, 240), (10, 20, 30))
-        cur1 = nx.to565(img1)
-        rects1 = nx.encode_rects(cur1, full=True)
-        self.assertEqual(len(rects1), 1)
-        self.assertEqual(rects1[0][:4], (0, 0, 320, 240))
-        nx.prev = cur1
-
-        self.assertEqual(nx.encode_rects(cur1), [])
-
-        img2 = img1.copy()
-        for y in range(10, 20):
-            for x in range(10, 20):
-                img2.putpixel((x, y), (255, 0, 0))
-        cur2 = nx.to565(img2)
-        rects2 = nx.encode_rects(cur2)
-        self.assertTrue(1 <= len(rects2) <= 5)
-
-    def test_touch_packet_parser(self):
-        nx = nextion.Nextion(None, None, port="/dev/null")
-        pkt = bytes([0x67, 0x00, 0xA0, 0x00, 0x78, 0x01]) + nextion.END
-        partial = bytes([0x67, 0x00, 0x10])
-        events, rest = nx.parse(pkt + partial)
-        self.assertEqual(events, [(160, 120, 1)])
-        self.assertEqual(rest, partial)
-
-    def test_headless_fallback_missing_port(self):
-        with mock.patch.dict(os.environ, {"NEXTION_PORT": "/dev/nonexistent_tty_for_test"}):
-            self.assertIsNone(nextion.find_port())
-            self.assertIsNone(nextion.start_if_present(G.Game(1), renderer.render))
 
 
 class TestHTTPServer(unittest.TestCase):

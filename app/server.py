@@ -2,9 +2,8 @@
 """Oakwood: Herobrine? (Tiny Town) - Holiday Pi Bake Off server.
 
 Serves a pixel-accurate browser mirror of the 320x240 framebuffer and a JSON
-API for touch / key input. Optionally drives a Nextion 2.4" touchscreen over
-USB-serial or Jetson UART (/dev/ttyTHS1). Dialogue comes from a local llama.cpp
-server (Qwen2.5 Instruct).
+API for touch / key input. Dialogue comes from a local llama.cpp server
+(Qwen2.5 Instruct).
 """
 import io
 import json
@@ -21,7 +20,6 @@ sys.path.insert(0, str(APP))
 
 import game as G  # noqa: E402
 import llm  # noqa: E402
-import nextion  # noqa: E402
 import renderer  # noqa: E402
 
 PORT = int(os.environ.get("PORT", "8091"))
@@ -30,7 +28,6 @@ MAX_BODY_BYTES = 65536
 START_TIME = time.time()
 
 GAME = G.Game()
-NX = None
 _STOP = threading.Event()
 _LLM_CACHE = {"alive": False, "model": "", "checked_at": 0.0}
 _LLM_LOCK = threading.Lock()
@@ -138,9 +135,6 @@ class Handler(BaseHTTPRequestHandler):
         lc = get_llm_status()
         st["llm"] = lc["alive"]
         st["model"] = lc["model"]
-        st["nextion"] = bool(NX and NX.running)
-        if NX and NX.running:
-            st["nextion_stats"] = dict(NX.stats)
         return st
 
     def do_HEAD(self):
@@ -174,7 +168,6 @@ class Handler(BaseHTTPRequestHandler):
                 "ok": True,
                 "llm": lc["alive"],
                 "model": lc["model"],
-                "nextion": bool(NX and NX.running),
                 "uptime_s": round(time.time() - START_TIME, 1),
             }))
         return self.send(404, json.dumps({"error": "not found"}))
@@ -219,17 +212,13 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    global NX
     _STOP.clear()
     threading.Thread(target=ticker, daemon=True).start()
     threading.Thread(target=llm_monitor, daemon=True).start()
-    NX = nextion.start_if_present(GAME, renderer.render)
     srv = ReusableThreadingHTTPServer(("0.0.0.0", PORT), Handler)
 
     def _shutdown(signum, _frame):
         _STOP.set()
-        if NX:
-            NX.stop()
         threading.Thread(target=srv.shutdown, daemon=True).start()
 
     signal.signal(signal.SIGTERM, _shutdown)
@@ -239,8 +228,6 @@ def main():
         srv.serve_forever()
     finally:
         _STOP.set()
-        if NX:
-            NX.stop()
         srv.server_close()
 
 

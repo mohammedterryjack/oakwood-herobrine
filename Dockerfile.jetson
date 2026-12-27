@@ -9,8 +9,8 @@
 #   * Qwen2.5-3B-Instruct Q4_K_M baked in, all layers offloaded to the GPU (-ngl 99)
 #
 #   docker build -f Dockerfile.jetson -t ghcr.io/mohammedterryjack/oakwood-herobrine:jetson .
-#   docker run -d --name oakwood-herobrine --runtime nvidia --device /dev/ttyTHS1 \
-#     -e NEXTION_PORT=/dev/ttyTHS1 -p 8091:8091 -p 8092:8092 \
+#   docker run -d --name oakwood-herobrine --runtime nvidia \
+#     -p 8091:8091 -p 8092:8092 \
 #     ghcr.io/mohammedterryjack/oakwood-herobrine:jetson
 #
 # The original Raspberry Pi 5 / CPU Dockerfile is unchanged.
@@ -48,7 +48,6 @@ ENV PYTHONUNBUFFERED=1 \
     LLAMA_NGL=99 \
     LLAMA_THREADS=4 \
     PORT=8091 \
-    NEXTION_PORT=/dev/ttyTHS1 \
     LD_LIBRARY_PATH=/opt/llama:/usr/local/cuda/lib64
 
 COPY --from=llama-build /out/ /opt/llama/
@@ -71,7 +70,6 @@ RUN mkdir -p /app/models/llm \
 
 COPY app /app/app
 COPY scripts/entrypoint.sh /app/scripts/entrypoint.sh
-COPY scripts/test_nextion.py /app/scripts/test_nextion.py
 RUN chmod +x /app/scripts/entrypoint.sh
 
 EXPOSE 8091 8092

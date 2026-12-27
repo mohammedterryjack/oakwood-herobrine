@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """v3 mechanics test for Oakwood: Herobrine?
 
-Talks to the running server through the same touch/key API the browser and the
-Nextion use. For each seed it checks: procedural culprit, solvable contradiction,
+Talks to the running server through the same touch/key API the browser uses. For each seed it checks: procedural culprit, solvable contradiction,
 free omen inspection, Day->Dusk->Night, charm/press/silly behaviour, correct
 accusation wins and wrong accusation loses. Saves 2x screenshots.
 """

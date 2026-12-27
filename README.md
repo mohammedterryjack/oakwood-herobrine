@@ -27,7 +27,7 @@ Someone dug a 2×2 tunnel in Oakwood's town square, planted redstone torches, an
 
 Every playthrough generates a new mystery, and a brute-force solver checks that exactly one culprit fits the evidence. **One of the five villagers is Herobrine in disguise** and tells a single lie about where they were last night. You have **8 actions before midnight** to work out who.
 
-The game draws a 320×240 pixel-art framebuffer, mirrored pixel-for-pixel in any browser and optionally driven over UART to a **Nextion 2.4" 320×240 touchscreen**. Villager replies are written on the device by **Qwen2.5-3B-Instruct** (Q4_K_M) through `llama.cpp` on the Jetson's CUDA GPU. A faithfulness guard checks each reply against the case, so the model cannot break the logic puzzle or confess.
+The game draws a 320×240 pixel-art framebuffer, mirrored pixel-for-pixel in any browser. Villager replies are written on the device by **Qwen2.5-3B-Instruct** (Q4_K_M) through `llama.cpp` on the Jetson's CUDA GPU. A faithfulness guard checks each reply against the case, so the model cannot break the logic puzzle or confess.
 
 Built for the [Holiday Pi Bake Off](https://admrl.co/holiday-pi-bake-off) and deployed on **AdmiralOS**.
 
@@ -56,10 +56,10 @@ Built for the [Holiday Pi Bake Off](https://admrl.co/holiday-pi-bake-off) and de
 
 ## Architecture
 
-AdmiralOS runs one `linux/arm64` container. Inside it, the Python game server owns the mystery, asks the local llama.cpp server for dialogue, draws the 320×240 frame with Pillow, and optionally paints that frame onto a Nextion panel.
+AdmiralOS runs one `linux/arm64` container. Inside it, the Python game server owns the mystery, asks the local llama.cpp server for dialogue, and draws the 320×240 frame with Pillow, which the browser UI displays.
 
 <p align="center">
-  <img src="docs/architecture.svg" alt="Oakwood: Herobrine? architecture: AdmiralOS deploys the linux/arm64 container running the Python HTTP server, local llama.cpp CUDA server, Pillow 320×240 renderer, and optional Nextion UART driver, serving the browser mirror and optional touchscreen" width="880">
+  <img src="docs/architecture.svg" alt="Oakwood: Herobrine? architecture: AdmiralOS deploys the linux/arm64 container running the Python HTTP server, local llama.cpp CUDA server, and Pillow 320×240 renderer, serving the browser UI" width="880">
 </p>
 
 The game server is Python's standard-library `ThreadingHTTPServer`. It has no web-framework dependency.
@@ -112,7 +112,7 @@ Measured on this project. Nothing below is an estimate from a spec sheet.
 | Device | NVIDIA Jetson Orin Nano Super, 8 GB |
 | OS | AdmiralOS, deployed from `ghcr.io/mohammedterryjack/oakwood-herobrine:jetson` with device isolation disabled so the host CUDA driver is injected |
 | Model | Qwen2.5-3B-Instruct Q4_K_M, llama.cpp `b13584`, CUDA SM 8.7, all layers on the GPU (`-ngl 99`) |
-| Display | 320×240 pixel art, browser mirror and optional Nextion |
+| Display | 320×240 pixel art, played in the browser |
 
 **Live on AdmiralOS.** One playthrough served 4/4 dialogue turns from the local model, with no HTTP 500s:
 
@@ -138,7 +138,6 @@ Anyone can replicate the live setup from the public image. No local build is req
 - An NVIDIA Jetson Orin Nano (this project uses the Orin Nano Super, 8 GB) running **AdmiralOS**, enrolled in your organisation at [Admiral](https://admrl.co/).
 - A computer or phone on the **same local network** as the Jetson, to open the game in a browser.
 - An Admiral account that can create a configuration and roll it out to a fleet.
-- Optional: a Nextion 2.4" touchscreen on the Jetson UART (see below). The browser mirror works without it.
 
 The image is public, so the device does not need registry credentials:
 
@@ -162,7 +161,7 @@ It is `linux/arm64` and already contains `llama-server` (CUDA), the Qwen2.5-3B-I
 | Published ports | `8091` / `tcp` | Browser mirror and game API |
 | Host network | off (default bridge) | Port publishing is enough |
 | Command | empty | Use the image entrypoint |
-| Environment (optional) | `NEXTION_PORT=/dev/ttyTHS1` and `NEXTION_BAUD=115200` | Only if a Nextion is wired. If no panel answers, the game stays in browser-only mode |
+| Environment | none required | The image defaults run the game and the CUDA model |
 
 Do not publish `8092`. That port is the internal llama.cpp server.
 
@@ -184,21 +183,6 @@ GitHub Actions rebuilds the image on pushes to `main` that change the app, scrip
 
 ![Oakwood running live on AdmiralOS on a Jetson Orin Nano Super](docs/screenshots/6_admiral_running.png)
 
-## Nextion 2.4" UART
-
-Optional. Wire a Nextion 2.4" Enhanced (`NX3224K024`) to Jetson UART1 (`/dev/ttyTHS1`) on the J12 40-pin header:
-
-| Jetson J12 pin | Signal | Nextion wire |
-|---|---|---|
-| **Pin 2 or 4** | `5V` | Red (`+5V`) |
-| **Pin 6** | `GND` | Black (`GND`) |
-| **Pin 8** | `UART1_TXD` (3.3 V) | Yellow (`RX`) |
-| **Pin 10** | `UART1_RXD` (3.3 V) | Blue (`TX`) |
-
-Jetson J12 UART pins are **3.3 V logic**. Nextion TX is typically 3.3 V compatible, but check your module, and use a level shifter if it is not. If no Nextion answers on `/dev/ttyTHS1`, `app/nextion.py` falls back to browser-only mode and the web mirror keeps running. The driver sends RGB565 fill rectangles with a dirty-region diff, so no Nextion Editor `.tft` file is required.
-
----
-
 ## Controls and API
 
 - **Walk:** `WASD`, arrow keys, tap a tile, or the on-screen D-pad
@@ -212,7 +196,7 @@ Jetson J12 UART pins are **3.3 V logic**. Nextion TX is typically 3.3 V compatib
 | `GET`, `HEAD` | `/` | Pixel-accurate browser mirror |
 | `GET` | `/frame.png?scale=1..4` | Current 320×240 framebuffer as PNG |
 | `GET` | `/api/state` | Game state and LLM telemetry |
-| `GET` | `/health` | Health JSON: `ok`, `llm`, `model`, `nextion`, `uptime_s` |
+| `GET` | `/health` | Health JSON: `ok`, `llm`, `model`, `uptime_s` |
 | `POST` | `/api/touch` | `{"x": 0..319, "y": 0..239}` |
 | `POST` | `/api/key` | `{"key": "ArrowUp"}` |
 | `POST` | `/api/reset` | `{"seed": 42}` with an optional integer seed |
@@ -246,14 +230,12 @@ python3 tests/v3_test.py 1 2     # mechanics sweep across seeds
 │   ├── renderer.py        320×240 pixel-art renderer
 │   ├── sprites.py         Sprites, tiles, landmarks, portraits
 │   ├── font.py            5×7 bitmap font
-│   ├── nextion.py         Nextion UART/USB driver
 │   └── static/index.html  Browser mirror and Web Audio chiptune
 ├── docs/
 │   ├── demo.gif           Highlight reel embedded above
 │   └── screenshots/       Screenshots used in this README
 ├── scripts/
-│   ├── entrypoint.sh      Starts llama-server and the game server
-│   └── test_nextion.py    Standalone Nextion probe
+│   └── entrypoint.sh      Starts llama-server and the game server
 ├── tests/                 Unit tests, live checks, and sample captures
 ├── Dockerfile.jetson      Jetson Orin Nano CUDA image for AdmiralOS
 ├── SUBMISSION_CHECKLIST.md

@@ -260,7 +260,7 @@
 <body>
   <header>
     <h1>OAKWOOD: HEROBRINE?</h1>
-    <div class="sub">320&times;240 Nextion &amp; Browser Mirror &middot; Local Qwen2.5 Inference</div>
+    <div class="sub">320&times;240 Browser Mirror &middot; Local Qwen2.5 Inference</div>
   </header>
 
   <div class="hud-strip" id="hud">
@@ -288,7 +288,7 @@
   <div class="toolbar">
     <div class="seg" role="group" aria-label="Display scale">
       <button type="button" data-scale="auto" class="active" title="Fit viewport cleanly">Auto</button>
-      <button type="button" data-scale="1" title="Exact 320x240 Nextion 2.4 inch pixel size">1&times; Nextion</button>
+      <button type="button" data-scale="1" title="Exact 320x240 pixel size">1&times;</button>
       <button type="button" data-scale="2" title="640x480">2&times;</button>
       <button type="button" data-scale="3" title="960x720">3&times;</button>
     </div>
@@ -599,7 +599,6 @@ function onState(st) {
   }
 
   // Display, phase, turns, suspects, seed
-  document.getElementById('nxVal').textContent = st.nextion ? 'Nextion + Mirror' : 'Browser mirror';
   document.getElementById('modeTag').textContent = String(st.mode || 'title').toUpperCase();
 
   const phase = st.phase || 'DAY';
