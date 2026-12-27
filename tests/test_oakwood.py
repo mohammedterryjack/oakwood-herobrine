@@ -618,6 +618,119 @@ class TestEndingTextFits(unittest.TestCase):
         self.assertEqual(g_rows[-1], ".###.", g_rows)  # descender curls left
         self.assertIn("Eyes glowed WHITE!", Path(APP_DIR / "renderer.py").read_text())
 
+    def test_misplaced_self_location_is_detected(self):
+        bad = [
+            ("I was at the Tavern, having a pint, when I saw Grim.", "Library"),
+            ("I saw Grim at the Tavern. I heard about it, but I was at the Tavern gossiping instead.", "Library"),
+            ("Tower? You must be confused, I was home all night.", "Tower"),
+            ("At home, watching the sunset.", "Library"),
+            ("On my bed, dreaming of treasure!", "Library"),
+        ]
+        for text, claim in bad:
+            self.assertTrue(llm._misplaced_self(text, {"claim": claim}), text)
+        good = [
+            ("Last night I was at the Library, solving mysteries instead.", "Library"),
+            ("I saw Steve at the Tower last night.", "Smithy"),
+            ("I was in the Square, silly!", "Square"),
+            ("I saw Normal Steve in the Square.", "Tower"),
+        ]
+        for text, claim in good:
+            self.assertFalse(llm._misplaced_self(text, {"claim": claim}), text)
+
+    def test_closed_villager_gets_a_clear_refusal(self):
+        outcome = {"tactic": "press", "culprit": False, "closed": True, "slip": False,
+                   "reveal": None, "claim": "Library", "saw": ("grim", "Square"),
+                   "known_claim": "Library"}
+        orig = llm._call
+        llm._call = lambda *a, **k: ({"reply": "I said, blinked if you were!"}, {})
+        try:
+            res = llm.npc_line("normal_steve", "press", "PRESS: Where were you last night?", outcome, [])
+        finally:
+            llm._call = orig
+        self.assertEqual(res["reply"], llm.CLOSED_LINE["normal_steve"])
+
+    def test_misleading_alibi_reply_is_repaired(self):
+        outcome = {"tactic": "charm", "culprit": False, "closed": False, "slip": False,
+                   "reveal": "seen", "claim": "Library", "saw": ("grim", "Tavern"),
+                   "known_claim": "Library"}
+        orig = llm._call
+        llm._call = lambda *a, **k: ({"reply": "I was at the Tavern, having a pint, when I saw Grim."}, {})
+        try:
+            res = llm.npc_line("steve", "charm", "CHARM: hi", outcome, [])
+        finally:
+            llm._call = orig
+        self.assertNotIn("I was at the Tavern", res["reply"])
+        self.assertIn("Grim", res["reply"])
+        self.assertIn("Tavern", res["reply"])
+
+    def test_first_press_of_innocent_reveals_alibi_second_closes(self):
+        g = G.Game(seed=7)
+        innocent = next(n for n in G.NPCS if n != g.case.culprit)
+        out1 = g._resolve(innocent, "press")
+        self.assertEqual(out1["reveal"], "claim")
+        self.assertEqual(g.known_claim[innocent], g.case.claimed_place(innocent))
+        self.assertFalse(out1["closed"])
+        out2 = g._resolve(innocent, "press")
+        self.assertTrue(out2["closed"])
+
+    def test_followup_choices_change_after_clues(self):
+        g = G.Game(seed=11)
+        n = "barnaby"
+        first = g.choice_labels(n)
+        self.assertEqual(first[0], llm.CHARM_LABEL[n])
+        g.known_claim[n] = g.case.claimed_place(n)
+        second = g.choice_labels(n)
+        self.assertIn("who did you see", second[0].lower())
+        g.known_seen[n] = g.case.saw(n)
+        g.memory[n].append(("x", "y"))
+        third = g.choice_labels(n)
+        self.assertIn("anything else", third[0].lower())
+        self.assertNotEqual(third[2], first[2])
+        self.assertTrue(third[2].startswith("SILLY:"))
+
+    def test_notebook_does_not_name_the_only_suspect(self):
+        g = G.Game(seed=11)
+        # Learn enough that only one suspect remains, without asking that suspect.
+        c = g.case
+        for n in G.NPCS:
+            if n != c.culprit:
+                g.known_claim[n] = c.claimed_place(n)
+        g.omens_found.append("tunnel")
+        for w in G.NPCS:
+            g.known_seen[w] = c.saw(w)
+        left = g.suspects_left()
+        lines = " ".join(g.contradictions())
+        if len(left) == 1 and "fits only one" in lines:
+            self.assertNotIn(M.NAMES[left[0]], lines)
+
+    def test_low_turn_warning_is_set_after_reply(self):
+        g = G.Game(seed=3)
+        g.mode = "overworld"
+        g.start_conversation("alex")
+        g.left = 3
+        c = g.conv
+        outcome = g._resolve("alex", "charm")
+        g.left = 2
+        c["pending"] = ("charm", "CHARM: x", outcome, {"reply": "Hi.", "source": "fallback", "latency": 0.1})
+        g.update_pending()
+        self.assertEqual(c.get("warn"), "2 TURNS LEFT!")
+        g.left = 1
+        c["pending"] = ("charm", "CHARM: x", outcome, {"reply": "Hi.", "source": "fallback", "latency": 0.1})
+        g.update_pending()
+        self.assertEqual(c.get("warn"), "LAST TURN!")
+        img = renderer.render(g)
+        self.assertEqual(img.size, (320, 240))
+
+    def test_confirm_screen_dims_notebook_and_renders(self):
+        g = G.Game(seed=21)
+        g.mode = "confirm"
+        g.accuse_sel = "barnaby"
+        img = renderer.render(g)
+        self.assertEqual(img.size, (320, 240))
+        # Corner of the notebook outside the confirm panel should be darkened.
+        px = img.getpixel((8, 30))
+        self.assertLess(sum(px), 420)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -618,6 +618,34 @@ def _append_fact(reply, npc, outcome):
     return (fact + " " + reply).strip()
 
 
+# Self-location claims. A reply like "I was at the Tavern, when I saw Grim" or
+# "I was home all night" can pass the place check (the right place is mentioned
+# somewhere) while telling the player the speaker was somewhere else.
+_SELF_AT = re.compile(
+    r"\b(?:i was|i stayed|i spent (?:the|all) night|i slept|i hid|i've been|i have been)\s+"
+    r"(?:still\s+|just\s+|already\s+)?(?:at|in|on)\s+(?:the\s+)?([a-z]+)", re.IGNORECASE)
+_SELF_HOME = re.compile(r"\b(?:at home|was home|stayed home|went home|back home|my bed|my house|my place)", re.IGNORECASE)
+
+
+def _misplaced_self(reply, outcome):
+    """True if the speaker says THEY were somewhere other than their stated alibi."""
+    claim = outcome.get("claim")
+    if not claim:
+        return False
+    low = reply.lower()
+    if _SELF_HOME.search(low):
+        return True
+    for m in _SELF_AT.finditer(low):
+        word = m.group(1)
+        if word == claim.lower():
+            continue
+        # "I was in the square" / named places / vague spots all contradict the alibi
+        if word in {p.lower() for p in _M.PLACES} or word in (
+                "home", "bed", "house", "woods", "forest", "mine", "farm", "cave"):
+            return True
+    return False
+
+
 def npc_line(npc, tactic, label, outcome, memory):
     result = {}
     meta = {}
@@ -658,6 +686,17 @@ def npc_line(npc, tactic, label, outcome, memory):
         reply = _fallback_v3(npc, outcome)
         source = "fallback"
         result["error"] = str(e)[:200]
+    if outcome.get("closed"):
+        # A villager who refuses to talk should say so plainly, not mumble.
+        reply = CLOSED_LINE[npc]
+        if npc == "grim":
+            reply = reply.upper()
+    elif _misplaced_self(reply, outcome):
+        # Keep the mood, but restate the alibi the notebook recorded.
+        result["repaired"] = True
+        reply = _fallback_v3(npc, outcome)
+        if not outcome.get("reveal") and outcome.get("known_claim"):
+            reply += " " + f"Last night I was {_M.AT[outcome['claim']]}."
     reply = fix_voice(npc, reply)
     clipped = clip(reply, MAX_REPLY)
     if outcome.get("reveal") and not _faithful(clipped, npc, outcome):

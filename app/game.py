@@ -51,6 +51,13 @@ INSPECT_OK = (110, 170, 210, 194)
 
 SPEED = 64.0  # px per second
 TACTICS = ["charm", "press", "silly"]
+SILLY_AGAIN = {
+    "barnaby": "SILLY: Still trading potatoes for gossip?",
+    "steve": "SILLY: Did the chicken come back?",
+    "alex": "SILLY: Could redstone toast a potato?",
+    "grim": "SILLY: Do golems dream of emeralds?",
+    "normal_steve": "SILLY: Blink three times if you're normal!",
+}
 
 
 def _inside(r, x, y):
@@ -336,7 +343,9 @@ class Game:
         if not out:
             left = self.suspects_left()
             if len(left) == 1:
-                out.append(f"! Only {NAMES[left[0]]} fits all clues!")
+                # Hint that the case is solvable, without naming the culprit.
+                out.append("! The clues now fit only one villager.")
+                out.append("  Compare SAYS with SAW and the omens.")
         return out[:4]
 
     # ------------------------------------------------------------ conversation
@@ -361,7 +370,18 @@ class Game:
     def choice_labels(self, n):
         ev = self.confront_evidence(n)
         press = "CONFRONT: Your story doesn't add up!" if ev else llm.PRESS_LABEL[n]
-        return [llm.CHARM_LABEL[n], press, llm.SILLY_LABEL[n]]
+        # Follow-up prompts change once the notebook already has this villager's
+        # alibi / sighting, so repeated visits don't show the same three lines.
+        if n in self.known_claim and n in self.known_seen:
+            charm = "CHARM: Anything else you remember?"
+        elif n in self.known_claim:
+            charm = "CHARM: And who did you see last night?"
+        else:
+            charm = llm.CHARM_LABEL[n]
+        silly = llm.SILLY_LABEL[n]
+        if self.memory[n]:
+            silly = SILLY_AGAIN[n]
+        return [charm, press, silly]
 
     def start_conversation(self, n):
         self.mode = "dialogue"
@@ -454,8 +474,12 @@ class Game:
                     out["closed"] = True
                 else:
                     self.mood[n] = "SHOCKED" if not ev else "ANGRY"
-                    if ev and n not in self.known_seen:
-                        out["reveal"] = "seen" if n in self.known_claim else "claim"
+                    # First press asks "where were you?" - innocents answer truthfully.
+                    # A second press still shuts them up.
+                    if n not in self.known_claim:
+                        out["reveal"] = "claim"
+                    elif ev and n not in self.known_seen:
+                        out["reveal"] = "seen"
         else:  # silly
             r = self.rng.random()
             if culprit:
@@ -529,6 +553,12 @@ class Game:
             c["flash"] = "EYES FLICKER WHITE!"
         else:
             c["flash"] = None
+        if self.left in (1, 2) and not outcome["closed"]:
+            warn = "LAST TURN!" if self.left == 1 else "2 TURNS LEFT!"
+            c["flash"] = warn if not c["flash"] else c["flash"]
+            c["warn"] = warn
+        else:
+            c["warn"] = None
         c["flash_until"] = time.time() + 3.0
         c["choices"] = self.choice_labels(n)
         self.speak_seq += 1

@@ -564,7 +564,13 @@ def draw_overworld(img, g, t):
     apply_phase(img, g.phase, t)
     # HUD pinned to the very top, clear of the building signs (which start at y=25)
     clock = f"{g.phase} - {g.left} LEFT" if g.left != 1 else f"{g.phase} - 1 LEFT"
-    _pill(img, 3, 1, clock, PHASE_COL[g.phase])
+    if g.left == 2:
+        clock = f"{g.phase} - 2 LEFT!"
+    elif g.left == 1:
+        clock = "LAST TURN!"
+    elif g.left == 0:
+        clock = "MIDNIGHT"
+    _pill(img, 3, 1, clock, (255, 120, 90) if g.left <= 2 else PHASE_COL[g.phase])
     found = len(g.known_claim) + len(g.known_seen) + (1 if g.omens_found else 0)
     _pill(img, W - 3, 1, f"NOTES {found}", (255, 230, 140), right=True)
     near = g.nearby_npc()
@@ -679,7 +685,15 @@ def draw_dialogue(img, g, t):
     lines = fit(c["text"], 296, 3)
     for i, ln in enumerate(lines[:3]):
         draw_text(img, 12, 117 + i * 11, ln, INK)
-    if c.get("flash") and time.time() < c.get("flash_until", 0):
+    warn = c.get("warn") if g.left in (1, 2) else None
+    if warn and not (c.get("flash") and time.time() < c.get("flash_until", 0) and c.get("flash") != warn):
+        s = warn
+        bw = text_width(s) + 10
+        x0 = 313 - bw
+        d.rectangle([x0, 100, 313, 112], fill=(255, 120, 90))
+        d.rectangle([x0, 100, 313, 112], outline=INK)
+        draw_text(img, x0 + 5, 103, s, WHITE)
+    elif c.get("flash") and time.time() < c.get("flash_until", 0):
         s = c["flash"]
         bw = text_width(s) + 10
         x0 = 313 - bw
@@ -809,6 +823,9 @@ def draw_clues(img, g, t):
 def draw_confirm(img, g, t):
     import game as GM
     draw_clues(img, g, t)
+    d = ImageDraw.Draw(img)
+    # Dim the notebook so its rows and ACCUSE buttons do not leak around the panel.
+    img.paste((8, 8, 14), (0, 0, W, H))
     d = ImageDraw.Draw(img)
     n = g.accuse_sel
     _panel(img, 30, 60, 290, 176, (250, 250, 252))
