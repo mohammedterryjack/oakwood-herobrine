@@ -19,6 +19,16 @@
 
 </div>
 
+## Story & Objective
+
+**The Story.** Midnight fog is closing in on the blocky frontier village of **Oakwood**, and the legend of **Herobrine** is watching from the treeline. Only the village's central **Torch Beacon** keeps the fog—and Herobrine—at bay. Each dusk for **5 nights**, you and 5 villagers (**Barnaby, Steve, Alex, Grim, and Normal Steve**) meet at the **Beacon Council** to secretly pitch in Emeralds to keep the fire burning. Every villager claims they'll do their part—but behind closed doors, some are free-riding, bluffing, or waiting to see who blinks first.
+
+**The Objective.**
+
+1. **Keep the Beacon lit:** Survive all **5 nights** without letting both **Beacon Wards** crack. If 0 Wards remain, the Beacon goes out and **Herobrine claims Oakwood**—everyone loses.
+2. **Finish #1:** Outplay the council to end with the **most Emeralds** and earn the title ***Master of Oakwood***.
+3. **Catch the free-riders:** Use a costly **Call Out (-1 💎)** to force a villager to pay **+2** tonight; if they were planning 0 or 1, they are a caught freeloader and lose their share of tonight's Beacon bonus. But don't go broke playing the town's martyr—paying the most doesn't win if someone else banks more.
+
 ---
 
 ## What it is
@@ -30,6 +40,7 @@ Under the hood is a 100% deterministic **Public Goods / Free-Rider** game-theory
 - **Zero mechanical coupling:** Python computes every Emerald, contribution, signal tag, Ward crack, and rank deterministically. The LLM can never break the math or hallucinate game state.
 - **Controlled Signal Generator (Dusk Pledges):** Before each night's secret vote, Python assigns each villager a strict signal tag from their hidden archetype + last night's tally, and one fast batched LLM call voices all 5 first-person pledges. You read their tone and compare their words against their past-night tally.
 - **Live Midnight Reactions & Strategy Debrief:** When the secret contributions flip open, the LLM voices a sharp 1-line reaction to the exact numbers, and writes a grounded game-theory debrief at the end of the run. Every call has strict JSON schema + number validation and instant deterministic fallbacks.
+- **Custom Dark-Fantasy Voxel Art & Dynamic Spooky Soundtrack:** Hand-tuned WebP voxel portraits for all 5 villagers, a Torch Beacon hero banner, and a Herobrine 0-Ward defeat reveal—paired with custom crossfading ambient loops (`dusk_loop` → `fog_loop` when a Ward cracks), event stings, zero-latency Web Audio micro-SFX, and a persistent HUD mute toggle.
 
 Built for the [Holiday Pi Bake Off](https://admrl.co/holiday-pi-bake-off) and deployed as a Docker container on **NVIDIA Jetson Orin Nano Super** with **AdmiralOS**.
 

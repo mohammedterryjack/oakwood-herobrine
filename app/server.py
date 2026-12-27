@@ -6,6 +6,7 @@ app/sprites.py, and a clean JSON API backed by a 100% deterministic Python
 engine + airtight local llama.cpp (Qwen2.5-3B CUDA / 1.5B CPU) voice layer.
 """
 import io
+import re
 import json
 import os
 import signal
@@ -250,6 +251,75 @@ class Handler(BaseHTTPRequestHandler):
         st["model"] = lc["model"]
         return st
 
+
+    def _serve_art(self, path):
+        """Serve optimized art from app/static/img with a strict filename allowlist."""
+        prefix = "/static/img/" if path.startswith("/static/img/") else "/img/"
+        name = path[len(prefix):]
+        if not re.fullmatch(r"[a-z0-9_-]+\.(webp|png)", name):
+            return self.send(404, json.dumps({"error": "not found"}))
+        img_dir = (STATIC / "img").resolve()
+        target = (img_dir / name).resolve()
+        if target.parent != img_dir or not target.is_file():
+            return self.send(404, json.dumps({"error": "not found"}))
+        ctype = "image/webp" if name.endswith(".webp") else "image/png"
+        data = target.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "public, max-age=86400")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(data)
+
+
+    def _serve_audio(self, path):
+        """Serve spooky soundtrack and stings from app/static/audio with strict allowlist."""
+        prefix = "/static/audio/" if path.startswith("/static/audio/") else "/audio/"
+        name = path[len(prefix):]
+        if not re.fullmatch(r"[a-z0-9_-]+\.(mp3|ogg|wav)", name):
+            return self.send(404, json.dumps({"error": "not found"}))
+        audio_dir = (STATIC / "audio").resolve()
+        target = (audio_dir / name).resolve()
+        if target.parent != audio_dir or not target.is_file():
+            return self.send(404, json.dumps({"error": "not found"}))
+        ext = name.rsplit(".", 1)[-1]
+        ctype = {"mp3": "audio/mpeg", "ogg": "audio/ogg", "wav": "audio/wav"}[ext]
+        data = target.read_bytes()
+        total = len(data)
+        rng = self.headers.get("Range")
+        if rng and rng.startswith("bytes="):
+            m = re.fullmatch(r"bytes=(\d*)-(\d*)", rng.strip())
+            if m:
+                start_s, end_s = m.group(1), m.group(2)
+                if start_s == "" and end_s:
+                    length = int(end_s)
+                    start = max(0, total - length)
+                    end = total - 1
+                else:
+                    start = int(start_s) if start_s else 0
+                    end = int(end_s) if end_s else total - 1
+                if 0 <= start <= end < total:
+                    chunk = data[start : end + 1]
+                    self.send_response(206)
+                    self.send_header("Content-Type", ctype)
+                    self.send_header("Content-Range", f"bytes {start}-{end}/{total}")
+                    self.send_header("Content-Length", str(len(chunk)))
+                    self.send_header("Accept-Ranges", "bytes")
+                    self.send_header("Cache-Control", "public, max-age=86400")
+                    self.end_headers()
+                    if self.command != "HEAD":
+                        self.wfile.write(chunk)
+                    return
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(total))
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Cache-Control", "public, max-age=86400")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(data)
+
     def do_HEAD(self):
         self.do_GET()
 
@@ -275,6 +345,12 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/api/state":
             return self.send(200, json.dumps(self._enriched_state()))
+
+        if path.startswith("/img/") or path.startswith("/static/img/"):
+            return self._serve_art(path)
+
+        if path.startswith("/audio/") or path.startswith("/static/audio/"):
+            return self._serve_audio(path)
 
         if path.startswith("/sprite/") and path.endswith(".png"):
             name = path[len("/sprite/") : -len(".png")]

@@ -646,5 +646,77 @@ class TestStrictHTTPValidation(unittest.TestCase):
                 self.assertEqual(r.read(), b"")
 
 
+
+    def test_static_images_and_audio_served_with_mime_types(self):
+        expected_imgs = [
+            "alex.webp",
+            "barnaby.webp",
+            "beacon_banner.webp",
+            "grim.webp",
+            "herobrine_loss.webp",
+            "normal_steve.webp",
+            "steve.webp",
+        ]
+        for name in expected_imgs:
+            for method in ("GET", "HEAD"):
+                req = urllib.request.Request(f"{self.base}/img/{name}", method=method)
+                with urllib.request.urlopen(req, timeout=5) as r:
+                    self.assertEqual(r.status, 200)
+                    self.assertEqual(r.headers.get("Content-Type"), "image/webp")
+                    body = r.read()
+                    if method == "GET":
+                        self.assertGreater(len(body), 1000)
+                    else:
+                        self.assertEqual(body, b"")
+
+        expected_audio = [
+            "dusk_loop.mp3",
+            "fog_loop.mp3",
+            "sting_beacon_held.mp3",
+            "sting_ward_cracked.mp3",
+            "sting_herobrine_loss.mp3",
+        ]
+        for name in expected_audio:
+            for method in ("GET", "HEAD"):
+                req = urllib.request.Request(f"{self.base}/audio/{name}", method=method)
+                with urllib.request.urlopen(req, timeout=5) as r:
+                    self.assertEqual(r.status, 200)
+                    self.assertEqual(r.headers.get("Content-Type"), "audio/mpeg")
+                    self.assertEqual(r.headers.get("Accept-Ranges"), "bytes")
+                    body = r.read()
+                    if method == "GET":
+                        self.assertGreater(len(body), 10000)
+                    else:
+                        self.assertEqual(body, b"")
+
+        # Range request check for smooth audio looping/seeking
+        req = urllib.request.Request(
+            f"{self.base}/audio/dusk_loop.mp3",
+            headers={"Range": "bytes=0-15"},
+        )
+        with urllib.request.urlopen(req, timeout=5) as r:
+            self.assertEqual(r.status, 206)
+            self.assertEqual(len(r.read()), 16)
+
+    def test_static_asset_path_traversal_blocked(self):
+        bad_paths = [
+            "/img/../server.py",
+            "/img/%2e%2e/index.html",
+            "/img/../../etc/passwd",
+            "/img/not_a_file.webp",
+            "/img/bad.svg",
+            "/audio/../server.py",
+            "/audio/%2e%2e/index.html",
+            "/audio/../../etc/passwd",
+            "/audio/missing.mp3",
+            "/audio/bad.txt",
+            "/audio/UPPER.mp3",
+        ]
+        for p in bad_paths:
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                urllib.request.urlopen(self.base + p, timeout=5)
+            self.assertEqual(ctx.exception.code, 404, f"Expected 404 for {p}")
+
+
 if __name__ == "__main__":
     unittest.main()

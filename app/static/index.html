@@ -31,7 +31,8 @@
   .wrap { max-width: 960px; margin: 0 auto; padding: 12px 12px 28px; }
   .stage-card {
     position: relative; border: 2px solid var(--border); border-radius: 12px;
-    overflow: hidden; background: #090b10; margin-bottom: 10px;
+    overflow: hidden; margin-bottom: 10px;
+    background: #090b10 url("/img/beacon_banner.webp") center / cover no-repeat;
     box-shadow: 0 10px 28px rgba(0,0,0,0.45);
   }
   #beaconCanvas {
@@ -72,7 +73,16 @@
   .stat-v.gold { color: var(--gold); }
   .stat-v.danger { color: var(--danger); }
   .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 12px; }
-  .title-card h1 { margin: 0 0 6px; font-size: 24px; letter-spacing: 0.02em; }
+  .title-card {
+    position: relative; overflow: hidden;
+    background-color: var(--panel);
+    background-image:
+      linear-gradient(180deg, rgba(8,10,16,0.38) 0%, rgba(10,12,18,0.62) 38%, rgba(12,14,20,0.82) 100%),
+      url("/img/beacon_banner.webp");
+    background-size: cover;
+    background-position: center 42%;
+  }
+  .title-card h1 { margin: 0 0 6px; font-size: 24px; letter-spacing: 0.02em; text-shadow: 0 2px 8px rgba(0,0,0,0.85); }
   .title-card p.sub { margin: 0 0 14px; color: var(--muted); font-size: 14px; line-height: 1.45; }
   .rules { list-style: none; padding: 0; margin: 0 0 18px; display: grid; gap: 10px; }
   .rules li { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 13.5px; line-height: 1.45; }
@@ -92,8 +102,10 @@
   }
   .vtop { display: flex; align-items: center; gap: 10px; }
   .portrait {
-    width: 52px; height: 52px; border-radius: 8px; background: #0d111a;
-    border: 1px solid var(--border); image-rendering: pixelated; image-rendering: crisp-edges; flex-shrink: 0;
+    width: 68px; height: 68px; border-radius: 10px; background: #0d111a;
+    border: 1px solid var(--border); object-fit: cover; flex-shrink: 0;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+    image-rendering: auto;
   }
   .vmeta { flex: 1; min-width: 0; }
   .vname { font-weight: 800; font-size: 15px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
@@ -148,6 +160,21 @@
     pointer-events: auto; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border);
     background: rgba(20,25,38,0.88); color: var(--text); font-weight: 700; font-size: 12px; cursor: pointer;
   }
+  .herobrine-reveal {
+    position: relative; margin: 0 0 12px; border-radius: 12px; overflow: hidden;
+    border: 2px solid rgba(139,92,246,0.75);
+    box-shadow: 0 0 22px rgba(124,58,237,0.55), 0 0 60px rgba(76,29,149,0.35), inset 0 0 30px rgba(46,16,101,0.6);
+    background: #07050d; animation: herobrineRevealIn 1.4s ease-out both;
+  }
+  .herobrine-reveal img { display: block; width: 100%; height: auto; aspect-ratio: 960 / 360; object-fit: cover; }
+  .herobrine-reveal figcaption {
+    position: absolute; left: 0; right: 0; bottom: 0; padding: 22px 12px 9px; text-align: center;
+    font-size: 14px; font-weight: 800; letter-spacing: 0.02em; color: #ede9fe;
+    text-shadow: 0 0 10px rgba(167,139,250,0.9), 0 2px 6px #000;
+    background: linear-gradient(180deg, rgba(7,5,13,0) 0%, rgba(7,5,13,0.88) 70%);
+  }
+  @keyframes herobrineRevealIn { from { opacity: 0; transform: scale(1.04); filter: brightness(0.3); } to { opacity: 1; transform: scale(1); filter: brightness(1); } }
+  @media (prefers-reduced-motion: reduce) { .herobrine-reveal { animation: none; } }
   .reveal-banner { border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
   .reveal-banner.pass { background: rgba(16,185,129,0.16); border: 1.5px solid rgba(52,211,153,0.55); }
   .reveal-banner.fail { background: rgba(248,113,113,0.16); border: 1.5px solid rgba(248,113,113,0.55); }
@@ -180,6 +207,46 @@
     .lb-table th { font-size: 9.5px; }
     .lb-table th, .lb-table td { padding-left: 2px; padding-right: 2px; }
   }
+
+  .top-controls { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .sound-pill {
+    pointer-events: auto; cursor: pointer; font-size: 11px; font-weight: 700;
+    padding: 3px 9px; border-radius: 999px;
+    border: 1px solid rgba(52,211,153,0.45);
+    background: rgba(15,20,30,0.84); color: #a7f3d0;
+    display: inline-flex; align-items: center; gap: 4px;
+    transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+  }
+  .sound-pill:hover { background: rgba(28,34,49,0.94); }
+  .sound-pill.muted { border-color: rgba(148,163,184,0.3); color: var(--muted); }
+  @media (max-width: 540px) {
+    .brand { font-size: 14px; }
+    .top-controls { gap: 5px; }
+    .llm-pill, .sound-pill { font-size: 10.5px; padding: 3px 7px; }
+    .secondary-btn { font-size: 11px; padding: 4px 8px; }
+  }
+  @keyframes viewFadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .view-enter { animation: viewFadeIn 0.28s ease-out both; }
+  @keyframes wardCrackShake {
+    0%, 100% { transform: translateX(0); }
+    15% { transform: translateX(-5px); }
+    30% { transform: translateX(5px); }
+    45% { transform: translateX(-4px); }
+    60% { transform: translateX(3px); }
+    75% { transform: translateX(-2px); }
+  }
+  @keyframes wardCrackFlash {
+    0% { box-shadow: 0 0 0 0 rgba(167,139,250,0), inset 0 0 0 0 rgba(248,113,113,0); }
+    25% { box-shadow: 0 0 26px rgba(167,139,250,0.65), inset 0 0 24px rgba(248,113,113,0.45); }
+    100% { box-shadow: 0 0 0 0 rgba(167,139,250,0), inset 0 0 0 0 rgba(248,113,113,0); }
+  }
+  .ward-crack-fx { animation: wardCrackShake 0.48s ease-in-out, wardCrackFlash 0.9s ease-out; }
+  @media (prefers-reduced-motion: reduce) {
+    .view-enter, .ward-crack-fx { animation: none !important; }
+  }
   .hidden { display: none !important; }
   .err-toast { background: rgba(248,113,113,0.18); border: 1px solid var(--danger); color: #fecaca; padding: 8px 12px; border-radius: 8px; font-size: 13px; margin-bottom: 10px; }
 </style>
@@ -191,8 +258,9 @@
     <div class="stage-overlay">
       <div class="top-row">
         <div class="brand">OAKWOOD: <span>KEEP THE BEACON LIT</span></div>
-        <div style="display:flex;gap:8px;align-items:center;">
+        <div class="top-controls">
           <div id="llmPill" class="llm-pill"><span class="dot"></span><span id="llmLabel">Checking LLM...</span></div>
+          <button id="soundBtn" class="sound-pill" type="button" aria-pressed="true" title="Toggle music &amp; sound effects">🔊 Sound</button>
           <button id="resetBtn" class="secondary-btn" title="Start a fresh game">New Game</button>
         </div>
       </div>
@@ -241,6 +309,10 @@
     <button id="nextNightBtn" class="primary-btn">Next Night</button>
   </div>
   <div id="gameoverView" class="panel hidden">
+    <figure id="herobrineReveal" class="herobrine-reveal hidden">
+      <img src="/img/herobrine_loss.webp" alt="Herobrine emerging from purple-black fog behind Oakwood's extinguished Torch Beacon" width="960" height="360" />
+      <figcaption>The Torch Beacon has fallen dark. Herobrine claims Oakwood.</figcaption>
+    </figure>
     <div id="goBanner" class="reveal-banner pass">
       <div><div id="goTitle" style="font-size:22px;font-weight:900;"></div><div id="goSub" style="font-size:13.5px;color:#dbe4ff;margin-top:2px;"></div></div>
       <div id="goRank" style="font-size:24px;font-weight:900;"></div>
@@ -260,6 +332,9 @@ let STATE = null;
 let SELECTED_AMT = 2;
 let POLL_TIMER = null;
 let BUSY_REQ = false;
+let LAST_PHASE = null;
+let LAST_REVEAL_KEY = null;
+let LAST_GAMEOVER_KEY = null;
 const $ = (id) => document.getElementById(id);
 function esc(s) { return String(s || "").replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c])); }
 function showErr(msg) {
@@ -267,6 +342,258 @@ function showErr(msg) {
   if (!msg) { box.classList.add("hidden"); box.textContent = ""; return; }
   box.textContent = msg; box.classList.remove("hidden");
 }
+
+const AUDIO = (() => {
+  const STORAGE_KEY = "oakwood_sound_muted";
+  let muted = false;
+  try { muted = localStorage.getItem(STORAGE_KEY) === "1"; } catch (_) {}
+  let unlocked = false;
+  let desiredTrack = null; // "dusk" | "fog" | null
+  let duckUntil = 0;
+  let duckFactor = 1.0;
+  let ctx = null;
+  let fadeRaf = null;
+
+  const VOL = { dusk: 0.36, fog: 0.44 };
+  const tracks = {};
+  const curVol = { dusk: 0, fog: 0 };
+  const targetVol = { dusk: 0, fog: 0 };
+  const fadeRate = { dusk: 0.0004, fog: 0.0004 };
+  let activeSting = null;
+
+  function makeLoop(url) {
+    try {
+      const a = new Audio(url);
+      a.loop = true;
+      a.preload = "auto";
+      a.volume = 0;
+      return a;
+    } catch (_) { return null; }
+  }
+
+  function ensureTracks() {
+    if (!tracks.dusk) tracks.dusk = makeLoop("/audio/dusk_loop.mp3");
+    if (!tracks.fog) tracks.fog = makeLoop("/audio/fog_loop.mp3");
+  }
+
+  function ensureCtx() {
+    if (muted || !unlocked) return null;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!ctx) ctx = new AC();
+      if (ctx.state === "suspended") Promise.resolve(ctx.resume()).catch(() => {});
+      return ctx;
+    } catch (_) { return null; }
+  }
+
+  function safePlay(a) {
+    if (!a) return;
+    try {
+      const p = a.play();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+    } catch (_) {}
+  }
+
+  function safePause(a) {
+    if (!a) return;
+    try { a.pause(); } catch (_) {}
+  }
+
+  function updateBtn() {
+    const btn = $("soundBtn");
+    if (!btn) return;
+    btn.classList.toggle("muted", muted);
+    btn.setAttribute("aria-pressed", muted ? "false" : "true");
+    btn.textContent = muted ? "\uD83D\uDD07 Muted" : "\uD83D\uDD0A Sound";
+  }
+
+  let lastTs = 0;
+  function stepFade(ts) {
+    if (!lastTs) lastTs = ts;
+    const dt = Math.min(80, Math.max(0, ts - lastTs));
+    lastTs = ts;
+    const now = performance.now();
+    const duck = now < duckUntil ? duckFactor : 1.0;
+    let active = false;
+    for (const k of ["dusk", "fog"]) {
+      const a = tracks[k];
+      if (!a) continue;
+      const tgt = muted ? 0 : targetVol[k] * duck;
+      const diff = tgt - curVol[k];
+      if (Math.abs(diff) > 0.002) {
+        const step = Math.max(0.00025, fadeRate[k]) * dt;
+        curVol[k] = Math.abs(diff) <= step ? tgt : curVol[k] + Math.sign(diff) * step;
+        active = true;
+      } else {
+        curVol[k] = tgt;
+      }
+      try { a.volume = Math.max(0, Math.min(1, curVol[k])); } catch (_) {}
+      if (curVol[k] <= 0.001 && tgt === 0 && !a.paused) safePause(a);
+    }
+    if (active || now < duckUntil) {
+      fadeRaf = requestAnimationFrame(stepFade);
+    } else {
+      fadeRaf = null;
+      lastTs = 0;
+    }
+  }
+
+  function kickFade() {
+    if (!fadeRaf) {
+      lastTs = 0;
+      fadeRaf = requestAnimationFrame(stepFade);
+    }
+  }
+
+  function setAmbience(trackName, durationMs = 1200) {
+    desiredTrack = trackName;
+    if (muted || !unlocked) return;
+    ensureTracks();
+    for (const k of ["dusk", "fog"]) {
+      const isTarget = k === trackName;
+      targetVol[k] = isTarget ? VOL[k] : 0;
+      fadeRate[k] = Math.max(VOL[k], 0.36) / Math.max(150, durationMs);
+      if (isTarget && tracks[k] && tracks[k].paused) safePlay(tracks[k]);
+    }
+    kickFade();
+  }
+
+  function stopSting() {
+    if (activeSting) {
+      safePause(activeSting);
+      activeSting = null;
+    }
+  }
+
+  function playSting(url, vol, duckMs) {
+    if (muted || !unlocked) return;
+    try {
+      stopSting();
+      const s = new Audio(url);
+      s.volume = Math.max(0, Math.min(1, vol));
+      activeSting = s;
+      if (duckMs > 0) {
+        duckFactor = 0.34;
+        duckUntil = performance.now() + duckMs;
+        kickFade();
+      }
+      safePlay(s);
+    } catch (_) {}
+  }
+
+  function syncForState(st) {
+    if (!st || st.phase === "title") return;
+    if (st.wards === 2) {
+      if (desiredTrack !== "dusk") setAmbience("dusk", 1200);
+    } else if (st.wards === 1) {
+      if (desiredTrack !== "fog") setAmbience("fog", 1200);
+    } else {
+      if (desiredTrack !== null) setAmbience(null, 800);
+    }
+  }
+
+  function unlock(st) {
+    unlocked = true;
+    ensureCtx();
+    if (!muted && st) syncForState(st);
+  }
+
+  function toggle(st) {
+    muted = !muted;
+    try { localStorage.setItem(STORAGE_KEY, muted ? "1" : "0"); } catch (_) {}
+    updateBtn();
+    if (muted) {
+      stopSting();
+      for (const k of ["dusk", "fog"]) {
+        targetVol[k] = 0;
+        curVol[k] = 0;
+        if (tracks[k]) {
+          try { tracks[k].volume = 0; } catch (_) {}
+          safePause(tracks[k]);
+        }
+      }
+    } else {
+      unlocked = true;
+      ensureCtx();
+      if (st && st.phase !== "title") {
+        const want = st.wards === 2 ? "dusk" : (st.wards === 1 ? "fog" : null);
+        setAmbience(want, 600);
+      }
+    }
+  }
+
+  function sfxEmerald(amt) {
+    const c = ensureCtx();
+    if (!c) return;
+    try {
+      const now = c.currentTime;
+      const base = 740 + (Math.max(0, Math.min(4, amt || 0)) * 95);
+      const osc = c.createOscillator();
+      const osc2 = c.createOscillator();
+      const g = c.createGain();
+      osc.type = "sine";
+      osc2.type = "triangle";
+      osc.frequency.setValueAtTime(base, now);
+      osc.frequency.exponentialRampToValueAtTime(base * 1.48, now + 0.055);
+      osc2.frequency.setValueAtTime(base * 2, now);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.09, now + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + 0.11);
+      osc.connect(g); osc2.connect(g); g.connect(c.destination);
+      osc.start(now); osc2.start(now);
+      osc.stop(now + 0.12); osc2.stop(now + 0.12);
+    } catch (_) {}
+  }
+
+  function sfxCallOut(activating) {
+    const c = ensureCtx();
+    if (!c) return;
+    try {
+      const now = c.currentTime;
+      const osc = c.createOscillator();
+      const flt = c.createBiquadFilter();
+      const g = c.createGain();
+      osc.type = "sawtooth";
+      const f0 = activating ? 196 : 165;
+      const f1 = activating ? 146.8 : 130.8;
+      osc.frequency.setValueAtTime(f0, now);
+      osc.frequency.exponentialRampToValueAtTime(f1, now + 0.18);
+      flt.type = "lowpass";
+      flt.frequency.setValueAtTime(activating ? 680 : 420, now);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.11, now + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + 0.22);
+      osc.connect(flt); flt.connect(g); g.connect(c.destination);
+      osc.start(now); osc.stop(now + 0.24);
+    } catch (_) {}
+  }
+
+  function sfxVictory() {
+    const c = ensureCtx();
+    if (!c) return;
+    try {
+      const now = c.currentTime;
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((freq, i) => {
+        const t = now + i * 0.095;
+        const osc = c.createOscillator();
+        const g = c.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, t);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.095, t + 0.018);
+        g.gain.exponentialRampToValueAtTime(0.0008, t + 0.34);
+        osc.connect(g); g.connect(c.destination);
+        osc.start(t); osc.stop(t + 0.36);
+      });
+    } catch (_) {}
+  }
+
+  updateBtn();
+  return { unlock, toggle, syncForState, setAmbience, playSting, stopSting, sfxEmerald, sfxCallOut, sfxVictory };
+})();
+
 async function api(path, body) {
   if (BUSY_REQ) return;
   BUSY_REQ = true; showErr("");
@@ -294,7 +621,15 @@ function villagerEmotion(v, wards) {
   if (v.called_out || wards === 0) return "SHOCKED";
   return "NEUTRAL";
 }
+function triggerViewEnter(el) {
+  if (!el) return;
+  el.classList.remove("view-enter");
+  void el.offsetWidth;
+  el.classList.add("view-enter");
+}
 function render(st) {
+  const phaseChanged = st.phase !== LAST_PHASE;
+  LAST_PHASE = st.phase;
   STATE = st; schedulePoll();
   const pill = $("llmPill"), lbl = $("llmLabel");
   if (st.llm) {
@@ -316,6 +651,11 @@ function render(st) {
   $("duskView").classList.toggle("hidden", st.phase !== "dusk");
   $("revealView").classList.toggle("hidden", st.phase !== "reveal");
   $("gameoverView").classList.toggle("hidden", st.phase !== "gameover");
+  if (phaseChanged) {
+    const viewMap = { title: "titleView", dusk: "duskView", reveal: "revealView", gameover: "gameoverView" };
+    triggerViewEnter($(viewMap[st.phase]));
+  }
+  AUDIO.syncForState(st);
   if (st.phase === "dusk") renderDusk(st);
   if (st.phase === "reveal") renderReveal(st);
   if (st.phase === "gameover") renderGameOver(st);
@@ -328,8 +668,6 @@ function renderDusk(st) {
   for (const v of st.villagers) {
     const card = document.createElement("div");
     card.className = "vcard" + (v.called_out ? " called" : "");
-    const emo = villagerEmotion(v, st.wards);
-    const glow = (v.id === "normal_steve" && st.wards < 2) ? 1 : 0;
     let histHtml = "";
     if (!v.history.length) histHtml = '<span style="font-size:11px;color:var(--muted);">No prior nights yet</span>';
     else histHtml = v.history.map(h => {
@@ -341,13 +679,17 @@ function renderDusk(st) {
     const btnText = v.called_out ? "Called Out (-1 \uD83D\uDC8E, forces +2) — Cancel" : "Call Out (-1 \uD83D\uDC8E): forces +2 tonight; caught freeloaders forfeit tonight's bonus!";
     card.innerHTML =
       '<div class="vtop">' +
-        '<img class="portrait" src="/sprite/' + v.id + ".png?scale=3&emotion=" + emo + "&glow=" + glow + '" alt="' + esc(v.name) + '" />' +
+        '<img class="portrait" src="/img/' + v.id + '.webp" data-vid="' + esc(v.id) + '" alt="' + esc(v.name) + '" onerror="this.onerror=null;this.src=\'/sprite/\'+this.dataset.vid+\'.png\'" />' +
         '<div class="vmeta"><div class="vname"><span>' + esc(v.name) + '</span><span class="wallet-chip">\uD83D\uDC8E ' + v.wallet + '</span></div><div class="vrole">' + esc(v.role) + '</div></div>' +
       "</div>" +
       '<div class="quote ' + (st.llm_busy ? "thinking" : "") + '">"' + esc(v.pledge || "...") + '"</div>' +
       '<div class="hist-row">' + histHtml + "</div>" +
       '<button class="callout-btn ' + (v.called_out ? "active" : "") + '" ' + (canCall ? "" : "disabled") + ">" + btnText + "</button>";
-    card.querySelector(".callout-btn").addEventListener("click", () => api("/api/callout", { target: v.called_out ? null : v.id }));
+    card.querySelector(".callout-btn").addEventListener("click", () => {
+      AUDIO.unlock(STATE);
+      AUDIO.sfxCallOut(!v.called_out);
+      api("/api/callout", { target: v.called_out ? null : v.id });
+    });
     grid.appendChild(card);
   }
   const targetId = st.player.pending_callout;
@@ -365,14 +707,31 @@ function renderDusk(st) {
     b.className = "amt-btn" + (SELECTED_AMT === amt ? " selected" : "");
     b.disabled = amt > maxAmt;
     b.innerHTML = "<span>" + amt + ' \uD83D\uDC8E</span><span class="sub">' + (amt === 0 ? "Free-Ride" : (amt >= 3 ? "Carry" : "Share")) + "</span>";
-    b.addEventListener("click", () => { SELECTED_AMT = amt; renderDusk(STATE); });
+    b.addEventListener("click", () => {
+      AUDIO.unlock(STATE);
+      AUDIO.sfxEmerald(amt);
+      SELECTED_AMT = amt;
+      renderDusk(STATE);
+    });
     picker.appendChild(b);
   }
   $("submitBtn").textContent = "Light the Beacon (Pledge " + SELECTED_AMT + " \uD83D\uDC8E" + (coCost ? " + Call Out" : "") + ")";
 }
 function renderReveal(st) {
   const rec = st.last_night; if (!rec) return;
-  $("revealBanner").className = "reveal-banner " + (rec.passed ? "pass" : "fail");
+  const banner = $("revealBanner");
+  banner.className = "reveal-banner " + (rec.passed ? "pass" : "fail");
+  const revealKey = st.seed + ":" + rec.night;
+  if (revealKey !== LAST_REVEAL_KEY) {
+    LAST_REVEAL_KEY = revealKey;
+    if (rec.passed) {
+      AUDIO.playSting("/audio/sting_beacon_held.mp3", 0.60, 2800);
+    } else if (rec.ward_cracked && st.wards > 0) {
+      AUDIO.playSting("/audio/sting_ward_cracked.mp3", 0.70, 3200);
+      void banner.offsetWidth;
+      banner.classList.add("ward-crack-fx");
+    }
+  }
   $("revealTitle").textContent = rec.passed ? ("Night " + rec.night + ": The Beacon Holds!") : ("Night " + rec.night + ": A Beacon Ward Cracked!");
   $("revealSub").textContent = rec.passed
     ? ("Herobrine's fog retreats. Public goods bonus: +" + rec.bonus + " Emeralds to every player.")
@@ -392,13 +751,29 @@ function renderReveal(st) {
   }
   const react = st.reveal_reaction || {};
   const sp = react.speaker || "alex";
-  $("reactorImg").src = "/sprite/" + sp + ".png?scale=3&emotion=" + (rec.passed ? "HAPPY" : "SHOCKED");
+  const reactor = $("reactorImg");
+  reactor.dataset.vid = sp;
+  reactor.onerror = function () { this.onerror = null; this.src = "/sprite/" + this.dataset.vid + ".png"; };
+  reactor.src = "/img/" + sp + ".webp";
   $("reactorName").textContent = (names[sp] || sp) + (react.source === "llm" ? " \u00B7 Local LLM" : "");
   $("reactorText").textContent = react.text || "...";
   $("nextNightBtn").textContent = st.night >= st.max_nights ? "See Final Verdict" : ("Continue to Night " + (st.night + 1) + " (+" + st.nightly_income + " \uD83D\uDC8E)");
 }
 function renderGameOver(st) {
   const go = st.gameover; if (!go) return;
+  const hr = $("herobrineReveal");
+  hr.classList.toggle("hidden", !!go.survived);
+  const goKey = st.seed + ":" + st.night + ":" + (go.survived ? "win" : "loss");
+  if (goKey !== LAST_GAMEOVER_KEY) {
+    LAST_GAMEOVER_KEY = goKey;
+    if (!go.survived) {
+      triggerViewEnter(hr);
+      AUDIO.setAmbience(null, 800);
+      AUDIO.playSting("/audio/sting_herobrine_loss.mp3", 0.72, 0);
+    } else {
+      AUDIO.sfxVictory();
+    }
+  }
   $("goBanner").className = "reveal-banner " + (go.survived ? "pass" : "fail");
   $("goTitle").textContent = go.outcome.label;
   $("goSub").textContent = go.survived
@@ -417,12 +792,19 @@ function renderGameOver(st) {
 }
 (function startCanvas() {
   const canvas = $("beaconCanvas"), ctx = canvas.getContext("2d");
+  const embers = Array.from({ length: 14 }, (_, i) => ({
+    x: 112 + ((i * 19) % 96),
+    y: 12 + ((i * 13) % 52),
+    vy: 0.16 + (i % 4) * 0.06,
+    phase: i * 1.1,
+  }));
   let tick = 0;
   function draw() {
     tick++;
     const wards = STATE ? STATE.wards : 2;
     const W = canvas.width, H = canvas.height;
-    ctx.fillStyle = wards === 2 ? "#0d1326" : (wards === 1 ? "#120d1f" : "#07060b");
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = wards === 2 ? "rgba(13,19,38,0.38)" : (wards === 1 ? "rgba(28,16,42,0.50)" : "rgba(8,6,12,0.64)");
     ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = wards === 2 ? "#cbd5e1" : "#64748b";
     for (let i = 0; i < 22; i++) {
@@ -459,6 +841,13 @@ function renderGameOver(st) {
       ctx.fillStyle = "rgba(124, 58, 237, " + fogAlpha + ")";
       ctx.fillRect(0, 48, 86 + drift, 44);
       ctx.fillRect(W - 86 + drift, 48, 86 - drift, 44);
+      // Drifting violet fog wisps
+      for (let i = 0; i < 6; i++) {
+        const wx = ((tick * (0.35 + (i % 3) * 0.14) + i * 58) % (W + 64)) - 32;
+        const wy = 34 + (i % 3) * 16 + Math.floor(Math.sin(tick * 0.03 + i) * 3);
+        ctx.fillStyle = wards === 0 ? "rgba(167, 139, 250, 0.20)" : "rgba(139, 92, 246, 0.15)";
+        ctx.fillRect(Math.floor(wx), wy, 36 + (i % 2) * 18, 6);
+      }
       if (wards === 0) { ctx.fillStyle = "rgba(88, 28, 135, 0.35)"; ctx.fillRect(0, 26, W, 66); }
       if ((tick % 90) > 4) {
         ctx.fillStyle = "#ffffff";
@@ -470,22 +859,40 @@ function renderGameOver(st) {
         }
       }
     } else {
-      ctx.fillStyle = "#fde68a";
-      for (let i = 0; i < 5; i++) {
-        const fx = 90 + ((i * 37 + Math.floor(Math.sin(tick * 0.05 + i) * 14)) % 140);
-        const fy = 44 + Math.floor(Math.cos(tick * 0.07 + i * 2) * 10);
-        ctx.fillRect(fx, fy, 2, 2);
+      // Rising warm golden torch embers
+      for (const e of embers) {
+        e.y -= e.vy;
+        if (e.y < 6) {
+          e.y = 58 + Math.random() * 6;
+          e.x = cx - 34 + Math.random() * 68;
+        }
+        const ex = Math.floor(e.x + Math.sin(tick * 0.05 + e.phase) * 7);
+        const ey = Math.floor(e.y);
+        const a = Math.max(0.15, Math.min(0.95, (ey - 6) / 48));
+        ctx.fillStyle = (e.phase % 2 > 1) ? ("rgba(251,191,36," + a.toFixed(2) + ")") : ("rgba(254,240,138," + a.toFixed(2) + ")");
+        ctx.fillRect(ex, ey, 2, 2);
       }
     }
     requestAnimationFrame(draw);
   }
   requestAnimationFrame(draw);
 })();
-$("startBtn").addEventListener("click", () => api("/api/start", {}));
-$("submitBtn").addEventListener("click", () => api("/api/contribute", { amount: SELECTED_AMT }));
-$("nextNightBtn").addEventListener("click", () => api("/api/next-night", {}));
-$("playAgainBtn").addEventListener("click", () => { SELECTED_AMT = 2; api("/api/new-game", { start: true }); });
-$("resetBtn").addEventListener("click", () => { SELECTED_AMT = 2; api("/api/new-game", { start: true }); });
+$("soundBtn").addEventListener("click", () => AUDIO.toggle(STATE));
+$("startBtn").addEventListener("click", () => {
+  LAST_REVEAL_KEY = null; LAST_GAMEOVER_KEY = null;
+  AUDIO.unlock(STATE);
+  AUDIO.setAmbience("dusk", 900);
+  api("/api/start", {});
+});
+$("submitBtn").addEventListener("click", () => { AUDIO.unlock(STATE); api("/api/contribute", { amount: SELECTED_AMT }); });
+$("nextNightBtn").addEventListener("click", () => { AUDIO.unlock(STATE); api("/api/next-night", {}); });
+function startFreshGame() {
+  SELECTED_AMT = 2; LAST_REVEAL_KEY = null; LAST_GAMEOVER_KEY = null;
+  AUDIO.stopSting(); AUDIO.unlock(STATE); AUDIO.setAmbience("dusk", 900);
+  api("/api/new-game", { start: true });
+}
+$("playAgainBtn").addEventListener("click", startFreshGame);
+$("resetBtn").addEventListener("click", startFreshGame);
 api("/api/state");
 </script>
 </body>
