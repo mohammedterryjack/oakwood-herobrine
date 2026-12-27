@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Oakwood: Herobrine? (Tiny Town) - Holiday Pi Bake Off server.
+"""Oakwood: Keep the Beacon Lit - Public Goods / Free-Rider HTTP server.
 
-Serves a pixel-accurate browser mirror of the 320x240 framebuffer and a JSON
-API for touch / key input. Dialogue comes from a local llama.cpp server
-(Qwen2.5 Instruct).
+Serves the Beacon Council web UI, crisp pixel-art villager portraits from
+app/sprites.py, and a clean JSON API backed by a 100% deterministic Python
+engine + airtight local llama.cpp (Qwen2.5-3B CUDA / 1.5B CPU) voice layer.
 """
 import io
 import json
@@ -14,23 +14,39 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 APP = Path(__file__).resolve().parent
 sys.path.insert(0, str(APP))
 
 import game as G  # noqa: E402
 import llm  # noqa: E402
-import renderer  # noqa: E402
+import sprites  # noqa: E402
 
 PORT = int(os.environ.get("PORT", "8091"))
 STATIC = APP / "static"
 MAX_BODY_BYTES = 65536
 START_TIME = time.time()
 
-GAME = G.Game()
+GAME = G.BeaconGame()
 _STOP = threading.Event()
 _LLM_CACHE = {"alive": False, "model": "", "checked_at": 0.0}
 _LLM_LOCK = threading.Lock()
+_SPRITE_CACHE = {}
+_GEN_COUNTER = 0
+_GEN_LOCK = threading.Lock()
+
+
+def _next_gen():
+    global _GEN_COUNTER
+    with _GEN_LOCK:
+        _GEN_COUNTER += 1
+        return _GEN_COUNTER
+
+
+def _current_gen():
+    with _GEN_LOCK:
+        return _GEN_COUNTER
 
 
 def _refresh_llm_status():
@@ -38,10 +54,7 @@ def _refresh_llm_status():
     model = llm.model_name() if alive else ""
     with _LLM_LOCK:
         _LLM_CACHE["alive"] = alive
-        if model:
-            _LLM_CACHE["model"] = model
-        elif not alive:
-            _LLM_CACHE["model"] = ""
+        _LLM_CACHE["model"] = model if alive else ""
         _LLM_CACHE["checked_at"] = time.time()
 
 
@@ -59,38 +72,143 @@ def llm_monitor():
         _STOP.wait(3.0)
 
 
-def ticker():
-    while not _STOP.is_set():
+def _populate_pledges(game_obj, sync_llm=False):
+    """Set instant fallback pledges, then upgrade asynchronously via local LLM if alive."""
+    fb, _ = llm.generate_pledges(game_obj, use_llm=False)
+    gen = _next_gen()
+    with game_obj.lock:
+        game_obj.pledges = fb
+        game_obj.pledge_source = "fallback"
+        alive = get_llm_status()["alive"]
+        game_obj.llm_busy = bool(alive)
+
+    if not alive:
+        return
+
+    def _worker():
         try:
-            GAME.tick()
-            GAME.update_pending()
-        except Exception as e:
-            sys.stderr.write("ticker error: %r\n" % e)
-        _STOP.wait(1 / 30)
+            pledges, src = llm.generate_pledges(game_obj, use_llm=True)
+            with game_obj.lock:
+                if _current_gen() == gen and game_obj.phase == "dusk":
+                    game_obj.pledges = pledges
+                    game_obj.pledge_source = src
+                    game_obj.llm_busy = False
+                    game_obj.updated_at = time.time()
+        except Exception:
+            with game_obj.lock:
+                if _current_gen() == gen:
+                    game_obj.llm_busy = False
+
+    if sync_llm:
+        _worker()
+    else:
+        threading.Thread(target=_worker, daemon=True).start()
+
+
+def _populate_reveal_and_maybe_debrief(game_obj, record):
+    """Set instant fallback reaction (+ debrief if gameover), then upgrade via LLM if alive."""
+    fb_react = llm.fallback_reveal_reaction(record)
+    is_over = game_obj.phase == "gameover"
+    fb_debrief = llm.fallback_debrief(game_obj) if is_over else None
+    gen = _next_gen()
+
+    with game_obj.lock:
+        game_obj.reveal_reaction = fb_react
+        if fb_debrief is not None:
+            game_obj.debrief = fb_debrief
+        alive = get_llm_status()["alive"]
+        game_obj.llm_busy = bool(alive)
+
+    if not alive:
+        return
+
+    def _worker():
+        try:
+            react = llm.generate_reveal_reaction(game_obj, record, use_llm=True)
+            with game_obj.lock:
+                if _current_gen() == gen and game_obj.phase in ("reveal", "gameover"):
+                    game_obj.reveal_reaction = react
+                    game_obj.updated_at = time.time()
+            if is_over:
+                deb = llm.generate_debrief(game_obj, use_llm=True)
+                with game_obj.lock:
+                    if _current_gen() == gen and game_obj.phase == "gameover":
+                        game_obj.debrief = deb
+                        game_obj.updated_at = time.time()
+        finally:
+            with game_obj.lock:
+                if _current_gen() == gen:
+                    game_obj.llm_busy = False
+
+    threading.Thread(target=_worker, daemon=True).start()
+
+
+def _populate_debrief(game_obj):
+    fb_debrief = llm.fallback_debrief(game_obj)
+    gen = _next_gen()
+    with game_obj.lock:
+        game_obj.debrief = fb_debrief
+        alive = get_llm_status()["alive"]
+        game_obj.llm_busy = bool(alive)
+
+    if not alive:
+        return
+
+    def _worker():
+        try:
+            deb = llm.generate_debrief(game_obj, use_llm=True)
+            with game_obj.lock:
+                if _current_gen() == gen and game_obj.phase == "gameover":
+                    game_obj.debrief = deb
+                    game_obj.updated_at = time.time()
+        finally:
+            with game_obj.lock:
+                if _current_gen() == gen:
+                    game_obj.llm_busy = False
+
+    threading.Thread(target=_worker, daemon=True).start()
+
+
+def _render_sprite_png(name, emotion="NEUTRAL", scale=3, glow=False):
+    key = (name, emotion, scale, glow)
+    cached = _SPRITE_CACHE.get(key)
+    if cached is not None:
+        return cached
+    from PIL import Image
+    if name == "herobrine":
+        img = sprites.herobrine_silhouette(scale=scale)
+    elif name in G.VILLAGERS:
+        img = sprites.portrait(name, emotion, glow=glow)
+        if scale > 1:
+            img = img.resize((img.width * scale, img.height * scale), Image.NEAREST)
+    else:
+        return None
+    buf = io.BytesIO()
+    img.save(buf, "PNG", compress_level=1)
+    data = buf.getvalue()
+    _SPRITE_CACHE[key] = data
+    return data
+
+
+def _require_int(data, name):
+    if name not in data:
+        raise ValueError(f"{name} must be an integer")
+    value = data[name]
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be an integer")
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str):
+        text = value.strip()
+        digits = text[1:] if text.startswith("-") else text
+        if digits.isdigit():
+            return int(text)
+    raise ValueError(f"{name} must be an integer")
 
 
 class ReusableThreadingHTTPServer(ThreadingHTTPServer):
     allow_reuse_address = True
     daemon_threads = True
-
-
-def _require_int(data, name):
-    if name not in data:
-        raise ValueError("%s must be an integer" % name)
-    value = data[name]
-    if isinstance(value, bool):
-        raise ValueError("%s must be an integer" % name)
-    if isinstance(value, int):
-        return value
-    if isinstance(value, str):
-        text = value.strip()
-        if text.startswith("-"):
-            digits = text[1:]
-        else:
-            digits = text
-        if digits.isdigit():
-            return int(text)
-    raise ValueError("%s must be an integer" % name)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -105,8 +223,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
-        if not cache:
-            self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", "public, max-age=3600" if cache else "no-store")
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
@@ -115,7 +232,6 @@ class Handler(BaseHTTPRequestHandler):
         try:
             n = int(self.headers.get("Content-Length", "0") or 0)
         except ValueError:
-            # The unread body would desync the next request on this connection.
             self.close_connection = True
             raise ValueError("invalid Content-Length") from None
         if n < 0 or n > MAX_BODY_BYTES:
@@ -141,27 +257,13 @@ class Handler(BaseHTTPRequestHandler):
         self.do_GET()
 
     def do_GET(self):
-        path = self.path.split("?")[0]
+        parsed = urlparse(self.path)
+        path = parsed.path
+        qs = parse_qs(parsed.query)
+
         if path in ("/", "/index.html"):
             return self.send(200, (STATIC / "index.html").read_bytes(), "text/html; charset=utf-8")
-        if path == "/frame.png":
-            img = renderer.render(GAME)
-            q = self.path.split("?", 1)[1] if "?" in self.path else ""
-            scale = 1
-            for part in q.split("&"):
-                if part.startswith("scale="):
-                    try:
-                        scale = max(1, min(4, int(part[6:])))
-                    except ValueError:
-                        pass
-            if scale > 1:
-                from PIL import Image
-                img = img.resize((img.width * scale, img.height * scale), Image.NEAREST)
-            buf = io.BytesIO()
-            img.save(buf, "PNG", compress_level=1)
-            return self.send(200, buf.getvalue(), "image/png")
-        if path == "/api/state":
-            return self.send(200, json.dumps(self._enriched_state()))
+
         if path == "/health":
             lc = get_llm_status()
             return self.send(200, json.dumps({
@@ -170,50 +272,99 @@ class Handler(BaseHTTPRequestHandler):
                 "model": lc["model"],
                 "uptime_s": round(time.time() - START_TIME, 1),
             }))
+
+        if path == "/api/state":
+            return self.send(200, json.dumps(self._enriched_state()))
+
+        if path.startswith("/sprite/") and path.endswith(".png"):
+            name = path[len("/sprite/") : -len(".png")]
+            emotion = (qs.get("emotion", ["NEUTRAL"])[0] or "NEUTRAL").upper()
+            if emotion not in ("NEUTRAL", "HAPPY", "SHOCKED", "ANGRY"):
+                emotion = "NEUTRAL"
+            try:
+                scale = max(1, min(6, int(qs.get("scale", ["3"])[0])))
+            except ValueError:
+                scale = 3
+            glow = qs.get("glow", ["0"])[0] in ("1", "true", "yes")
+            png = _render_sprite_png(name, emotion=emotion, scale=scale, glow=glow)
+            if png is None:
+                return self.send(404, json.dumps({"error": "sprite not found"}))
+            return self.send(200, png, "image/png", cache=True)
+
         return self.send(404, json.dumps({"error": "not found"}))
 
     def do_POST(self):
-        path = self.path.split("?")[0]
+        path = urlparse(self.path).path
         try:
             d = self.body_json()
         except ValueError as e:
             return self.send(400, json.dumps({"error": str(e)}))
-        if path == "/api/touch":
-            try:
-                x = _require_int(d, "x")
-                y = _require_int(d, "y")
-            except ValueError as e:
-                return self.send(400, json.dumps({"error": str(e)}))
-            try:
-                GAME.handle_touch(x, y)
-            except Exception:
-                return self.send(400, json.dumps({"error": "invalid touch"}))
-            return self.send(200, json.dumps(self._enriched_state()))
-        if path == "/api/key":
-            key = d.get("key")
-            if not isinstance(key, str) or key == "":
-                return self.send(400, json.dumps({"error": "key must be a non-empty string"}))
-            try:
-                GAME.handle_key(key)
-            except Exception:
-                return self.send(400, json.dumps({"error": "invalid key"}))
-            return self.send(200, json.dumps(self._enriched_state()))
-        if path == "/api/reset":
+
+        if path in ("/api/new-game", "/api/reset"):
             seed = d.get("seed")
             if seed is not None:
                 try:
                     seed = _require_int(d, "seed")
                 except ValueError:
                     return self.send(400, json.dumps({"error": "seed must be an integer"}))
+            start = d.get("start", True)
             with GAME.lock:
                 GAME.reset(seed)
+                if start:
+                    GAME.start_game()
+            if start:
+                _populate_pledges(GAME)
             return self.send(200, json.dumps(self._enriched_state()))
+
+        if path == "/api/start":
+            with GAME.lock:
+                GAME.start_game()
+            _populate_pledges(GAME)
+            return self.send(200, json.dumps(self._enriched_state()))
+
+        if path == "/api/callout":
+            target = d.get("target")
+            if target is not None and not isinstance(target, str):
+                return self.send(400, json.dumps({"error": "target must be a string or null"}))
+            try:
+                GAME.set_callout(target)
+            except ValueError as e:
+                return self.send(400, json.dumps({"error": str(e)}))
+            return self.send(200, json.dumps(self._enriched_state()))
+
+        if path == "/api/contribute":
+            try:
+                amount = _require_int(d, "amount")
+            except ValueError as e:
+                return self.send(400, json.dumps({"error": str(e)}))
+            callout = d.get("callout") if "callout" in d else None
+            try:
+                record = GAME.submit_contribution(amount, callout=callout)
+            except ValueError as e:
+                return self.send(400, json.dumps({"error": str(e)}))
+            _populate_reveal_and_maybe_debrief(GAME, record)
+            return self.send(200, json.dumps(self._enriched_state()))
+
+        if path == "/api/next-night":
+            try:
+                new_phase = GAME.advance_night()
+            except ValueError as e:
+                return self.send(400, json.dumps({"error": str(e)}))
+            if new_phase == "dusk":
+                _populate_pledges(GAME)
+            elif new_phase == "gameover":
+                _populate_debrief(GAME)
+            return self.send(200, json.dumps(self._enriched_state()))
+
         return self.send(404, json.dumps({"error": "not found"}))
+
+
+# Ensure initial title state has fallback pledges ready
+_populate_pledges(GAME)
 
 
 def main():
     _STOP.clear()
-    threading.Thread(target=ticker, daemon=True).start()
     threading.Thread(target=llm_monitor, daemon=True).start()
     srv = ReusableThreadingHTTPServer(("0.0.0.0", PORT), Handler)
 
@@ -223,7 +374,7 @@ def main():
 
     signal.signal(signal.SIGTERM, _shutdown)
     signal.signal(signal.SIGINT, _shutdown)
-    print("Tiny Town listening on http://0.0.0.0:%d" % PORT, flush=True)
+    print("Oakwood Beacon Council listening on http://0.0.0.0:%d" % PORT, flush=True)
     try:
         srv.serve_forever()
     finally:

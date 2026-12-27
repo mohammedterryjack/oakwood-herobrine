@@ -1,21 +1,13 @@
 <div align="center">
 
-# Oakwood: Herobrine?
+# Oakwood: Keep the Beacon Lit
 
-**A procedural 320×240 pixel-art mystery on a Jetson Orin Nano Super, with every villager voiced by a local Qwen2.5-3B running on CUDA.**
+**A 5-night Public Goods & Free-Rider game-theory puzzle on a Jetson Orin Nano Super, with live villager Dusk Pledges, Midnight Reactions, and Strategy Debriefs voiced by local Qwen2.5-3B on CUDA.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![AdmiralOS · Jetson Orin Nano](https://img.shields.io/badge/AdmiralOS-Jetson%20Orin%20Nano-76B900?logo=nvidia&logoColor=white)](https://docs.admrl.co/core-concepts/jetson-orin-cuda/)
 [![GHCR arm64 CUDA](https://img.shields.io/badge/GHCR-arm64%20CUDA-2496ED?logo=docker&logoColor=white)](https://github.com/mohammedterryjack/oakwood-herobrine/pkgs/container/oakwood-herobrine)
 [![Holiday Pi Bake Off](https://img.shields.io/badge/Holiday%20Pi%20Bake%20Off-Admiral-6f42c1)](https://admrl.co/holiday-pi-bake-off)
-
-<a href="https://github.com/mohammedterryjack/oakwood-herobrine/releases/tag/v1.0.0-bakeoff">
-  <img src="docs/demo.gif" alt="Oakwood: Herobrine? highlight reel: title screen, AdmiralOS fleet portal, live CUDA dialogue, glowing-eyes clue, and CASE SOLVED" width="800">
-</a>
-
-**[▶ Watch the full 77-second HD demo](https://github.com/mohammedterryjack/oakwood-herobrine/releases/tag/v1.0.0-bakeoff)** · [Direct MP4](https://github.com/mohammedterryjack/oakwood-herobrine/releases/download/v1.0.0-bakeoff/oakwood-herobrine-demo.mp4)
-
-<sub>The GIF is a 16-second highlight reel. Click it for the full demo on the GitHub Release.</sub>
 
 </div>
 
@@ -23,183 +15,91 @@
 
 ## What it is
 
-Someone dug a 2×2 tunnel in Oakwood's town square, planted redstone torches, and built a tiny sand pyramid. The villagers whisper about **Herobrine**.
+Herobrine's fog closes in on Oakwood every midnight. To keep the village safe, you and **5 villagers** (**Barnaby, Steve, Alex, Grim, and Normal Steve**) must fund **Oakwood's Torch Beacon** across **5 nights**.
 
-Every playthrough generates a new mystery, and a brute-force solver checks that exactly one culprit fits the evidence. **One of the five villagers is Herobrine in disguise** and tells a single lie about where they were last night. You have **8 actions before midnight** to work out who.
+Under the hood is a 100% deterministic **Public Goods / Free-Rider** game-theory engine in Python, paired with an **airtight local LLM layer** (**Qwen2.5-3B-Instruct Q4_K_M** on Jetson CUDA via `llama.cpp`):
 
-The game draws a 320×240 pixel-art framebuffer, mirrored pixel-for-pixel in any browser. Villager replies are written on the device by **Qwen2.5-3B-Instruct** (Q4_K_M) through `llama.cpp` on the Jetson's CUDA GPU. A faithfulness guard checks each reply against the case, so the model cannot break the logic puzzle or confess.
+- **Zero mechanical coupling:** Python computes every Emerald, contribution, signal tag, Ward crack, and rank deterministically. The LLM can never break the math or hallucinate game state.
+- **#1 Controlled Signal Generator (Dusk Pledges):** Before each night's secret vote, Python assigns each villager a strict signal tag from their hidden archetype + last night's tally, and one fast batched LLM call voices all 5 in-character pledges. You read their tone and compare their words against their past-night tally.
+- **#3 Live Midnight Reactions & Strategy Debrief:** When the secret contributions flip open, the LLM voices a sharp 1-line reaction to the exact numbers, and writes a 2-sentence game-theory debrief at the end of the run. Every call has strict JSON schema validation and instant deterministic fallbacks.
 
 Built for the [Holiday Pi Bake Off](https://admrl.co/holiday-pi-bake-off) and deployed on **AdmiralOS**.
 
-## Gameplay loop
+---
 
-1. **Explore.** Walk Oakwood and inspect the four map omens (2×2 tunnel, dead tree, redstone torch, sand pyramid). Inspecting an omen is **free** and shows where Herobrine actually was.
-2. **Question.** Talk to the five villagers at the Library, Tower, Smithy, Tavern, and Square. Each conversation costs 1 of your 8 actions. Innocent villagers tell the truth; Herobrine tells **one lie**.
-3. **Play the trust dilemma.** Every conversation is a **Bayesian Prisoner's Dilemma** with **Town Panic (0–3)**. Alongside Herobrine, one random innocent is a **Paranoid Skeptic** who always tells the truth but defects if you try to be chummy:
-   - **TRUST (Cooperate)** — Against a cooperative innocent, earns **Mutual Trust**: both their alibi *and* who they saw in 1 turn (2-for-1) and calms Panic by 1. Against Herobrine or the Skeptic, they **defect** (only 1 clue, **-1 extra turn**, **+1 Panic**). Locked at Panic 3/3.
-   - **PRESS (Defect)** — Safe against Herobrine (makes their **eyes flicker white**) and respected by the Skeptic (truthful answer, 0 Panic), but pressing a cooperative innocent breaks trust (**+1 Panic**, and a second press mutes them).
-   - **SILLY (Screen)** — A safe probe that reads whether a villager is **warm** or **guarded** and calms high Panic (breaking Lockdown at 3/3).
-   - **CONFRONT** — Unlocks when the notebook finds a contradiction and presses a suspect with 0 Panic penalty.
-4. **Accuse.** Open the Detective Notebook (`C` or `NOTES`), compare statements, and accuse Herobrine before midnight.
+## Rules & Game Theory
 
-### The cast
+1. **Income & Secret Contributions:** Everyone starts Night 1 with **3 Emeralds** and receives **+3 Emeralds** each subsequent night. Each night, all 6 players secretly contribute **0–4 Emeralds** to the Beacon.
+2. **Threshold = 12 Emeralds:**
+   - **Total >= 12:** The Beacon stays bright, Herobrine's fog retreats, and the pot pays a **1.5× public-goods return** split evenly across all 6 players (`floor(total * 1.5 / 6) = total // 4`).
+   - **Total < 12:** No bonus payout, and **1 of 2 Beacon Wards cracks** (darkening town and bringing Herobrine's glowing white eyes closer). At **0 Wards**, Herobrine claims Oakwood and **everyone loses immediately**.
+3. **5 Hidden Villager Archetypes** (shuffled 1-to-1 each game, revealed at the end):
+   - **Cooperator:** Loyal to the Beacon; reliably gives 2–3 Emeralds (4 in a crisis).
+   - **Conditional Cooperator (Copycat):** Starts hopeful, then mirrors last night's group average.
+   - **Free-Rider:** Pays 0–1 unless Called Out tonight or shamed last night.
+   - **Bluffer:** Boasts loudly (`empty_boast`) while paying 0–1.
+   - **Cautious:** Pays 2–3 when Oakwood feels safe, but hoards if anyone paid 0 last night or a Ward cracked.
+4. **Call Out (-1 Emerald, Altruistic Punishment):** Before locking in your contribution, you may optionally spend **1 Emerald** to **Call Out** one villager, forcing them to pay **+2 Emeralds** tonight (capped at 4 and their wallet).
+5. **Win Condition:** Survive all 5 nights with at least 1 Ward intact and rank against the 5 villagers by final Emeralds (**1st = Master of Oakwood**, **2nd–3rd = Beacon Keeper**, **4th–6th = Survivor**).
 
-| Villager | Role | Voice |
-|---|---|---|
-| **Barnaby** | Librarian villager, brown robe | Says *"Hrmm"*, obsessed with books and emeralds |
-| **Steve** | Jittery miner in a cyan shirt | Nervous about Herobrine, loves mining |
-| **Alex** | Sharp redstone engineer | Practical, clever, sarcastic |
-| **Grim** | Gentle iron golem | Speaks in ALL-CAPS, loves flowers |
-| **Normal Steve** | Suspiciously normal guy in sunglasses | Insists he is totally normal, even when innocent |
+### 200-Seed Strategy Simulation
+
+Verified in `tests/test_oakwood.py` across 200 deterministic seeds:
+
+| Player Strategy | Survival Rate | 1st Place (Gold) | Top 3 (Gold/Silver) | Avg Final Emeralds |
+|---|---:|---:|---:|---:|
+| **Always Free-Ride (0)** | 0.0% (0/200) | 0.0% | 0.0% | 6.00 |
+| **Always Martyr (3–4)** | 54.0% (108/200) | 0.0% | 0.0% | 7.16 |
+| **Mixed / Adaptive** | 32.5% (65/200) | 0.0% | 12.0% | 5.06 |
+| **Smart Cooperator + Call Out** | **100.0% (200/200)** | **26.5%** | **93.0%** | **18.70** |
+
+Pure free-riding collapses the Beacon every time; pure martyrdom keeps the town alive more often but always finishes last; reading the Dusk Pledges and targeting Call Outs wins both survival and wealth.
 
 ---
 
 ## Architecture
 
-AdmiralOS runs one `linux/arm64` container. Inside it, the Python game server owns the mystery, asks the local llama.cpp server for dialogue, and draws the 320×240 frame with Pillow, which the browser UI displays.
+AdmiralOS runs one `linux/arm64` container. Inside it, Python's stdlib `ThreadingHTTPServer` owns the Public Goods engine, renders pixel-art villager portraits from `app/sprites.py` with Pillow, and calls the local `llama-server` (Qwen2.5-3B-Instruct on CUDA) for read-only voice lines.
 
 <p align="center">
-  <img src="docs/architecture.svg" alt="Oakwood: Herobrine? architecture: AdmiralOS deploys the linux/arm64 container running the Python HTTP server, local llama.cpp CUDA server, and Pillow 320×240 renderer, serving the browser UI" width="880">
+  <img src="docs/architecture.svg" alt="Oakwood architecture: AdmiralOS deploys the linux/arm64 container running the Python HTTP server, local llama.cpp CUDA server, and Pillow sprite renderer, serving the Beacon Council web UI" width="880">
 </p>
-
-The game server is Python's standard-library `ThreadingHTTPServer`. It has no web-framework dependency.
-
----
-
-## Screenshots
-
-<table>
-  <tr>
-    <td align="center" width="50%">
-      <img src="docs/screenshots/1_title.png" alt="Title screen" width="420"><br>
-      <sub><b>Title screen</b></sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="docs/screenshots/2_overworld.png" alt="Oakwood at day" width="420"><br>
-      <sub><b>Oakwood at day</b></sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="50%">
-      <img src="docs/screenshots/3_dialogue_confront.png" alt="Confronting a suspect whose eyes glowed white" width="420"><br>
-      <sub><b>Confronting a suspect</b></sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="docs/screenshots/4_notebook.png" alt="Detective notebook with a contradiction" width="420"><br>
-      <sub><b>Detective notebook</b></sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="50%">
-      <img src="docs/screenshots/5_ending_win.png" alt="CASE SOLVED ending" width="420"><br>
-      <sub><b>Case solved</b></sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="docs/screenshots/6_admiral_running.png" alt="Oakwood running on AdmiralOS" width="420"><br>
-      <sub><b>Running on AdmiralOS</b></sub>
-    </td>
-  </tr>
-</table>
-
----
-
-## Hardware and performance
-
-Measured on this project. Nothing below is an estimate from a spec sheet.
-
-| | |
-|---|---|
-| Device | NVIDIA Jetson Orin Nano Super, 8 GB |
-| OS | AdmiralOS, deployed from `ghcr.io/mohammedterryjack/oakwood-herobrine:jetson` with device isolation disabled so the host CUDA driver is injected |
-| Model | Qwen2.5-3B-Instruct Q4_K_M, llama.cpp `b13584`, CUDA SM 8.7, all layers on the GPU (`-ngl 99`) |
-| Display | 320×240 pixel art, played in the browser |
-
-**Live on AdmiralOS.** One playthrough served 4/4 dialogue turns from the local model, with no HTTP 500s:
-
-| Metric | AdmiralOS live |
-|---|---|
-| Token generation | **~22.5 tok/s** (about 22–25 tok/s across turns) |
-| End-to-end dialogue turn | **1.49 s average** |
-| Turns served by the local LLM | **4/4** (0 fallbacks) |
-| `GET /health` | **passing** |
-
-The recorded demo shows later turns at **23.2**, **23.8**, and **27.7 tok/s**, with turn latencies of **1.29 s**, **1.31 s**, and **1.98 s**.
-
-The browser mirror shows the latest turn's tok/s and latency in the **Speed** pill.
 
 ---
 
 ## Deploy on AdmiralOS
 
-Anyone can replicate the live setup from the public image. No local build is required.
-
-### What you need
-
-- An NVIDIA Jetson Orin Nano (this project uses the Orin Nano Super, 8 GB) running **AdmiralOS**, enrolled in your organisation at [Admiral](https://admrl.co/).
-- A computer or phone on the **same local network** as the Jetson, to open the game in a browser.
-- An Admiral account that can create a configuration and roll it out to a fleet.
-
-The image is public, so the device does not need registry credentials:
+The public `linux/arm64` CUDA image already contains `llama-server` (SM 8.7), Qwen2.5-3B-Instruct Q4_K_M, and the game server:
 
 ```
 ghcr.io/mohammedterryjack/oakwood-herobrine:jetson
 ```
-
-It is `linux/arm64` and already contains `llama-server` (CUDA), the Qwen2.5-3B-Instruct Q4_K_M model, and the game server. AdmiralOS injects the NVIDIA driver. Leave the configuration **Command** empty so the image entrypoint starts both servers.
-
-### Admiral configuration
-
-1. In Admiral, open **Configs > New Configuration**.
-2. Set the image to `ghcr.io/mohammedterryjack/oakwood-herobrine:jetson`.
-3. Set these fields:
 
 | Field | Value | Why |
 |---|---|---|
 | Image | `ghcr.io/mohammedterryjack/oakwood-herobrine:jetson` | Public `linux/arm64` CUDA image |
 | Desired state | `RUNNING` | Start the game after rollout |
 | Device isolation (`isolateDevices`) | `false` | Required so AdmiralOS injects the Jetson CUDA driver |
-| Published ports | `8091` / `tcp` | Browser mirror and game API |
-| Host network | off (default bridge) | Port publishing is enough |
-| Command | empty | Use the image entrypoint |
-| Environment | none required | The image defaults run the game and the CUDA model |
+| Published ports | `8091` / `tcp` | Beacon Council UI and JSON API |
+| Command | empty | Uses `scripts/entrypoint.sh` to start `llama-server` + `app/server.py` |
 
-Do not publish `8092`. That port is the internal llama.cpp server.
+Open `http://<jetson-ip>:8091` from any phone or computer on the same network. Do not publish port `8092` (internal `llama-server`).
 
-4. Assign the configuration to the fleet that contains the Jetson, then start a rollout.
-5. Wait until the rollout reports healthy. The image health check calls `GET http://127.0.0.1:8091/health` (start period 120 s, so the first model load can finish). A healthy response looks like `{"ok": true, "llm": true, ...}`.
-6. Find the Jetson's local IP on its Admiral device page, then open:
+---
 
-```
-http://<device-ip>:8091
-```
-
-7. Confirm the model is on the GPU: the HUD pill reads `LLM: Qwen2.5 3B Q4`, and after the first villager reply the **Speed** pill shows tok/s.
-
-Tap the title screen, or press any key, to start.
-
-`Dockerfile.jetson` is the recipe for that image: `linux/arm64` glibc userspace (`nvcr.io/nvidia/l4t-jetpack:r36.4.0`), `llama-server` built with `GGML_CUDA=ON` for SM 8.7, CUDA runtime libraries, and the 3B GGUF. It does not bundle NVIDIA driver packages.
-
-GitHub Actions rebuilds the image on pushes to `main` that change the app, scripts, or `Dockerfile.jetson`. Documentation-only changes do not rebuild it.
-
-![Oakwood running live on AdmiralOS on a Jetson Orin Nano Super](docs/screenshots/6_admiral_running.png)
-
-## Controls and API
-
-- **Walk:** `WASD`, arrow keys, tap a tile, or the on-screen D-pad
-- **Talk / inspect an omen:** `Space`, `Enter`, or tap the NPC or omen
-- **Dialogue replies:** `1` / `2` / `3`, or tap a choice
-- **Detective notebook:** `C` or `NOTES` (`1`–`5` to accuse, `Enter` to confirm, `Esc` to go back)
-- **Web toolbar:** `Auto` / `1×` / `2×` / `3×` scale, sound, mobile gamepad, new case, and live tok/s
+## API
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET`, `HEAD` | `/` | Pixel-accurate browser mirror |
-| `GET` | `/frame.png?scale=1..4` | Current 320×240 framebuffer as PNG |
-| `GET` | `/api/state` | Game state and LLM telemetry |
+| `GET`, `HEAD` | `/` | Beacon Council web UI (phone & desktop friendly) |
+| `GET` | `/sprite/<name>.png?scale=1..6&emotion=...` | Crisp pixel-art villager & Herobrine portraits |
+| `GET` | `/api/state` | Full game state, pledges, tally, and LLM status |
 | `GET` | `/health` | Health JSON: `ok`, `llm`, `model`, `uptime_s` |
-| `POST` | `/api/touch` | `{"x": 0..319, "y": 0..239}` |
-| `POST` | `/api/key` | `{"key": "ArrowUp"}` |
-| `POST` | `/api/reset` | `{"seed": 42}` with an optional integer seed |
+| `POST` | `/api/new-game` (alias `/api/reset`) | `{"seed": 42, "start": true}` |
+| `POST` | `/api/start` | Transition from title screen into Night 1 Dusk |
+| `POST` | `/api/callout` | `{"target": "barnaby" | null}` |
+| `POST` | `/api/contribute` | `{"amount": 0..4, "callout": optional}` |
+| `POST` | `/api/next-night` | Advance from Midnight Reveal to next night or Game Over |
 
 ---
 
@@ -209,36 +109,26 @@ GitHub Actions rebuilds the image on pushes to `main` that change the app, scrip
 python3 -m unittest discover -s tests -p 'test_*.py' -v
 ```
 
-The suite uses the standard library plus Pillow and numpy. It does not need a running LLM or any hardware.
-
-Live checks against a running server, with real LLM turns:
-
-```bash
-python3 tests/e2e_test.py        # smoke playthrough, saves screenshots
-python3 tests/v3_test.py 1 2     # mechanics sweep across seeds
-```
+Uses only Python's standard library plus Pillow (no running LLM or GPU required).
 
 ## Project structure
 
 ```
 .
 ├── app/
-│   ├── server.py          HTTP server, cached LLM monitor, SIGTERM shutdown
-│   ├── game.py            Game state, pathfinding, mystery loop, telemetry
-│   ├── mystery.py         Procedural case generator and uniqueness solver
-│   ├── llm.py             llama-server client, JSON schema, faithfulness guard
-│   ├── renderer.py        320×240 pixel-art renderer
-│   ├── sprites.py         Sprites, tiles, landmarks, portraits
-│   ├── font.py            5×7 bitmap font
-│   └── static/index.html  Browser mirror and Web Audio chiptune
+│   ├── server.py          Stdlib HTTP server, async LLM upgrade, sprite endpoint, /health
+│   ├── game.py            Deterministic Public Goods / Free-Rider engine & strategy profiles
+│   ├── llm.py             Airtight local llama-server client (#1 signals, #3 reactions/debrief)
+│   ├── sprites.py         Hand-crafted pixel-art villager portraits & Herobrine silhouette
+│   └── static/index.html  Beacon Council UI + animated pixel-art Torch Beacon/Fog canvas
 ├── docs/
-│   ├── demo.gif           Highlight reel embedded above
-│   └── screenshots/       Screenshots used in this README
+│   └── architecture.svg   Container & runtime architecture diagram
 ├── scripts/
-│   └── entrypoint.sh      Starts llama-server and the game server
-├── tests/                 Unit tests, live checks, and sample captures
-├── Dockerfile.jetson      Jetson Orin Nano CUDA image for AdmiralOS
-├── SUBMISSION_CHECKLIST.md
+│   └── entrypoint.sh      Starts llama-server and app/server.py
+├── tests/
+│   └── test_oakwood.py    Unit, LLM fallback, HTTP API, and 200-seed simulation tests
+├── Dockerfile             Multi-arch CPU build (Pi 5 / amd64)
+├── Dockerfile.jetson      Jetson Orin Nano CUDA build for AdmiralOS
 └── LICENSE                MIT
 ```
 

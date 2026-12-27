@@ -1,684 +1,475 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Oakwood: Herobrine? — Holiday Pi Bake Off</title>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>Oakwood: Keep the Beacon Lit</title>
 <style>
   :root {
-    --bg: #121422;
-    --bg2: #1a1e33;
-    --panel: #1f2338;
-    --border: #323856;
-    --text: #e9ecf6;
-    --muted: #98a0be;
-    --gold: #ffd648;
-    --green: #4ee07a;
-    --amber: #ffae42;
-    --red: #ff5d5d;
-    --cyan: #66d9ff;
-    --shell-top: #cf3d42;
-    --shell-bot: #992228;
-    --shell-shadow: #621318;
+    --bg: #0c0e14;
+    --panel: #151924;
+    --panel-2: #1c2231;
+    --border: #2c354b;
+    --text: #eef2ff;
+    --muted: #98a6c4;
+    --emerald: #34d399;
+    --emerald-dark: #065f46;
+    --gold: #fbbf24;
+    --danger: #f87171;
+    --fog: #a78bfa;
+    --accent: #38bdf8;
   }
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
-    margin: 0;
-    min-height: 100%;
-    background: radial-gradient(circle at 50% 0%, #232846 0%, var(--bg) 68%);
+    margin: 0; padding: 0;
+    background: var(--bg);
     color: var(--text);
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Courier New", monospace;
-    -webkit-tap-highlight-color: transparent;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
   }
-  body {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 12px 10px 18px;
-    gap: 10px;
+  .wrap { max-width: 960px; margin: 0 auto; padding: 12px 12px 28px; }
+  .stage-card {
+    position: relative; border: 2px solid var(--border); border-radius: 12px;
+    overflow: hidden; background: #090b10; margin-bottom: 10px;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.45);
   }
-  header {
-    text-align: center;
-    max-width: 960px;
-    width: 100%;
+  #beaconCanvas {
+    display: block; width: 100%; height: 132px;
+    image-rendering: pixelated; image-rendering: crisp-edges;
   }
-  h1 {
-    font-size: clamp(16px, 3vw, 22px);
-    margin: 0;
-    color: var(--gold);
-    letter-spacing: 2.5px;
-    text-shadow: 0 2px 0 rgba(0, 0, 0, 0.55);
+  .stage-overlay {
+    position: absolute; inset: 0; pointer-events: none;
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: 10px 14px;
+    background: linear-gradient(180deg, rgba(8,10,16,0.58) 0%, rgba(8,10,16,0.08) 55%, rgba(8,10,16,0.72) 100%);
   }
-  .sub {
-    font-size: 11px;
-    color: var(--muted);
-    margin-top: 3px;
+  .top-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .brand { font-weight: 800; letter-spacing: 0.04em; font-size: 16px; text-shadow: 0 2px 6px rgba(0,0,0,0.9); }
+  .brand span { color: var(--gold); }
+  .llm-pill {
+    pointer-events: auto; font-size: 11px; font-weight: 700; padding: 3px 9px;
+    border-radius: 999px; border: 1px solid rgba(255,255,255,0.16);
+    background: rgba(15,20,30,0.82); color: var(--muted);
+    display: inline-flex; align-items: center; gap: 6px;
   }
-
-  .hud-strip {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    max-width: 960px;
-    width: 100%;
+  .llm-pill .dot { width: 7px; height: 7px; border-radius: 50%; background: #64748b; }
+  .llm-pill.live { color: #86efac; border-color: rgba(52,211,153,0.45); }
+  .llm-pill.live .dot { background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
+  .stage-caption {
+    font-size: 12px; color: #dbe4ff; text-shadow: 0 1px 4px rgba(0,0,0,0.95);
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
   }
-  .pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 9px;
-    border-radius: 999px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    font-size: 11px;
-    color: var(--text);
-    white-space: nowrap;
+  .hud { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+  @media (max-width: 540px) { .hud { grid-template-columns: repeat(2, 1fr); } }
+  .stat {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 8px 10px; display: flex; flex-direction: column; gap: 2px;
   }
-  .pill .k { color: var(--muted); }
-  .pill.phase-DAY { border-color: #3f6a52; color: #9cf5b8; }
-  .pill.phase-DUSK { border-color: #7c582b; color: #ffd088; }
-  .pill.phase-NIGHT { border-color: #4c4d8a; color: #b9c0ff; }
-  .dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--amber);
-    box-shadow: 0 0 6px var(--amber);
-    flex-shrink: 0;
+  .stat-k { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .stat-v { font-size: 18px; font-weight: 800; display: flex; align-items: center; gap: 5px; }
+  .stat-v.em { color: var(--emerald); }
+  .stat-v.gold { color: var(--gold); }
+  .stat-v.danger { color: var(--danger); }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 12px; }
+  .title-card h1 { margin: 0 0 6px; font-size: 24px; letter-spacing: 0.02em; }
+  .title-card p.sub { margin: 0 0 14px; color: var(--muted); font-size: 14px; line-height: 1.45; }
+  .rules { list-style: none; padding: 0; margin: 0 0 18px; display: grid; gap: 10px; }
+  .rules li { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 13.5px; line-height: 1.45; }
+  .rules strong { color: var(--gold); }
+  .section-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
+  .section-head h2 { margin: 0; font-size: 14px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .villagers { display: grid; grid-template-columns: repeat(auto-fill, minmax(265px, 1fr)); gap: 10px; margin-bottom: 12px; }
+  .vcard {
+    background: var(--panel); border: 1.5px solid var(--border); border-radius: 12px;
+    padding: 11px; display: flex; flex-direction: column; gap: 8px;
+    transition: border-color 0.15s, box-shadow 0.15s;
   }
-  .dot.ok { background: var(--green); box-shadow: 0 0 7px var(--green); }
-  .dot.err { background: var(--red); box-shadow: 0 0 7px var(--red); }
-
-  .stage {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    max-width: 100%;
+  .vcard.called {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 1px rgba(251,191,36,0.35), 0 8px 20px rgba(251,191,36,0.12);
+    background: linear-gradient(180deg, #211d15 0%, var(--panel) 100%);
   }
-  .handheld {
-    background: linear-gradient(180deg, var(--shell-top), var(--shell-bot));
-    padding: 16px 20px 14px;
-    border-radius: 22px 22px 48px 22px;
-    box-shadow:
-      0 9px 0 var(--shell-shadow),
-      0 18px 36px rgba(0, 0, 0, 0.55),
-      inset 0 2px 0 rgba(255, 255, 255, 0.24);
-    position: relative;
-    max-width: 100%;
+  .vtop { display: flex; align-items: center; gap: 10px; }
+  .portrait {
+    width: 52px; height: 52px; border-radius: 8px; background: #0d111a;
+    border: 1px solid var(--border); image-rendering: pixelated; image-rendering: crisp-edges; flex-shrink: 0;
   }
-  .screen-bezel {
-    background: #232635;
-    padding: 10px;
-    border-radius: 10px;
-    box-shadow: inset 0 0 0 3px #12141e;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+  .vmeta { flex: 1; min-width: 0; }
+  .vname { font-weight: 800; font-size: 15px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .vrole { font-size: 12px; color: var(--muted); }
+  .wallet-chip {
+    font-size: 12px; font-weight: 800; color: var(--emerald);
+    background: rgba(52,211,153,0.12); border: 1px solid rgba(52,211,153,0.35);
+    border-radius: 999px; padding: 2px 8px; white-space: nowrap;
   }
-  canvas {
-    display: block;
-    image-rendering: pixelated;
-    image-rendering: crisp-edges;
-    background: #000;
-    cursor: pointer;
-    touch-action: none;
-    border-radius: 2px;
+  .quote {
+    background: var(--panel-2); border-left: 3px solid var(--accent); border-radius: 6px;
+    padding: 8px 10px; font-size: 13px; line-height: 1.4; color: #e2e8f0; min-height: 46px;
   }
-  .bezel-foot {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-top: 8px;
-    padding: 0 4px;
-    font-size: 10px;
-    letter-spacing: 2px;
-    color: #ffd7d7;
+  .quote.thinking { opacity: 0.72; font-style: italic; }
+  .hist-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; min-height: 22px; }
+  .hbadge { font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: #1f2738; color: #cbd5e1; border: 1px solid #334155; }
+  .hbadge.zero { background: rgba(248,113,113,0.16); border-color: rgba(248,113,113,0.5); color: #fca5a5; }
+  .hbadge.high { background: rgba(52,211,153,0.14); border-color: rgba(52,211,153,0.4); color: #86efac; }
+  .hbadge.co { border-color: var(--gold); }
+  .callout-btn {
+    width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border);
+    background: #1d2434; color: var(--text); font-weight: 700; font-size: 12.5px; cursor: pointer;
   }
-  .led-wrap {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    letter-spacing: 1px;
-    font-size: 10px;
+  .callout-btn:hover:not(:disabled) { background: #263047; border-color: #4b5d82; }
+  .callout-btn.active { background: rgba(251,191,36,0.18); border-color: var(--gold); color: var(--gold); }
+  .callout-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .action-panel {
+    background: linear-gradient(180deg, #171e2e 0%, #121723 100%);
+    border: 1.5px solid #334155; border-radius: 14px; padding: 14px;
   }
-
-  .toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    max-width: 960px;
-    width: 100%;
+  .callout-status { font-size: 13px; color: var(--muted); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
+  .callout-status strong { color: var(--gold); }
+  .picker { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 12px; }
+  .amt-btn {
+    padding: 12px 6px; border-radius: 10px; border: 1.5px solid var(--border);
+    background: var(--panel-2); color: var(--text); font-size: 17px; font-weight: 800;
+    cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px;
   }
-  .seg {
-    display: inline-flex;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 7px;
-    overflow: hidden;
+  .amt-btn span.sub { font-size: 10px; font-weight: 600; color: var(--muted); }
+  .amt-btn:hover:not(:disabled) { border-color: var(--emerald); }
+  .amt-btn.selected { background: rgba(52,211,153,0.18); border-color: var(--emerald); color: #a7f3d0; box-shadow: 0 0 16px rgba(52,211,153,0.2); }
+  .amt-btn:disabled { opacity: 0.32; cursor: not-allowed; }
+  .primary-btn {
+    width: 100%; padding: 14px 16px; border-radius: 11px; border: none;
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #032117;
+    font-size: 16px; font-weight: 900; letter-spacing: 0.02em; cursor: pointer;
+    box-shadow: 0 6px 18px rgba(16,185,129,0.28);
   }
-  .btn, .seg button {
-    font-family: inherit;
-    font-size: 11px;
-    background: var(--panel);
-    color: var(--text);
-    border: 1px solid var(--border);
-    border-radius: 7px;
-    padding: 5px 10px;
-    cursor: pointer;
-    transition: background 0.12s, border-color 0.12s, color 0.12s;
+  .primary-btn:hover:not(:disabled) { filter: brightness(1.07); }
+  .primary-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .secondary-btn {
+    pointer-events: auto; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border);
+    background: rgba(20,25,38,0.88); color: var(--text); font-weight: 700; font-size: 12px; cursor: pointer;
   }
-  .seg button {
-    border: 0;
-    border-right: 1px solid var(--border);
-    border-radius: 0;
-    padding: 5px 9px;
-  }
-  .seg button:last-child { border-right: 0; }
-  .btn:hover, .seg button:hover { background: #2c314e; }
-  .seg button.active {
-    background: #3b4470;
-    color: var(--gold);
-    font-weight: 700;
-  }
-  .btn.warn {
-    border-color: #9b4444;
-    color: #ffb8b8;
-    background: #3a1f26;
-  }
-
-  .touch-pad {
-    display: none;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    width: min(360px, 100%);
-    padding: 8px 10px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-  }
-  .touch-pad.open { display: flex; }
-  .dpad-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 40px);
-    grid-template-rows: repeat(3, 36px);
-    gap: 4px;
-  }
-  .dpad-grid button, .act-grid button {
-    font-family: inherit;
-    font-size: 12px;
-    font-weight: 700;
-    background: #2b304b;
-    color: var(--text);
-    border: 1px solid #444c72;
-    border-radius: 6px;
-    cursor: pointer;
-    touch-action: manipulation;
-  }
-  .dpad-grid button:active, .act-grid button:active {
-    background: #47507e;
-    color: var(--gold);
-  }
-  .act-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 46px);
-    gap: 6px;
-  }
-  .act-grid button { height: 36px; font-size: 11px; }
-  .act-grid button.primary { background: #365742; border-color: #4d8360; }
-
-  .help {
-    font-size: 11px;
-    color: var(--muted);
-    text-align: center;
-    line-height: 1.5;
-    max-width: 720px;
-  }
-  .kbd {
-    display: inline-block;
-    padding: 1px 5px;
-    border-radius: 4px;
-    background: #252a42;
-    border: 1px solid #3c4368;
-    color: #dbe0f5;
-    font-size: 10px;
-  }
-
-  @media (max-width: 520px) {
-    body { padding: 8px 6px 14px; gap: 8px; }
-    .handheld { padding: 10px 10px 10px; border-radius: 16px 16px 32px 16px; }
-    .screen-bezel { padding: 6px; }
-    .help { display: none; }
-  }
+  .reveal-banner { border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .reveal-banner.pass { background: rgba(16,185,129,0.16); border: 1.5px solid rgba(52,211,153,0.55); }
+  .reveal-banner.fail { background: rgba(248,113,113,0.16); border: 1.5px solid rgba(248,113,113,0.55); }
+  .tally-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 8px; margin-bottom: 12px; }
+  .tally-cell { background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px; padding: 9px 10px; display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+  .tally-cell.zero { border-color: rgba(248,113,113,0.5); }
+  .tally-cell .amt { font-weight: 900; font-size: 16px; }
+  .reaction-box { display: flex; align-items: center; gap: 12px; background: var(--panel-2); border: 1px solid var(--border); border-left: 4px solid var(--gold); border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; }
+  .reaction-box .speaker { font-size: 12px; font-weight: 800; color: var(--gold); margin-bottom: 2px; }
+  .reaction-box .text { font-size: 14px; line-height: 1.4; }
+  .lb-table { width: 100%; border-collapse: collapse; margin: 12px 0 16px; font-size: 13.5px; }
+  .lb-table th, .lb-table td { padding: 9px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+  .lb-table th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .lb-table tr.me { background: rgba(52,211,153,0.12); font-weight: 800; }
+  .arch-tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: #232c42; color: #c7d2fe; }
+  .debrief-box { background: var(--panel-2); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 10px; padding: 12px 14px; margin: 12px 0; }
+  .debrief-box .profile-title { font-size: 16px; font-weight: 900; color: var(--gold); margin-bottom: 4px; }
+  .debrief-box p { margin: 0; font-size: 14px; line-height: 1.5; color: #e2e8f0; }
+  .hidden { display: none !important; }
+  .err-toast { background: rgba(248,113,113,0.18); border: 1px solid var(--danger); color: #fecaca; padding: 8px 12px; border-radius: 8px; font-size: 13px; margin-bottom: 10px; }
 </style>
 </head>
 <body>
-  <header>
-    <h1>OAKWOOD: HEROBRINE?</h1>
-    <div class="sub">320&times;240 Browser Mirror &middot; Local Qwen2.5 Inference</div>
-  </header>
-
-  <div class="hud-strip" id="hud">
-    <span class="pill"><span class="dot" id="llmDot"></span><span id="llmLabel">LLM: checking&hellip;</span></span>
-    <span class="pill" id="perfPill" style="display:none"><span class="k">Speed</span><span id="perfVal">—</span></span>
-    <span class="pill"><span class="k">Display</span><span id="nxVal">Browser mirror</span></span>
-    <span class="pill" id="phasePill"><span class="k">Phase</span><span id="phaseVal">DAY</span></span>
-    <span class="pill"><span class="k">Turns</span><span id="turnsVal">8</span></span>
-        <span class="pill"><span class="k">Panic</span><span id="panicVal">0/3</span></span>
-    <span class="pill"><span class="k">Suspects</span><span id="suspVal">5</span></span>
-    <span class="pill"><span class="k">Case</span><span id="seedVal">#—</span></span>
-  </div>
-
-  <main class="stage">
-    <div class="handheld">
-      <div class="screen-bezel">
-        <canvas id="screen" width="320" height="240" aria-label="Oakwood 320x240 game screen"></canvas>
+<div class="wrap">
+  <div class="stage-card">
+    <canvas id="beaconCanvas" width="320" height="92"></canvas>
+    <div class="stage-overlay">
+      <div class="top-row">
+        <div class="brand">OAKWOOD: <span>KEEP THE BEACON LIT</span></div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <div id="llmPill" class="llm-pill"><span class="dot"></span><span id="llmLabel">Checking LLM...</span></div>
+          <button id="resetBtn" class="secondary-btn" title="Start a fresh game">New Game</button>
+        </div>
       </div>
-      <div class="bezel-foot">
-        <span class="led-wrap"><span class="dot" id="led"></span><span id="modeTag">TITLE</span></span>
-        <span>OAKWOOD &middot; 320&times;240</span>
+      <div class="stage-caption">
+        <span id="stageStatus">The Torch Beacon keeps Herobrine's fog at bay.</span>
+        <span id="seedLabel"></span>
       </div>
     </div>
-  </main>
-
-  <div class="toolbar">
-    <div class="seg" role="group" aria-label="Display scale">
-      <button type="button" data-scale="auto" class="active" title="Fit viewport cleanly">Auto</button>
-      <button type="button" data-scale="1" title="Exact 320x240 pixel size">1&times;</button>
-      <button type="button" data-scale="2" title="640x480">2&times;</button>
-      <button type="button" data-scale="3" title="960x720">3&times;</button>
-    </div>
-    <button type="button" class="btn" id="mute">Sound: On</button>
-    <button type="button" class="btn" id="padToggle">Gamepad</button>
-    <button type="button" class="btn" id="resetBtn">New Case</button>
   </div>
-
-  <div class="touch-pad" id="touchPad" aria-label="Touch controls">
-    <div class="dpad-grid">
-      <div></div><button type="button" data-key="ArrowUp">&uarr;</button><div></div>
-      <button type="button" data-key="ArrowLeft">&larr;</button><div></div><button type="button" data-key="ArrowRight">&rarr;</button>
-      <div></div><button type="button" data-key="ArrowDown">&darr;</button><div></div>
-    </div>
-    <div class="act-grid">
-      <button type="button" class="primary" data-key=" ">TALK</button>
-      <button type="button" data-key="c">CLUES</button>
-      <button type="button" data-key="Escape">BACK</button>
-      <button type="button" data-key="1">1</button>
-      <button type="button" data-key="2">2</button>
-      <button type="button" data-key="3">3</button>
-      <button type="button" data-key="4">4</button>
-      <button type="button" data-key="5">5</button>
-      <button type="button" data-key="Enter">OK</button>
+  <div id="errBox" class="err-toast hidden"></div>
+  <div id="hud" class="hud hidden">
+    <div class="stat"><div class="stat-k">Night</div><div id="hudNight" class="stat-v">1 / 5</div></div>
+    <div class="stat"><div class="stat-k">Beacon Wards</div><div id="hudWards" class="stat-v gold">2 / 2</div></div>
+    <div class="stat"><div class="stat-k">Your Emeralds</div><div id="hudWallet" class="stat-v em">3</div></div>
+    <div class="stat"><div class="stat-k">Beacon Goal</div><div id="hudGoal" class="stat-v">12</div></div>
+  </div>
+  <div id="titleView" class="panel title-card">
+    <h1>The Beacon Council</h1>
+    <p class="sub">A 5-night <strong>Public Goods &amp; Free-Rider</strong> dilemma in Oakwood. Herobrine's fog closes in every midnight—and someone at the council isn't paying their share.</p>
+    <ul class="rules">
+      <li><strong>12 Emeralds to Hold the Fog:</strong> Everyone gets <strong>+3 Emeralds</strong> each night and secretly puts in <strong>0–4</strong>. Hit <strong>12+</strong> for a <strong>1.5× return</strong> split evenly; miss 12 and a <strong>Beacon Ward cracks</strong> (lose both = Herobrine wins).</li>
+      <li><strong>Read the Live Dusk Pledges:</strong> The 5 villagers hide distinct game-theory types (<em>Cooperator, Copycat, Free-Rider, Bluffer, Cautious</em>). Compare their on-device LLM pledges against their past-night tally.</li>
+      <li><strong>Call Out (-1 Emerald) or Hoard:</strong> Optionally spend 1 Emerald to <strong>Call Out</strong> a villager, forcing them to pay <strong>+2</strong> tonight. Survive all 5 nights and finish with the most Emeralds to claim <strong>Master of Oakwood</strong>.</li>
+    </ul>
+    <button id="startBtn" class="primary-btn">Enter the Beacon Council</button>
+  </div>
+  <div id="duskView" class="hidden">
+    <div class="section-head"><h2>Dusk Pledges &amp; Past Tally</h2><span id="pledgeMeta" style="font-size:11.5px;color:var(--muted);"></span></div>
+    <div id="villagersGrid" class="villagers"></div>
+    <div class="action-panel">
+      <div class="callout-status"><span id="calloutSummary">No Call Out selected (save your Emerald).</span><span id="spendSummary"></span></div>
+      <div id="picker" class="picker"></div>
+      <button id="submitBtn" class="primary-btn">Light the Beacon</button>
     </div>
   </div>
-
-  <div class="help">
-    Walk <span class="kbd">WASD</span> / <span class="kbd">Arrows</span> or tap map &middot;
-    Talk / Inspect <span class="kbd">Space</span> / <span class="kbd">Enter</span> &middot;
-    Reply / Accuse <span class="kbd">1</span>–<span class="kbd">5</span> &middot;
-    Notebook <span class="kbd">C</span> &middot;
-    Leave <span class="kbd">Esc</span>
+  <div id="revealView" class="panel hidden">
+    <div id="revealBanner" class="reveal-banner pass">
+      <div><div id="revealTitle" style="font-size:19px;font-weight:900;"></div><div id="revealSub" style="font-size:13px;color:#dbe4ff;margin-top:2px;"></div></div>
+      <div id="revealTotal" style="font-size:24px;font-weight:900;"></div>
+    </div>
+    <div id="tallyGrid" class="tally-grid"></div>
+    <div class="reaction-box">
+      <img id="reactorImg" class="portrait" alt="Villager" />
+      <div><div id="reactorName" class="speaker"></div><div id="reactorText" class="text"></div></div>
+    </div>
+    <button id="nextNightBtn" class="primary-btn">Next Night</button>
   </div>
-
+  <div id="gameoverView" class="panel hidden">
+    <div id="goBanner" class="reveal-banner pass">
+      <div><div id="goTitle" style="font-size:22px;font-weight:900;"></div><div id="goSub" style="font-size:13.5px;color:#dbe4ff;margin-top:2px;"></div></div>
+      <div id="goRank" style="font-size:24px;font-weight:900;"></div>
+    </div>
+    <div class="debrief-box"><div id="goProfileTitle" class="profile-title"></div><p id="goDebriefText"></p></div>
+    <table class="lb-table">
+      <thead><tr><th>#</th><th>Player</th><th>Hidden Type</th><th>Contributed</th><th>Emeralds</th></tr></thead>
+      <tbody id="lbBody"></tbody>
+    </table>
+    <button id="playAgainBtn" class="primary-btn">Play Again (New Shuffle)</button>
+  </div>
+</div>
 <script>
-const canvas = document.getElementById('screen');
-const ctx = canvas.getContext('2d');
-ctx.imageSmoothingEnabled = false;
-
-let scaleMode = 'auto';
-const scaleBtns = Array.from(document.querySelectorAll('[data-scale]'));
-
-function applySize() {
-  const maxW = Math.max(240, window.innerWidth - 56);
-  const maxH = Math.max(180, window.innerHeight - 250);
-  if (scaleMode === 'auto') {
-    let s = Math.floor(Math.min(maxW / 320, maxH / 240));
-    if (s >= 1) {
-      s = Math.min(3, s);
-      canvas.style.width = (320 * s) + 'px';
-      canvas.style.height = (240 * s) + 'px';
-    } else {
-      const f = Math.min(maxW / 320, maxH / 240);
-      canvas.style.width = Math.floor(320 * f) + 'px';
-      canvas.style.height = Math.floor(240 * f) + 'px';
-    }
+let STATE = null;
+let SELECTED_AMT = 2;
+let POLL_TIMER = null;
+let BUSY_REQ = false;
+const $ = (id) => document.getElementById(id);
+function esc(s) { return String(s || "").replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c])); }
+function showErr(msg) {
+  const box = $("errBox");
+  if (!msg) { box.classList.add("hidden"); box.textContent = ""; return; }
+  box.textContent = msg; box.classList.remove("hidden");
+}
+async function api(path, body) {
+  if (BUSY_REQ) return;
+  BUSY_REQ = true; showErr("");
+  try {
+    const opts = body !== undefined
+      ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
+      : { method: "GET" };
+    const r = await fetch(path, opts);
+    const data = await r.json();
+    if (!r.ok) { showErr(data.error || "Request failed"); return; }
+    render(data);
+  } catch (e) { showErr("Connection error: " + e.message); }
+  finally { BUSY_REQ = false; }
+}
+function schedulePoll() {
+  if (POLL_TIMER) clearTimeout(POLL_TIMER);
+  if (STATE && STATE.llm_busy) {
+    POLL_TIMER = setTimeout(async () => {
+      try { const r = await fetch("/api/state"); if (r.ok) render(await r.json()); } catch (_) {}
+    }, 450);
+  }
+}
+function villagerEmotion(v, wards) {
+  if (v.called_out || wards === 0) return "SHOCKED";
+  if (wards === 1 && v.signal === "nervous") return "SHOCKED";
+  if (v.signal === "empty_boast") return "HAPPY";
+  return "NEUTRAL";
+}
+function render(st) {
+  STATE = st; schedulePoll();
+  const pill = $("llmPill"), lbl = $("llmLabel");
+  if (st.llm) {
+    pill.classList.add("live");
+    lbl.textContent = st.model ? ("LLM: " + st.model.replace(/\.gguf$/i, "").slice(0, 22)) : "Local LLM Live";
   } else {
-    const s = Number(scaleMode);
-    const w = 320 * s;
-    const h = 240 * s;
-    if (w > maxW) {
-      const f = maxW / 320;
-      canvas.style.width = Math.floor(320 * f) + 'px';
-      canvas.style.height = Math.floor(240 * f) + 'px';
-    } else {
-      canvas.style.width = w + 'px';
-      canvas.style.height = h + 'px';
-    }
+    pill.classList.remove("live"); lbl.textContent = "Deterministic Mode";
   }
+  $("seedLabel").textContent = "Seed #" + st.seed;
+  if (st.wards === 2) $("stageStatus").textContent = "2/2 Beacon Wards intact. Oakwood's torchlight holds back the fog.";
+  else if (st.wards === 1) $("stageStatus").textContent = "1/2 Beacon Wards left! Herobrine's fog creeps to the edge of town...";
+  else $("stageStatus").textContent = "0/2 Wards! The Beacon went dark and Herobrine claimed Oakwood.";
+  $("hud").classList.toggle("hidden", st.phase === "title");
+  $("hudNight").textContent = st.night + " / " + st.max_nights;
+  const hw = $("hudWards"); hw.textContent = st.wards + " / " + st.max_wards; hw.className = "stat-v " + (st.wards === 2 ? "gold" : "danger");
+  $("hudWallet").textContent = st.player.wallet + " \uD83D\uDC8E";
+  $("hudGoal").textContent = st.threshold + " \uD83D\uDC8E";
+  $("titleView").classList.toggle("hidden", st.phase !== "title");
+  $("duskView").classList.toggle("hidden", st.phase !== "dusk");
+  $("revealView").classList.toggle("hidden", st.phase !== "reveal");
+  $("gameoverView").classList.toggle("hidden", st.phase !== "gameover");
+  if (st.phase === "dusk") renderDusk(st);
+  if (st.phase === "reveal") renderReveal(st);
+  if (st.phase === "gameover") renderGameOver(st);
 }
-
-scaleBtns.forEach(btn => {
-  btn.addEventListener('click', () => {
-    scaleMode = btn.dataset.scale;
-    scaleBtns.forEach(b => b.classList.toggle('active', b === btn));
-    applySize();
-  });
-});
-window.addEventListener('resize', applySize);
-applySize();
-
-// Auto-open touch pad on narrow touch devices
-const touchPad = document.getElementById('touchPad');
-if (window.innerWidth <= 520 && ('ontouchstart' in window || navigator.maxTouchPoints > 0)) {
-  touchPad.classList.add('open');
-}
-document.getElementById('padToggle').addEventListener('click', () => {
-  touchPad.classList.toggle('open');
-});
-const DPAD_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
-touchPad.querySelectorAll('button[data-key]').forEach(btn => {
-  const key = btn.dataset.key;
-  if (DPAD_KEYS.has(key)) {
-    let holdTimer = null;
-    const stopHold = () => { if (holdTimer) { clearInterval(holdTimer); holdTimer = null; } };
-    btn.addEventListener('pointerdown', ev => {
-      ev.preventDefault();
-      unlockAudio();
-      send('/api/key', { key });
-      stopHold();
-      holdTimer = setInterval(() => send('/api/key', { key }), 150);
-    });
-    ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => btn.addEventListener(t, stopHold));
+function renderDusk(st) {
+  const maxAmt = st.player.max_contribution;
+  if (SELECTED_AMT > maxAmt) SELECTED_AMT = maxAmt;
+  $("pledgeMeta").textContent = st.llm_busy ? "Generating live Dusk Pledges on local LLM..." : (st.pledge_source === "llm" ? "Live local LLM pledges" : "Council pledges ready");
+  const grid = $("villagersGrid"); grid.innerHTML = "";
+  for (const v of st.villagers) {
+    const card = document.createElement("div");
+    card.className = "vcard" + (v.called_out ? " called" : "");
+    const emo = villagerEmotion(v, st.wards);
+    const glow = (v.id === "normal_steve" && st.wards < 2) ? 1 : 0;
+    let histHtml = "";
+    if (!v.history.length) histHtml = '<span style="font-size:11px;color:var(--muted);">No prior nights yet</span>';
+    else histHtml = v.history.map(h => {
+      const cls = h.amount === 0 ? "zero" : (h.amount >= 3 ? "high" : "");
+      const co = h.called_out ? " co" : "";
+      return '<span class="hbadge ' + cls + co + '">N' + h.night + ": " + h.amount + (h.called_out ? "!" : "") + "</span>";
+    }).join("");
+    const canCall = st.player.can_callout || v.called_out;
+    const btnText = v.called_out ? "Called Out (-1 \uD83D\uDC8E, forces +2) — Cancel" : "Call Out (-1 \uD83D\uDC8E, forces +2 tonight)";
+    card.innerHTML =
+      '<div class="vtop">' +
+        '<img class="portrait" src="/sprite/' + v.id + ".png?scale=3&emotion=" + emo + "&glow=" + glow + '" alt="' + esc(v.name) + '" />' +
+        '<div class="vmeta"><div class="vname"><span>' + esc(v.name) + '</span><span class="wallet-chip">\uD83D\uDC8E ' + v.wallet + '</span></div><div class="vrole">' + esc(v.role) + '</div></div>' +
+      "</div>" +
+      '<div class="quote ' + (st.llm_busy ? "thinking" : "") + '">"' + esc(v.pledge || "...") + '"</div>' +
+      '<div class="hist-row">' + histHtml + "</div>" +
+      '<button class="callout-btn ' + (v.called_out ? "active" : "") + '" ' + (canCall ? "" : "disabled") + ">" + btnText + "</button>";
+    card.querySelector(".callout-btn").addEventListener("click", () => api("/api/callout", { target: v.called_out ? null : v.id }));
+    grid.appendChild(card);
+  }
+  const targetId = st.player.pending_callout;
+  if (targetId) {
+    const vObj = st.villagers.find(x => x.id === targetId);
+    $("calloutSummary").innerHTML = "Calling Out <strong>" + esc(vObj ? vObj.name : targetId) + "</strong> (-1 \uD83D\uDC8E, forces +2 tonight)";
   } else {
-    btn.addEventListener('click', () => {
-      unlockAudio();
-      send('/api/key', { key });
-    });
+    $("calloutSummary").textContent = "No Call Out selected (optional: tap a villager above to force +2 for 1 \uD83D\uDC8E).";
   }
-});
-
-// ---- frame polling (adaptive cadence + immediate refresh on input)
-let frameBusy = false;
-let frameQueued = false;
-let pollTimer = null;
-let curMode = 'title';
-let curThinking = false;
-
-function frameDelay() {
-  if (document.hidden) return 400;
-  return (curMode === 'overworld' || curThinking) ? 50 : 100;
+  const coCost = targetId ? st.callout_cost : 0;
+  $("spendSummary").textContent = "Total spent tonight: " + (SELECTED_AMT + coCost) + " \uD83D\uDC8E (keep " + (st.player.wallet - SELECTED_AMT - coCost) + ")";
+  const picker = $("picker"); picker.innerHTML = "";
+  for (let amt = 0; amt <= 4; amt++) {
+    const b = document.createElement("button");
+    b.className = "amt-btn" + (SELECTED_AMT === amt ? " selected" : "");
+    b.disabled = amt > maxAmt;
+    b.innerHTML = "<span>" + amt + ' \uD83D\uDC8E</span><span class="sub">' + (amt === 0 ? "Free-Ride" : (amt >= 3 ? "Carry" : "Share")) + "</span>";
+    b.addEventListener("click", () => { SELECTED_AMT = amt; renderDusk(STATE); });
+    picker.appendChild(b);
+  }
+  $("submitBtn").textContent = "Light the Beacon (Pledge " + SELECTED_AMT + " \uD83D\uDC8E" + (coCost ? " + Call Out" : "") + ")";
 }
-
-async function pollFrame() {
-  clearTimeout(pollTimer);
-  if (!document.hidden) {
-    if (frameBusy) {
-      frameQueued = true;
-      return;
+function renderReveal(st) {
+  const rec = st.last_night; if (!rec) return;
+  $("revealBanner").className = "reveal-banner " + (rec.passed ? "pass" : "fail");
+  $("revealTitle").textContent = rec.passed ? ("Night " + rec.night + ": The Beacon Holds!") : ("Night " + rec.night + ": A Beacon Ward Cracked!");
+  $("revealSub").textContent = rec.passed
+    ? ("Herobrine's fog retreats. Public goods bonus: +" + rec.bonus + " Emeralds to every player.")
+    : ("Total fell short of " + rec.threshold + ". No bonus payout — " + rec.wards_after + "/" + st.max_wards + " Wards left!");
+  $("revealTotal").textContent = rec.total + " / " + rec.threshold + " \uD83D\uDC8E";
+  const grid = $("tallyGrid"); grid.innerHTML = "";
+  const order = ["you", "barnaby", "steve", "alex", "grim", "normal_steve"];
+  const names = { you: "You", barnaby: "Barnaby", steve: "Steve", alex: "Alex", grim: "Grim", normal_steve: "Normal Steve" };
+  for (const pid of order) {
+    const amt = rec.contributions[pid];
+    const cell = document.createElement("div");
+    cell.className = "tally-cell" + (amt === 0 ? " zero" : "");
+    const coTag = rec.callout === pid ? (' <span style="color:var(--gold);font-size:11px;">(Called Out +' + rec.callout_gain + ")</span>") : "";
+    cell.innerHTML = "<span>" + names[pid] + coTag + '</span><span class="amt" style="color:' + (amt === 0 ? "var(--danger)" : "var(--emerald)") + '">' + amt + " \uD83D\uDC8E</span>";
+    grid.appendChild(cell);
+  }
+  const react = st.reveal_reaction || {};
+  const sp = react.speaker || "alex";
+  $("reactorImg").src = "/sprite/" + sp + ".png?scale=3&emotion=" + (rec.passed ? "HAPPY" : "SHOCKED");
+  $("reactorName").textContent = (names[sp] || sp) + (react.source === "llm" ? " \u00B7 Local LLM" : "");
+  $("reactorText").textContent = react.text || "...";
+  $("nextNightBtn").textContent = st.night >= st.max_nights ? "See Final Verdict" : ("Continue to Night " + (st.night + 1) + " (+" + st.nightly_income + " \uD83D\uDC8E)");
+}
+function renderGameOver(st) {
+  const go = st.gameover; if (!go) return;
+  $("goBanner").className = "reveal-banner " + (go.survived ? "pass" : "fail");
+  $("goTitle").textContent = go.outcome.label;
+  $("goSub").textContent = go.survived
+    ? ("Oakwood survived all " + st.max_nights + " nights with " + st.wards + "/" + st.max_wards + " Beacon Wards intact.")
+    : ("Herobrine's fog swallowed Oakwood on Night " + st.night + ". Everyone loses.");
+  $("goRank").textContent = go.survived ? ("#" + go.rank + " of 6") : "DEFEAT";
+  $("goProfileTitle").textContent = "Strategy Profile: " + go.strategy_profile.title;
+  $("goDebriefText").textContent = (go.debrief && go.debrief.text) || go.strategy_profile.summary;
+  const tbody = $("lbBody"); tbody.innerHTML = "";
+  for (const row of go.leaderboard) {
+    const tr = document.createElement("tr");
+    if (row.is_player) tr.className = "me";
+    tr.innerHTML = "<td>#" + row.rank + "</td><td>" + esc(row.name) + '</td><td><span class="arch-tag">' + esc(row.archetype_label) + "</span></td><td>" + row.total_contributed + ' \uD83D\uDC8E</td><td style="color:var(--emerald);font-weight:800;">' + row.wallet + " \uD83D\uDC8E</td>";
+    tbody.appendChild(tr);
+  }
+}
+(function startCanvas() {
+  const canvas = $("beaconCanvas"), ctx = canvas.getContext("2d");
+  let tick = 0;
+  function draw() {
+    tick++;
+    const wards = STATE ? STATE.wards : 2;
+    const W = canvas.width, H = canvas.height;
+    ctx.fillStyle = wards === 2 ? "#0d1326" : (wards === 1 ? "#120d1f" : "#07060b");
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = wards === 2 ? "#cbd5e1" : "#64748b";
+    for (let i = 0; i < 22; i++) {
+      const sx = (i * 47 + 19) % W, sy = (i * 23 + 7) % 44;
+      if ((tick + i * 7) % 50 > 4) ctx.fillRect(sx, sy, 2, 2);
     }
-    frameBusy = true;
-    try {
-      const r = await fetch('/frame.png?t=' + Date.now(), { cache: 'no-store' });
-      if (r.ok) {
-        const b = await r.blob();
-        const bmp = await createImageBitmap(b);
-        ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(bmp, 0, 0);
-        bmp.close();
-      }
-    } catch (_e) {}
-    frameBusy = false;
-    if (frameQueued) {
-      frameQueued = false;
-      pollFrame();
-      return;
+    const cx = 160;
+    if (wards > 0) {
+      const flick = Math.sin(tick * 0.25) > 0 ? 1 : 0;
+      const beamW = wards === 2 ? 14 + flick * 2 : 7 + flick * 2;
+      ctx.fillStyle = wards === 2 ? "rgba(251,191,36,0.22)" : "rgba(248,113,113,0.18)";
+      ctx.fillRect(cx - beamW, 0, beamW * 2, 66);
+      ctx.fillStyle = wards === 2 ? "rgba(254,240,138,0.45)" : "rgba(251,146,60,0.38)";
+      ctx.fillRect(cx - Math.floor(beamW / 2), 0, beamW, 66);
     }
-  }
-  pollTimer = setTimeout(pollFrame, frameDelay());
-}
-
-function requestFrame() {
-  clearTimeout(pollTimer);
-  pollFrame();
-}
-
-pollFrame();
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) {
-    requestFrame();
-    pollState();
-  }
-});
-
-// ---- input
-function send(url, data) {
-  return fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data || {})
-  }).then(r => r.ok ? r.json() : null).then(st => {
-    onState(st);
-    requestFrame();
-  }).catch(() => {});
-}
-
-function toGame(ev) {
-  const rect = canvas.getBoundingClientRect();
-  const x = Math.floor((ev.clientX - rect.left) * 320 / rect.width);
-  const y = Math.floor((ev.clientY - rect.top) * 240 / rect.height);
-  return [Math.max(0, Math.min(319, x)), Math.max(0, Math.min(239, y))];
-}
-
-canvas.addEventListener('pointerdown', ev => {
-  ev.preventDefault();
-  unlockAudio();
-  const [x, y] = toGame(ev);
-  send('/api/touch', { x, y });
-});
-
-window.addEventListener('keydown', ev => {
-  if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
-  unlockAudio();
-  let k = ev.key;
-  if (k.length === 1) k = k.toLowerCase();
-  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(ev.key)) {
-    ev.preventDefault();
-  }
-  send('/api/key', { key: k });
-});
-
-// ---- New Case button (2-click confirm)
-const resetBtn = document.getElementById('resetBtn');
-let resetArmed = false;
-let resetTimer = null;
-resetBtn.addEventListener('click', () => {
-  if (!resetArmed) {
-    resetArmed = true;
-    resetBtn.textContent = 'Confirm Reset?';
-    resetBtn.classList.add('warn');
-    clearTimeout(resetTimer);
-    resetTimer = setTimeout(() => {
-      resetArmed = false;
-      resetBtn.textContent = 'New Case';
-      resetBtn.classList.remove('warn');
-    }, 3500);
-    return;
-  }
-  clearTimeout(resetTimer);
-  resetArmed = false;
-  resetBtn.textContent = 'New Case';
-  resetBtn.classList.remove('warn');
-  send('/api/reset', {});
-});
-
-// ---- retro Web Audio synth for Oakwood cast & events
-let ac = null;
-let muted = false;
-let lastSeq = null;
-let lastGlowCount = 0;
-let lastOmenCount = 0;
-let lastEndingKey = null;
-
-const VOICES = {
-  barnaby:      { f: 310, type: 'triangle', d: 0.060 },
-  steve:        { f: 680, type: 'square',   d: 0.042 },
-  alex:         { f: 560, type: 'square',   d: 0.046 },
-  grim:         { f: 165, type: 'sawtooth', d: 0.075 },
-  normal_steve: { f: 440, type: 'triangle', d: 0.052 },
-};
-
-function unlockAudio() {
-  if (!ac) {
-    try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (_e) {}
-  }
-  if (ac && ac.state === 'suspended') ac.resume();
-}
-
-function tone(freq, type, dur, vol, delay) {
-  if (!ac || muted) return;
-  const t = ac.currentTime + (delay || 0);
-  const o = ac.createOscillator();
-  const g = ac.createGain();
-  o.type = type || 'square';
-  o.frequency.setValueAtTime(freq, t);
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(vol || 0.09, t + 0.006);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g);
-  g.connect(ac.destination);
-  o.start(t);
-  o.stop(t + dur + 0.015);
-}
-
-function speak(who, text) {
-  const v = VOICES[who] || { f: 520, type: 'square', d: 0.048 };
-  const n = Math.min(16, Math.max(3, Math.floor((text || '').length / 4)));
-  for (let i = 0; i < n; i++) {
-    const jitter = 1 + (((i * 7) % 5) - 2) * 0.045;
-    tone(v.f * jitter, v.type, v.d, 0.085, i * 0.055);
-  }
-}
-
-function playGlow() {
-  tone(920, 'sawtooth', 0.09, 0.07, 0.00);
-  tone(180, 'sawtooth', 0.16, 0.08, 0.08);
-}
-
-function playOmen() {
-  tone(523, 'triangle', 0.08, 0.08, 0.00);
-  tone(659, 'triangle', 0.12, 0.08, 0.08);
-}
-
-function playEnding(win) {
-  const notes = win ? [523, 659, 784, 1046] : [392, 349, 311, 261];
-  notes.forEach((f, i) => tone(f, win ? 'square' : 'sawtooth', 0.14, 0.08, i * 0.11));
-}
-
-document.getElementById('mute').addEventListener('click', () => {
-  muted = !muted;
-  document.getElementById('mute').textContent = 'Sound: ' + (muted ? 'Off' : 'On');
-});
-
-// ---- HUD & telemetry updates
-function shortModel(m) {
-  if (!m) return 'Local LLM';
-  return m.replace(/.gguf$/i, '').replace(/-instruct/i, '').replace(/-q4_k_m/i, ' Q4');
-}
-
-function onState(st) {
-  if (!st) return;
-
-  curMode = st.mode || 'title';
-  curThinking = Boolean(st.thinking);
-
-  // Audio triggers
-  if (lastSeq === null) {
-    lastSeq = st.speak_seq;
-    lastGlowCount = (st.glow_seen || []).length;
-    lastOmenCount = (st.omens || []).length;
-    lastEndingKey = st.ending ? (st.ending.seed + ':' + st.ending.win) : null;
-  } else {
-    if (st.speak_seq > lastSeq && st.speak_who && st.text) {
-      speak(st.speak_who, st.text);
+    ctx.fillStyle = wards === 2 ? "#16241c" : "#11101a";
+    for (const tx of [26, 62, 102, 218, 258, 294]) {
+      ctx.fillRect(tx - 3, 56, 6, 18); ctx.fillRect(tx - 11, 42, 22, 16); ctx.fillRect(tx - 7, 36, 14, 8);
     }
-    lastSeq = st.speak_seq;
-    const gc = (st.glow_seen || []).length;
-    if (gc > lastGlowCount) playGlow();
-    lastGlowCount = gc;
-
-    const oc = (st.omens || []).length;
-    if (oc > lastOmenCount) playOmen();
-    lastOmenCount = oc;
-
-    const ek = st.ending ? (st.ending.seed + ':' + st.ending.win) : null;
-    if (ek && ek !== lastEndingKey) playEnding(Boolean(st.ending.win));
-    lastEndingKey = ek;
-  }
-
-  // LLM status
-  const llmDot = document.getElementById('llmDot');
-  const led = document.getElementById('led');
-  const llmLabel = document.getElementById('llmLabel');
-  llmDot.className = 'dot ' + (st.llm ? 'ok' : '');
-  led.className = 'dot ' + (st.llm ? 'ok' : '');
-  llmLabel.textContent = st.llm
-    ? ('LLM: ' + shortModel(st.model))
-    : 'LLM: warming / fallback';
-
-  // Live inference telemetry
-  const tel = st.telemetry || {};
-  const perfPill = document.getElementById('perfPill');
-  const perfVal = document.getElementById('perfVal');
-  if (tel.last_tok_s != null || tel.last_latency != null) {
-    const parts = [];
-    if (tel.last_tok_s != null) parts.push(tel.last_tok_s + ' tok/s');
-    if (tel.last_latency != null) parts.push(tel.last_latency + 's');
-    perfVal.textContent = parts.join(' · ');
-    perfPill.style.display = 'inline-flex';
-  } else {
-    perfPill.style.display = 'none';
-  }
-
-  // Display, phase, turns, suspects, seed
-  document.getElementById('modeTag').textContent = String(st.mode || 'title').toUpperCase();
-
-  const phase = st.phase || 'DAY';
-  const phasePill = document.getElementById('phasePill');
-  phasePill.className = 'pill phase-' + phase;
-  document.getElementById('phaseVal').textContent = phase;
-
-  document.getElementById('turnsVal').textContent = String(st.left ?? 0);
-        const pv = document.getElementById('panicVal');
-        if (pv) {
-          const p = st.panic ?? 0, mp = st.max_panic ?? 3;
-          pv.textContent = p >= mp ? p + '/' + mp + ' LOCK' : p + '/' + mp;
-          pv.style.color = p >= mp ? '#ff7066' : (p >= 2 ? '#ffb066' : '');
+    ctx.fillStyle = wards === 2 ? "#214027" : (wards === 1 ? "#1e1a2c" : "#120f18");
+    ctx.fillRect(0, 72, W, 20);
+    ctx.fillStyle = "#161a24"; ctx.fillRect(0, 78, W, 14);
+    ctx.fillStyle = "#475569"; ctx.fillRect(cx - 18, 66, 36, 10);
+    ctx.fillStyle = "#64748b"; ctx.fillRect(cx - 12, 58, 24, 9);
+    if (wards > 0) {
+      const f = (tick >> 2) % 3;
+      ctx.fillStyle = wards === 2 ? "#fbbf24" : "#f97316";
+      ctx.fillRect(cx - 6, 48 - f, 12, 10 + f);
+      ctx.fillStyle = "#fef9c3"; ctx.fillRect(cx - 3, 51 - f, 6, 6);
+    } else { ctx.fillStyle = "#334155"; ctx.fillRect(cx - 5, 52, 10, 6); }
+    if (wards <= 1) {
+      const fogAlpha = wards === 0 ? 0.52 : 0.28;
+      const drift = Math.floor(Math.sin(tick * 0.04) * 8);
+      ctx.fillStyle = "rgba(124, 58, 237, " + fogAlpha + ")";
+      ctx.fillRect(0, 48, 86 + drift, 44);
+      ctx.fillRect(W - 86 + drift, 48, 86 - drift, 44);
+      if (wards === 0) { ctx.fillStyle = "rgba(88, 28, 135, 0.35)"; ctx.fillRect(0, 26, W, 66); }
+      if ((tick % 90) > 4) {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(22, 48, 3, 2); ctx.fillRect(28, 48, 3, 2);
+        ctx.fillRect(290, 48, 3, 2); ctx.fillRect(296, 48, 3, 2);
+        if (wards === 0) {
+          ctx.fillStyle = "#0a0a0f"; ctx.fillRect(cx - 10, 24, 20, 20);
+          ctx.fillStyle = "#ffffff"; ctx.fillRect(cx - 7, 32, 5, 3); ctx.fillRect(cx + 2, 32, 5, 3);
         }
-  document.getElementById('suspVal').textContent = String((st.suspects_left || []).length);
-  document.getElementById('seedVal').textContent = '#' + (st.debug_seed ?? '—');
-}
-
-let stateTimer = null;
-function pollState() {
-  clearTimeout(stateTimer);
-  if (document.hidden) {
-    stateTimer = setTimeout(pollState, 500);
-    return;
+      }
+    } else {
+      ctx.fillStyle = "#fde68a";
+      for (let i = 0; i < 5; i++) {
+        const fx = 90 + ((i * 37 + Math.floor(Math.sin(tick * 0.05 + i) * 14)) % 140);
+        const fy = 44 + Math.floor(Math.cos(tick * 0.07 + i * 2) * 10);
+        ctx.fillRect(fx, fy, 2, 2);
+      }
+    }
+    requestAnimationFrame(draw);
   }
-  fetch('/api/state', { cache: 'no-store' })
-    .then(r => r.ok ? r.json() : null)
-    .then(onState)
-    .catch(() => {})
-    .finally(() => {
-      stateTimer = setTimeout(pollState, curThinking ? 120 : 300);
-    });
-}
-pollState();
+  requestAnimationFrame(draw);
+})();
+$("startBtn").addEventListener("click", () => api("/api/start", {}));
+$("submitBtn").addEventListener("click", () => api("/api/contribute", { amount: SELECTED_AMT }));
+$("nextNightBtn").addEventListener("click", () => api("/api/next-night", {}));
+$("playAgainBtn").addEventListener("click", () => api("/api/new-game", { start: true }));
+$("resetBtn").addEventListener("click", () => api("/api/new-game", { start: true }));
+api("/api/state");
 </script>
 </body>
 </html>
