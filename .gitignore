@@ -6,6 +6,7 @@ logs/
 demo/
 
 # Python & test caches
+.ruff_cache/
 __pycache__/
 *.py[cod]
 *$py.class

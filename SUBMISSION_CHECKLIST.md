@@ -14,7 +14,7 @@ Official rules: https://admrl.co/holiday-pi-bake-off
 - [x] Public GitHub repository with a Dockerfile and a README: https://github.com/mohammedterryjack/oakwood-herobrine
 - [x] Repository topic `holiday-pi-bake-off`.
 - [x] README explains how to reproduce the project on Admiral (see "Deploy on AdmiralOS").
-- [x] 60–120 second demo published publicly: 78 s video on [GitHub Release v1.0.0-bakeoff](https://github.com/mohammedterryjack/oakwood-herobrine/releases/tag/v1.0.0-bakeoff).
+- [x] 60–120 second demo published publicly: 77 s video on [GitHub Release v1.0.0-bakeoff](https://github.com/mohammedterryjack/oakwood-herobrine/releases/tag/v1.0.0-bakeoff). A 16 s animated preview is embedded at the top of the README from [`docs/demo.gif`](docs/demo.gif).
 - [x] Entry emailed to `bakeoff@admrl.co` (27 Dec 2026). Updates can be emailed again until entries close.
 - [x] MIT `LICENSE` included.
 
