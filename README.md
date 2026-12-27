@@ -37,7 +37,7 @@ Built for the [Holiday Pi Bake Off](https://admrl.co/holiday-pi-bake-off) and de
 2. **Question.** Talk to the five villagers at the Library, Tower, Smithy, Tavern, and Square. Each conversation costs 1 of your 8 actions. Innocent villagers tell the truth; Herobrine tells **one lie**.
 3. **Lean on them.** Each turn offers an emotional approach:
    - **CHARM** warms a villager up, so they share their alibi and then who they saw.
-   - **PRESS** rattles a suspect. Press the real culprit and their **eyes flicker Herobrine white**. Press an innocent twice and they stop talking.
+   - **PRESS** asks where they were and rattles a suspect. Press the real culprit and their **eyes flicker Herobrine white**. An innocent answers the first press truthfully, but a second press makes them stop talking.
    - **SILLY** is a wildcard joke that can make the culprit slip or win an innocent over.
    - **CONFRONT** unlocks when the notebook finds a contradiction.
 4. **Accuse.** Open the Detective Notebook (`C` or `NOTES`), compare statements, and accuse Herobrine before midnight.
@@ -144,17 +144,6 @@ Measured on this project. Nothing below is an estimate from a spec sheet.
 
 The recorded demo shows later turns at **23.2**, **23.8**, and **27.7 tok/s**, with turn latencies of **1.29 s**, **1.31 s**, and **1.98 s**.
 
-**Earlier JetPack baseline.** Before AdmiralOS, the same CUDA image was measured on JetPack 6.2.1 / L4T R36.4.4 across 3 full playthroughs (17 dialogue turns):
-
-| Metric | JetPack baseline |
-|---|---|
-| Token generation | 27.0 tok/s average (min 24.3, max 28.9) |
-| End-to-end dialogue turn | 1.37 s average (min 0.86 s, max 2.54 s) |
-| Model cold load | ~3.3 s |
-| Peak GPU utilization (`tegrastats GR3D_FREQ`) | 99% |
-| Unified RAM under load | ~3.4 GB / 7.6 GB |
-| GPU temperature / peak board power | 62.6 °C / 15.5 W (`VDD_IN`) |
-
 The browser mirror shows the latest turn's tok/s and latency in the **Speed** pill.
 
 ---
@@ -165,7 +154,7 @@ The browser mirror shows the latest turn's tok/s and latency in the **Speed** pi
 
 - `linux/arm64` glibc userspace (`nvcr.io/nvidia/l4t-jetpack:r36.4.0`)
 - `llama-server` built with `GGML_CUDA=ON` (`CMAKE_CUDA_ARCHITECTURES=87`), plus the CUDA runtime libraries (`libcudart`, `libcublas`) and the `Qwen2.5-3B-Instruct-Q4_K_M` GGUF
-- No bundled NVIDIA driver packages. `libcuda.so.1` is injected by AdmiralOS, or supplied by `--runtime nvidia` on JetPack
+- No bundled NVIDIA driver packages. `libcuda.so.1` is injected by AdmiralOS
 - `HEALTHCHECK` against `http://127.0.0.1:8091/health`
 
 ### Admiral portal
@@ -182,51 +171,6 @@ The browser mirror shows the latest turn's tok/s and latency in the **Speed** pi
 GitHub Actions rebuilds the image on pushes to `main` that change the app, scripts, or `Dockerfile.jetson`. Documentation-only changes do not rebuild it.
 
 ![Oakwood running live on AdmiralOS on a Jetson Orin Nano Super](docs/screenshots/6_admiral_running.png)
-
----
-
-## Run locally
-
-### Docker on JetPack (Jetson Orin Nano)
-
-```bash
-docker pull ghcr.io/mohammedterryjack/oakwood-herobrine:jetson
-# or: docker build -f Dockerfile.jetson -t ghcr.io/mohammedterryjack/oakwood-herobrine:jetson .
-
-docker run -d --name oakwood-herobrine --restart unless-stopped \
-  --runtime nvidia \
-  --device /dev/ttyTHS1 -e NEXTION_PORT=/dev/ttyTHS1 \
-  -p 8091:8091 -p 8092:8092 \
-  ghcr.io/mohammedterryjack/oakwood-herobrine:jetson
-```
-
-Open `http://<jetson-ip>:8091`. Drop the `--device` and `NEXTION_PORT` lines for browser-only play.
-
-### Docker on Raspberry Pi 5 or CPU
-
-The original multi-arch CPU `Dockerfile` (`linux/arm64` and `linux/amd64`, Qwen2.5-1.5B-Instruct) is unchanged:
-
-```bash
-docker build -t tiny-town .
-docker run --rm -p 8090:8090 tiny-town
-
-# With a Nextion NX3224K024 on USB serial:
-docker run --rm -p 8090:8090 --device /dev/ttyUSB0 -e NEXTION_BAUD=921600 tiny-town
-```
-
-### Native Python
-
-The game server needs Python 3, Pillow, and numpy. Dialogue needs a `llama-server` binary and a Qwen2.5 GGUF. `scripts/run_local.sh` starts `llama-server` if nothing is already listening on `LLAMA_URL`, then starts the game on port 8091.
-
-```bash
-python3 -m pip install -r requirements.txt
-
-LLAMA_SERVER=/path/to/llama-server \
-MODEL_PATH=/path/to/qwen2.5-3b-instruct-q4_k_m.gguf \
-sh scripts/run_local.sh
-```
-
-Defaults look for `bin/llama/llama-server` and `models/llm/qwen2.5-1.5b-instruct-q4_k_m.gguf`. Open `http://localhost:8091`.
 
 ---
 
@@ -299,11 +243,9 @@ python3 tests/v3_test.py 1 2     # mechanics sweep across seeds
 │   └── screenshots/       Screenshots used in this README
 ├── scripts/
 │   ├── entrypoint.sh      Starts llama-server and the game server
-│   ├── run_local.sh       Native Python launch
 │   └── test_nextion.py    Standalone Nextion probe
 ├── tests/                 Unit tests, live checks, and sample captures
-├── Dockerfile             Raspberry Pi 5 / CPU image
-├── Dockerfile.jetson      Jetson Orin Nano CUDA image (JetPack and AdmiralOS)
+├── Dockerfile.jetson      Jetson Orin Nano CUDA image for AdmiralOS
 ├── SUBMISSION_CHECKLIST.md
 └── LICENSE                MIT
 ```
