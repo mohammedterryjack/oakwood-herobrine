@@ -528,7 +528,7 @@ def draw_overworld(img, g, t):
             _shadow(img, int(x) + 8, int(y) + 20)
             S.blit(img, spr, int(x), int(y))
         else:
-            spr = S.NPC[n][frame if g.moving else 0]
+            spr = S.NPC[n][frame]
             _shadow(img, int(x) + 8, int(y) + 20, 14 if n == "grim" else 12)
             S.blit(img, spr, int(x), int(y))
     ptx, pty = g.tile_of_player()
@@ -579,7 +579,7 @@ def draw_overworld(img, g, t):
         s = "Tap TALK: speak to " + GM.NAMES[near]
     elif o:
         import mystery as M
-        s = "Tap TALK: inspect " + M.OMEN_NAME[o]
+        s = "Tap CHECK: inspect " + M.OMEN_NAME[o]
     else:
         s = None
     if s:
@@ -592,8 +592,13 @@ def draw_overworld(img, g, t):
         d.rectangle([x0, 168, x0 + bw, 180], outline=WHITE)
         draw_text(img, x0 + 5, 170, s, (255, 236, 150))
     _dpad(img, g.pressed)
-    talk_lbl = "TALK"
-    _small_button(img, GM.BTN_TALK, talk_lbl, g.pressed == "talk", (255, 240, 200))
+    if near:
+        talk_lbl, talk_bg = "TALK", (255, 240, 200)
+    elif o:
+        talk_lbl, talk_bg = "CHECK", (215, 248, 232)
+    else:
+        talk_lbl, talk_bg = "TALK", (210, 212, 222)
+    _small_button(img, GM.BTN_TALK, talk_lbl, g.pressed == "talk", talk_bg)
     _small_button(img, GM.BTN_CLUES, "NOTES", g.pressed == "clues", (220, 236, 255))
 
 
@@ -706,9 +711,14 @@ def draw_dialogue(img, g, t):
         if c["thinking"]:
             d.rectangle([x0, y0, x1, y1], fill=(60, 60, 76))
             d.rectangle([x0 + 1, y0 + 1, x1 - 1, y1 - 1], fill=(34, 34, 48))
-            if i == 1:
+            if i == 0 and c.get("picked"):
+                asked = "You: " + c["picked"].split(": ", 1)[-1]
+                draw_text(img, x0 + 8, (y0 + y1 - 7) // 2, fit(asked, 294, 1)[0], (200, 210, 235))
+            elif i == 1:
                 dots = "." * (1 + int(t * 3) % 3)
-                draw_text(img, (W - text_width("thinking ...")) // 2, (y0 + y1 - 7) // 2, "thinking " + dots, WHITE)
+                msg = f"{GM.NAMES[n]} is thinking {dots}"
+                base_w = text_width(f"{GM.NAMES[n]} is thinking ...")
+                draw_text(img, (W - base_w) // 2, (y0 + y1 - 7) // 2, msg, (255, 236, 150))
             continue
         pressed = g.pressed == f"choice{i}"
         fill = (255, 236, 150) if pressed else ((200, 200, 206) if blocked else (250, 250, 252))
@@ -759,13 +769,16 @@ def draw_clues(img, g, t):
         if s in g.known_claim and g.known_claim[s] != p:
             contra_names.add(s)
             contra_names.add(w)
+    double_places = {p for p in M.PLACES if sum(1 for m in GM.NPCS if g.known_claim.get(m) == p) > 1}
     for i, n in enumerate(GM.NPCS):
         y = 34 + i * 12
         bad = n in contra_names and any(s == n and s in g.known_claim and g.known_claim[s] != p
                                         for (w, s, p) in g.sightings())
-        draw_text(img, 12, y, SHORT[n], (180, 40, 40) if bad else INK)
+        dbl = (not bad) and (g.known_claim.get(n) in double_places)
+        row_col = (180, 40, 40) if bad else ((175, 95, 20) if dbl else INK)
+        draw_text(img, 12, y, SHORT[n], row_col)
         if n in g.known_claim:
-            draw_text(img, 70, y, SHORTP[g.known_claim[n]], (180, 40, 40) if bad else INK)
+            draw_text(img, 70, y, SHORTP[g.known_claim[n]], row_col)
         else:
             draw_text(img, 70, y, "?", GREY)
         if n in g.known_seen:

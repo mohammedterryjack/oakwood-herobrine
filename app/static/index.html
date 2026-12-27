@@ -379,18 +379,47 @@ if (window.innerWidth <= 520 && ('ontouchstart' in window || navigator.maxTouchP
 document.getElementById('padToggle').addEventListener('click', () => {
   touchPad.classList.toggle('open');
 });
+const DPAD_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 touchPad.querySelectorAll('button[data-key]').forEach(btn => {
-  btn.addEventListener('click', () => {
-    unlockAudio();
-    send('/api/key', { key: btn.dataset.key });
-  });
+  const key = btn.dataset.key;
+  if (DPAD_KEYS.has(key)) {
+    let holdTimer = null;
+    const stopHold = () => { if (holdTimer) { clearInterval(holdTimer); holdTimer = null; } };
+    btn.addEventListener('pointerdown', ev => {
+      ev.preventDefault();
+      unlockAudio();
+      send('/api/key', { key });
+      stopHold();
+      holdTimer = setInterval(() => send('/api/key', { key }), 150);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => btn.addEventListener(t, stopHold));
+  } else {
+    btn.addEventListener('click', () => {
+      unlockAudio();
+      send('/api/key', { key });
+    });
+  }
 });
 
-// ---- frame polling (pauses when tab is hidden)
+// ---- frame polling (adaptive cadence + immediate refresh on input)
 let frameBusy = false;
+let frameQueued = false;
 let pollTimer = null;
+let curMode = 'title';
+let curThinking = false;
+
+function frameDelay() {
+  if (document.hidden) return 400;
+  return (curMode === 'overworld' || curThinking) ? 50 : 100;
+}
+
 async function pollFrame() {
-  if (!document.hidden && !frameBusy) {
+  clearTimeout(pollTimer);
+  if (!document.hidden) {
+    if (frameBusy) {
+      frameQueued = true;
+      return;
+    }
     frameBusy = true;
     try {
       const r = await fetch('/frame.png?t=' + Date.now(), { cache: 'no-store' });
@@ -403,14 +432,24 @@ async function pollFrame() {
       }
     } catch (_e) {}
     frameBusy = false;
+    if (frameQueued) {
+      frameQueued = false;
+      pollFrame();
+      return;
+    }
   }
-  pollTimer = setTimeout(pollFrame, document.hidden ? 400 : 75);
+  pollTimer = setTimeout(pollFrame, frameDelay());
 }
+
+function requestFrame() {
+  clearTimeout(pollTimer);
+  pollFrame();
+}
+
 pollFrame();
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) {
-    clearTimeout(pollTimer);
-    pollFrame();
+    requestFrame();
     pollState();
   }
 });
@@ -421,7 +460,10 @@ function send(url, data) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data || {})
-  }).then(r => r.ok ? r.json() : null).then(onState).catch(() => {});
+  }).then(r => r.ok ? r.json() : null).then(st => {
+    onState(st);
+    requestFrame();
+  }).catch(() => {});
 }
 
 function toGame(ev) {
@@ -550,6 +592,9 @@ function shortModel(m) {
 function onState(st) {
   if (!st) return;
 
+  curMode = st.mode || 'title';
+  curThinking = Boolean(st.thinking);
+
   // Audio triggers
   if (lastSeq === null) {
     lastSeq = st.speak_seq;
@@ -557,10 +602,10 @@ function onState(st) {
     lastOmenCount = (st.omens || []).length;
     lastEndingKey = st.ending ? (st.ending.seed + ':' + st.ending.win) : null;
   } else {
-    if (st.speak_seq !== lastSeq) {
-      lastSeq = st.speak_seq;
+    if (st.speak_seq > lastSeq && st.speak_who && st.text) {
       speak(st.speak_who, st.text);
     }
+    lastSeq = st.speak_seq;
     const gc = (st.glow_seen || []).length;
     if (gc > lastGlowCount) playGlow();
     lastGlowCount = gc;
@@ -611,15 +656,22 @@ function onState(st) {
   document.getElementById('seedVal').textContent = '#' + (st.debug_seed ?? '—');
 }
 
+let stateTimer = null;
 function pollState() {
-  if (document.hidden) return;
+  clearTimeout(stateTimer);
+  if (document.hidden) {
+    stateTimer = setTimeout(pollState, 500);
+    return;
+  }
   fetch('/api/state', { cache: 'no-store' })
     .then(r => r.ok ? r.json() : null)
     .then(onState)
-    .catch(() => {});
+    .catch(() => {})
+    .finally(() => {
+      stateTimer = setTimeout(pollState, curThinking ? 120 : 300);
+    });
 }
 pollState();
-setInterval(pollState, 300);
 </script>
 </body>
 </html>

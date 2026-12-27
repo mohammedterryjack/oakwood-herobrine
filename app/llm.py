@@ -494,16 +494,20 @@ def build_v3_messages(npc, tactic, label, outcome, memory):
     fact = _fact_sentence(npc, outcome)
     if outcome.get("closed"):
         instr = "The detective pushed you too hard. You are ANGRY and refuse to talk any more."
-    elif fact:
-        key = outcome["claim"] if outcome.get("reveal") == "claim" else outcome["saw"][1]
-        instr = (f"Now you reveal this fact, in your own words: \"{fact}\" Your reply MUST "
-                 f"contain the word \"{key}\".")
+    elif outcome.get("reveal") == "claim":
+        key = outcome["claim"]
+        instr = (f"State YOUR alibi clearly in first person (e.g. 'I was {_M.AT[key]}'), in your own "
+                 f"words: \"{fact}\" You MUST say YOU were at {key} and must not mention any other place.")
+    elif outcome.get("reveal") == "seen":
+        who, place = outcome["saw"]
+        instr = (f"Reveal this sighting clearly in your own words: \"{fact}\" Your reply MUST "
+                 f"name \"{NAMES[who]}\" and \"{place}\", and must not mention any other villager or place.")
     elif tactic == "press":
         instr = "The detective presses you. React, but do not invent new facts about last night."
     else:
         instr = "React in character. Do not invent new facts about where anyone was last night."
     if outcome.get("slip"):
-        instr += " Your disguise slips: you stammer nervously about your eyes."
+        instr += " You get flustered and stammer nervously, denying anything is wrong with your eyes."
     if outcome.get("confront"):
         instr += " The detective confronts you with a contradiction in the stories."
     tone = {"charm": "The detective is being friendly.", "press": "The detective is being pushy.",
@@ -549,7 +553,11 @@ def _faithful(reply, npc, outcome):
 # Softer admissions: harmless from an innocent villager ("You caught me, I was at the
 # Library last night."), but a giveaway from the culprit, so only blocked there.
 SOFT_CONFESS = re.compile(r"(you caught me|i did it|it was me|i'm so sorry|i am sorry)", re.I)
-HARD_CONFESS = re.compile(r"(i am herobrine|i'm herobrine|i was herobrine|i dug|i confess)", re.I)
+HARD_CONFESS = re.compile(
+    r"(i am herobrine|i'm herobrine|i was herobrine|i dug|dug by me|i built the pyramid|"
+    r"my eyes\b.{0,14}\bglow|eyes are glowing|i confess)",
+    re.I,
+)
 
 
 def _confesses(reply, outcome):
@@ -646,9 +654,30 @@ def _misplaced_self(reply, outcome):
     return False
 
 
+_FIRST_PERSON = re.compile(r"\b(i|i'm|i've|i'd|me|my|myself)\b", re.I)
+
+
+def _clear_self_alibi(reply, tactic):
+    """True if a claim reply clearly attributes the place to the speaker."""
+    low = reply.lower().strip()
+    if _FIRST_PERSON.search(low):
+        return True
+    # Direct short answers like "At the Tower, of course!" fit PRESS ("Where were you?").
+    if tactic == "press" and re.match(r"^(?:hrmm\.?\s*)?(?:at|in)\s+the\s+", low):
+        return True
+    return False
+
+
 def npc_line(npc, tactic, label, outcome, memory):
     result = {}
     meta = {}
+    if outcome.get("closed"):
+        # Instant refusal: skip the LLM call since the closed line is fixed.
+        reply = CLOSED_LINE[npc]
+        if npc == "grim":
+            reply = reply.upper()
+        reply = clip(fix_voice(npc, reply), MAX_REPLY)
+        return {"reply": reply, "source": "scripted"}
     try:
         obj, meta = _call(build_v3_messages(npc, tactic, label, outcome, memory),
                           SCHEMA_REPLY, 80, 0.8, return_meta=True)
@@ -686,12 +715,11 @@ def npc_line(npc, tactic, label, outcome, memory):
         reply = _fallback_v3(npc, outcome)
         source = "fallback"
         result["error"] = str(e)[:200]
-    if outcome.get("closed"):
-        # A villager who refuses to talk should say so plainly, not mumble.
-        reply = CLOSED_LINE[npc]
-        if npc == "grim":
-            reply = reply.upper()
-    elif _misplaced_self(reply, outcome):
+    if outcome.get("reveal") == "claim" and not _clear_self_alibi(reply, tactic):
+        # Reply named the place without saying the speaker was there (e.g. "Tavern's buzzing!").
+        reply = _append_fact(reply, npc, outcome)
+        result["repaired"] = True
+    if _misplaced_self(reply, outcome):
         # Keep the mood, but restate the alibi the notebook recorded.
         result["repaired"] = True
         reply = _fallback_v3(npc, outcome)

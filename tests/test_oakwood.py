@@ -697,5 +697,98 @@ class TestEndingTextFits(unittest.TestCase):
         self.assertLess(sum(px), 420)
 
 
+
+class TestGameplaySmoothnessPass(unittest.TestCase):
+    def test_reset_clears_speak_seq_who_and_queued_dir(self):
+        g = G.Game(seed=101)
+        g.mode = "overworld"
+        g.start_conversation("barnaby")
+        self.assertGreater(g.speak_seq, 0)
+        self.assertEqual(g.speak_who, "barnaby")
+        g.queued_dir = "right"
+        g.reset(seed=202)
+        self.assertEqual(g.speak_seq, 0)
+        self.assertIsNone(g.speak_who)
+        self.assertIsNone(g.queued_dir)
+
+    def test_input_buffered_walking_chains_next_step(self):
+        g = G.Game(seed=101)
+        g.mode = "overworld"
+        start = g.tile_of_player()
+        g.try_step("right", queue=True)
+        self.assertTrue(g.moving)
+        # Queue another step while still mid-tile
+        g.try_step("right", queue=True)
+        self.assertEqual(g.queued_dir, "right")
+        # Advance ticks until first step completes; queued step should start automatically
+        for _ in range(40):
+            g.last_tick -= 0.05
+            g.tick()
+            if not g.moving:
+                break
+        end = g.tile_of_player()
+        self.assertEqual(end[0], start[0] + 2)
+        self.assertEqual(end[1], start[1])
+
+    def test_closed_villager_skips_llm_call(self):
+        outcome = {"tactic": "press", "culprit": False, "reveal": None, "slip": False,
+                   "closed": True, "claim": "Tower", "saw": ("alex", "Library")}
+        with mock.patch.object(llm, "_call", side_effect=AssertionError("LLM should not be called")):
+            res = llm.npc_line("barnaby", "press", "PRESS: Where?", outcome, [])
+        self.assertEqual(res["reply"], llm.CLOSED_LINE["barnaby"])
+        self.assertEqual(res["source"], "scripted")
+
+    def test_vague_alibi_reply_is_repaired_to_first_person(self):
+        outcome = {"tactic": "charm", "culprit": False, "reveal": "claim", "slip": False,
+                   "closed": False, "claim": "Tavern", "saw": ("alex", "Library")}
+        fake = ({"emotion": "HAPPY", "reply": "Tavern's always buzzing with tales."}, {"tok_s": 25.0})
+        with mock.patch.object(llm, "_call", return_value=fake):
+            res = llm.npc_line("barnaby", "charm", "CHARM: Hi", outcome, [])
+        self.assertEqual(res["source"], "llm")
+        self.assertTrue(res.get("repaired"))
+        self.assertIn("I was at the Tavern", res["reply"])
+
+    def test_hard_confess_blocks_dug_by_me_and_glowing_eyes(self):
+        out_inn = {"culprit": False}
+        out_cul = {"culprit": True}
+        self.assertTrue(llm._confesses("Square got dug by me, then rebuilt!", out_inn))
+        self.assertTrue(llm._confesses("My eyes, they're glowing, I suppose.", out_cul))
+        self.assertFalse(llm._confesses("I was at the Square last night.", out_inn))
+
+    def test_confront_label_names_specific_contradiction(self):
+        g = G.Game(seed=101)
+        g.known_claim["normal_steve"] = "Smithy"
+        g.known_seen["alex"] = ("normal_steve", "Tower")
+        labels = g.choice_labels("normal_steve")
+        self.assertEqual(labels[1], "CONFRONT: Alex saw you at the Tower!")
+        # Double-alibi fallback
+        g2 = G.Game(seed=101)
+        g2.known_claim["barnaby"] = "Library"
+        g2.known_claim["grim"] = "Library"
+        labels2 = g2.choice_labels("barnaby")
+        self.assertIn("Grim", labels2[1])
+        self.assertIn("Library", labels2[1])
+
+    def test_renderer_thinking_check_and_double_alibi_notebook(self):
+        g = G.Game(seed=101)
+        g.mode = "overworld"
+        # Stand next to tunnel omen at (8, 6) facing right
+        g.px, g.py = 8 * G.T, 6 * G.T - 6
+        g.facing = "right"
+        img1 = renderer.render(g)
+        self.assertEqual(img1.size, (320, 240))
+        # Dialogue thinking state with picked question
+        g.start_conversation("alex")
+        g.conv["thinking"] = True
+        g.conv["picked"] = "CHARM: Nice redstone work, Alex!"
+        img2 = renderer.render(g)
+        self.assertEqual(img2.size, (320, 240))
+        # Notebook with double alibi
+        g.known_claim["barnaby"] = "Library"
+        g.known_claim["grim"] = "Library"
+        g.mode = "clues"
+        img3 = renderer.render(g)
+        self.assertEqual(img3.size, (320, 240))
+
 if __name__ == "__main__":
     unittest.main()

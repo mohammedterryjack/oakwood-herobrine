@@ -49,7 +49,7 @@ CHOICE_RECTS = [(6, 156, 313, 180), (6, 183, 313, 207), (6, 210, 313, 234)]
 LEAVE_RECT = (262, 6, 313, 24)
 INSPECT_OK = (110, 170, 210, 194)
 
-SPEED = 64.0  # px per second
+SPEED = 84.0  # px per second
 TACTICS = ["charm", "press", "silly"]
 SILLY_AGAIN = {
     "barnaby": "SILLY: Still trading potatoes for gossip?",
@@ -74,11 +74,9 @@ class Game:
         self.lock = threading.RLock()
         self.next_seed = seed
         self.game_no = 0
-        self.reset()
         self.llm_ok = None
         self.frame_no = 0
-        self.speak_seq = 0
-        self.speak_who = None
+        self.reset()
 
     def reset(self, seed=None):
         if seed is None:
@@ -94,6 +92,7 @@ class Game:
         self.target = None
         self.path = []
         self.walk_after = None
+        self.queued_dir = None
         self.step_t = 0.0
         self.left = M.TURNS
         self.mood = {n: "NEUTRAL" for n in NPCS}
@@ -122,6 +121,8 @@ class Game:
         self.toast = None
         self.toast_until = 0
         self.midnight = False
+        self.speak_seq = 0
+        self.speak_who = None
 
     # ------------------------------------------------------------ helpers
     @property
@@ -181,9 +182,12 @@ class Game:
         self.toast_until = time.time() + secs
 
     # ------------------------------------------------------------ movement
-    def try_step(self, d):
+    def try_step(self, d, queue=False):
         if self.moving:
+            if queue:
+                self.queued_dir = d
             return
+        self.queued_dir = None
         dx, dy = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}[d]
         self.facing = d
         ptx, pty = self.tile_of_player()
@@ -229,6 +233,7 @@ class Game:
             return False
         self.path = path
         self.walk_after = after
+        self.queued_dir = None
         return True
 
     def walk_to_npc(self, n):
@@ -242,6 +247,7 @@ class Game:
             return
         self.path = path
         self.walk_after = ("talk", n)
+        self.queued_dir = None
 
     def walk_to_omen(self, o):
         goals = self._adjacent_goals(OMEN_TILES[o])
@@ -254,6 +260,7 @@ class Game:
             return
         self.path = path
         self.walk_after = ("inspect", o)
+        self.queued_dir = None
 
     def tick(self):
         with self.lock:
@@ -293,6 +300,10 @@ class Game:
                         elif act[0] == "inspect":
                             self._face_omen(act[1])
                             self.inspect_omen(act[1])
+                    elif not self.path and self.queued_dir:
+                        qd = self.queued_dir
+                        self.queued_dir = None
+                        self.try_step(qd)
                 else:
                     if dx:
                         self.px += dist if dx > 0 else -dist
@@ -367,9 +378,26 @@ class Game:
             return ("double", dbl[0], claim)
         return None
 
+    def _confront_label(self, n, ev):
+        if not ev:
+            return llm.PRESS_LABEL[n]
+        short = {k: ("N.Steve" if k == "normal_steve" else NAMES[k]) for k in NPCS}
+        kind = ev[0]
+        if kind == "seen":
+            _, w, p = ev
+            return f"CONFRONT: {short[w]} saw you {M.AT[p]}!"
+        if kind == "omen":
+            _, m, _op = ev
+            claim = self.known_claim.get(n, "")
+            return f"CONFRONT: {short[m]} also claims {claim}!"
+        if kind == "double":
+            _, m, claim = ev
+            return f"CONFRONT: {short[m]} also says {claim}!"
+        return "CONFRONT: Your story doesn't add up!"
+
     def choice_labels(self, n):
         ev = self.confront_evidence(n)
-        press = "CONFRONT: Your story doesn't add up!" if ev else llm.PRESS_LABEL[n]
+        press = self._confront_label(n, ev)
         # Follow-up prompts change once the notebook already has this villager's
         # alibi / sighting, so repeated visits don't show the same three lines.
         if n in self.known_claim and n in self.known_seen:
@@ -619,7 +647,7 @@ class Game:
                         self.press("dpad_" + d)
                         self.path = []
                         self.walk_after = None
-                        self.try_step(d)
+                        self.try_step(d, queue=True)
                         return
                 if _inside(BTN_TALK, x, y):
                     self.press("talk")
@@ -710,7 +738,7 @@ class Game:
                 if key in dirs:
                     self.path = []
                     self.walk_after = None
-                    self.try_step(dirs[key])
+                    self.try_step(dirs[key], queue=True)
                 elif key in (" ", "enter", "e"):
                     n = self.nearby_npc()
                     if n:
