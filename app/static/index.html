@@ -471,6 +471,7 @@
       <li><b>Each Beacon needs 3 💎</b> · fall short → 1 Ward cracks, half the village &amp; their Beacons fall (2 cracks = Herobrine wins)</li>
       <li><b>Pledge any 💎</b> from 0 up to your wallet into the Beacons</li>
       <li><b>⚔️ Challenge (free)</b> → give strictly more than them to win their 💎 · draw or less = you pay · counts max 4 💎</li>
+      <li><b>1-on-1 Duel Lock</b> → one Challenge a night · skip yours and a villager may Challenge you</li>
       <li><b>Hidden roles</b> shuffle randomly every run · most 💎 wins</li>
     </ul>
     <button id="startBtn" class="primary-btn">Start Lv 1</button>
@@ -1366,6 +1367,21 @@ $("pledgeMinus").addEventListener("click", () => setPledge(SELECTED_AMT - 1));
 $("pledgePlus").addEventListener("click", () => setPledge(SELECTED_AMT + 1));
 $("pledgeAll").addEventListener("click", () => setPledge(STATE && STATE.player ? STATE.player.max_contribution : SELECTED_AMT));
 
+function aiChallengeText(ac, names) {
+  const who = (names && names[ac.challenger_id]) || ac.challenger_id;
+  const cap = ac.challenge_cap || 4;
+  const cp = ac.challenger_pledge;
+  const tp = ac.target_pledge;
+  let vs = tp + " vs " + cp + (ac.draw ? " draw" : "");
+  if (cp > cap || tp > cap) vs += " · counts " + ac.eff_target + " vs " + ac.eff_challenger + " (max " + cap + ")";
+  const held = !!ac.player_won;
+  return {
+    held,
+    text: "\u2694\uFE0F " + who + " challenged you! " + (held ? "You held" : "You lost") +
+      " (" + vs + ") · " + (held ? "+" : "-") + ac.amount + " \uD83D\uDC8E",
+  };
+}
+
 function challengeVs(cr) {
   const cap = cr.challenge_cap || 4;
   const ey = cr.eff_you !== undefined ? cr.eff_you : Math.min(cr.you, cap);
@@ -1393,6 +1409,8 @@ function renderReveal(st) {
     const cr = rec.challenge_result;
     if (cr) {
       setTimeout(() => cr.won ? AUDIO.sfxCaught() : AUDIO.sfxMissed(), lost ? 200 : 900);
+    } else if (rec.ai_challenge) {
+      setTimeout(() => rec.ai_challenge.player_won ? AUDIO.sfxCaught() : AUDIO.sfxMissed(), lost ? 200 : 900);
     }
   }
   $("revealTitle").textContent = rec.passed ? "Beacon Held" : (st.wards === 0 ? "Beacon Out" : "Ward Cracked");
@@ -1409,6 +1427,8 @@ function renderReveal(st) {
     cell.className = "tally-cell" + (amt === 0 ? " zero" : "");
     let tag = "";
     if (rec.challenge === pid) tag = rec.challenge_result && rec.challenge_result.won ? ' <span class="tag">lost ⚔</span>' : ' <span class="tag">⚔</span>';
+    if (rec.ai_challenge && rec.ai_challenge.challenger_id === pid) tag = ' <span class="tag">⚔</span>';
+    if (rec.ai_challenge && pid === "you") tag = rec.ai_challenge.player_won ? ' <span class="tag">held ⚔</span>' : ' <span class="tag">lost ⚔</span>';
     const av = pid === "you" ? pAv : pid;
     const avImg = '<img class="mini-av" src="/img/' + esc(av) + '.webp' + IMG_V + '" alt="" />';
     cell.innerHTML = '<span class="who">' + avImg + esc(names[pid] || pid) + tag + '</span><span class="amt" style="color:' + (amt === 0 ? "var(--danger)" : "var(--emerald)") + '">' + amt + "</span>";
@@ -1439,6 +1459,10 @@ function renderReveal(st) {
       ? "\u2694\uFE0F Challenge WON vs " + tName + " (" + vs + ") \u00B7 +" + cr.amount + " \uD83D\uDC8E"
       : "\u2694\uFE0F Challenge LOST vs " + tName + " (" + vs + ") \u00B7 -" + cr.amount + " \uD83D\uDC8E";
     crEl.className = "challenge-result " + (cr.won ? "won" : "lost");
+  } else if (rec.ai_challenge) {
+    const ai = aiChallengeText(rec.ai_challenge, names);
+    crEl.textContent = ai.text;
+    crEl.className = "challenge-result " + (ai.held ? "won" : "lost");
   } else {
     crEl.textContent = "";
     crEl.className = "challenge-result hidden";
@@ -1630,9 +1654,16 @@ function renderGoStats(st) {
       const a = n.contributions[pid];
       if (a === undefined) return '<td class="gone">\u2013</td>';
       const ch = n.challenge && n.challenge.target === pid;
-      return '<td class="' + (a === 0 ? "zero" : "") + '">' + a + (ch ? ' <span class="mk">\u2694</span>' : "") + '</td>';
+      const aiCh = n.ai_challenge && n.ai_challenge.challenger_id === pid;
+      const aiYou = n.ai_challenge && pid === "you";
+      const mk = (ch || aiCh || aiYou) ? ' <span class="mk" title="' + (aiCh ? "Challenged you" : (aiYou ? "Challenged by a villager" : "Challenged")) + '">\u2694</span>' : "";
+      return '<td class="' + (a === 0 ? "zero" : "") + '">' + a + mk + '</td>';
     }).join("");
-    const chal = n.challenge ? '<span class="' + (n.challenge.won ? "cw" : "cl") + '">' + (n.challenge.won ? "W" : "L") + '</span>' : "";
+    let chal = n.challenge ? '<span class="' + (n.challenge.won ? "cw" : "cl") + '">' + (n.challenge.won ? "W" : "L") + '</span>' : "";
+    if (!chal && n.ai_challenge) {
+      const held = !!n.ai_challenge.player_won;
+      chal = '<span class="' + (held ? "cw" : "cl") + '" title="A villager challenged you">' + (held ? "W" : "L") + '</span>';
+    }
     const crack = n.ward_cracked ? ' <span class="mk" title="Ward cracked">\uD83D\uDCA0</span>' : "";
     return '<tr class="' + (n.ward_cracked ? "crack" : "") + '"><td class="nlab">N' + n.night + crack + '</td>' + cells +
       '<td class="tot ' + (n.lit ? "lit" : "short") + '">' + n.total + "/" + n.threshold + (n.lit ? " \u2713" : " \u2717") + '</td><td>' + chal + '</td></tr>';
@@ -1696,6 +1727,13 @@ function renderGameOver(st) {
       LAST_GO_CHALLENGE_KEY = goKey;
       setTimeout(() => lastCr.won ? AUDIO.sfxCaught() : AUDIO.sfxMissed(), 900);
     }
+  } else if (!go.survived && st.last_night && st.last_night.ai_challenge) {
+    const ac = st.last_night.ai_challenge;
+    const names = { you: (st.player && st.player.name) || "You" };
+    for (const v of st.villagers) names[v.id] = v.name;
+    const ai = aiChallengeText(ac, names);
+    goCr.textContent = ai.text;
+    goCr.className = "challenge-result " + (ai.held ? "won" : "lost");
   } else {
     goCr.textContent = "";
     goCr.className = "challenge-result hidden";

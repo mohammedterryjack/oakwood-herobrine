@@ -513,6 +513,105 @@ class BeaconGame:
     def _compute_signals(self):
         self.signals = {vid: self._signal_tag_for(vid) for vid in self.alive_villagers}
 
+    # ------------------------------------------------------------------
+    # v20: 1-on-1 Duel Lock. AIs may Challenge the player, never each other.
+    # ------------------------------------------------------------------
+    HONEST_CHALLENGERS = ("cooperator", "copycat", "cautious")
+    AI_RARE_CHALLENGE = 0.15  # Free-Rider / Bluffer holding a spike (>=3) rarely calls you out
+
+    def _avg_contrib(self, pid):
+        vals = [h["contributions"][pid] for h in self.history if pid in h["contributions"]]
+        return sum(vals) / len(vals) if vals else None
+
+    def _player_trapped_last(self, vid):
+        """True when the player Challenged `vid` last night and lost (a draw counts as a loss)."""
+        last = self._last_night()
+        if not last or last.get("challenge") != vid or not last.get("challenge_result"):
+            return False
+        return not last["challenge_result"].get("won")
+
+    def _ai_challenge_proposals(self, contributions):
+        """Villagers willing to Challenge the player tonight (same rules as the approved sim).
+
+        Needs a previous night. The player's average pledge so far must be <= 1.5,
+        and the player must still hold >= 2 Emeralds after tonight's pledge.
+        Honest villagers propose when they pledge >= 2; a Free-Rider or Bluffer
+        only rarely, and only while holding a spike (>= 3). A villager the player
+        trapped last night does not call the player out.
+        """
+        if not self.history:
+            return []
+        if self.wallets[PLAYER_ID] < 2:
+            return []
+        avg = self._avg_contrib(PLAYER_ID)
+        if avg is None or avg > 1.5:
+            return []
+        props = []
+        for vid in self.alive_villagers:
+            pledge = contributions[vid]
+            if pledge < 2:
+                continue
+            if self.archetypes[vid] not in self.HONEST_CHALLENGERS:
+                if pledge < 3:
+                    continue
+                rr = random.Random(f"{self.seed}-{self.night}-{vid}-rare").random()
+                if rr >= self.AI_RARE_CHALLENGE:
+                    continue
+            if self._player_trapped_last(vid):
+                continue
+            props.append(vid)
+        return props
+
+    def _pick_ai_challenger(self, props, contributions):
+        """Highest pledge wins the duel lock; then higher wallet, then roster order."""
+        if not props:
+            return None
+        order = {vid: i for i, vid in enumerate(self.villagers)}
+        return sorted(
+            props,
+            key=lambda vid: (-contributions[vid], -self.wallets[vid], order[vid]),
+        )[0]
+
+    def _resolve_ai_challenge(self, challenger, contributions):
+        """Standard Challenge stake, from the AI challenger's side.
+
+        Strictly higher capped pledge wins. The winner collects their own capped
+        pledge, limited by the loser's remaining wallet. A tie goes to the defender.
+        """
+        you = contributions[challenger]
+        them = contributions[PLAYER_ID]
+        eff_you = min(you, CHALLENGE_CAP)
+        eff_them = min(them, CHALLENGE_CAP)
+        if eff_you > eff_them:
+            won = True
+            paid = min(eff_you, self.wallets[PLAYER_ID])
+            self.wallets[PLAYER_ID] -= paid
+            self.wallets[challenger] += paid
+        else:
+            won = False
+            paid = min(eff_them, self.wallets[challenger])
+            self.wallets[challenger] -= paid
+            self.wallets[PLAYER_ID] += paid
+        return {
+            "challenger_id": challenger,
+            "target_id": PLAYER_ID,
+            "initiator": "ai",
+            "challenger": challenger,
+            "target": PLAYER_ID,
+            "challenger_pledge": you,
+            "target_pledge": them,
+            "eff_challenger": eff_you,
+            "eff_target": eff_them,
+            "challenge_cap": CHALLENGE_CAP,
+            "capped": you > CHALLENGE_CAP or them > CHALLENGE_CAP,
+            "won": won,
+            "player_won": not won,
+            "draw": eff_you == eff_them,
+            "amount": paid,
+            "delta": paid if won else -paid,
+            "player_delta": -paid if won else paid,
+        }
+
     def set_challenge(self, target):
         """Toggle or clear tonight's Challenge target before contributing (free to declare)."""
         with self.lock:
@@ -599,6 +698,9 @@ class BeaconGame:
                     self.wallets[target] += paid
                     delta = -paid
                 challenge_info = {
+                    "challenger_id": PLAYER_ID,
+                    "target_id": target,
+                    "initiator": "player",
                     "target": target,
                     "you": you,
                     "them": them,
@@ -618,6 +720,15 @@ class BeaconGame:
                     "won": won,
                     "delta": delta,
                 })
+
+            # 2b) 1-on-1 Duel Lock: your Challenge locks the night. Only if you
+            # did not Challenge anyone may one AI Challenge you.
+            ai_challenge = None
+            if not target:
+                props = self._ai_challenge_proposals(contributions)
+                ai_id = self._pick_ai_challenger(props, contributions)
+                if ai_id:
+                    ai_challenge = self._resolve_ai_challenge(ai_id, contributions)
 
             # 3) Beacon outcome and bonus split.
             total = sum(contributions.values())
@@ -663,6 +774,8 @@ class BeaconGame:
                 "threshold_after": self.threshold,
                 "wallets_after": dict(self.wallets),
                 "signals": dict(self.signals),
+                "ai_challenge": ai_challenge,
+                "ai_challenges": [ai_challenge] if ai_challenge else [],
             }
             self.history.append(record)
             self.pending_challenge = None
@@ -892,10 +1005,24 @@ class BeaconGame:
                 "fair_share": round(fair, 2),
                 "contributions": dict(contribs),
                 "challenge": None if not cr else {
+                    "challenger_id": PLAYER_ID,
+                    "target_id": cr["target"],
+                    "initiator": "player",
                     "target": cr["target"],
                     "won": bool(cr["won"]),
                     "transfer": cr["amount"],
                     "delta": cr["delta"],
+                },
+                "ai_challenge": None if not h.get("ai_challenge") else {
+                    "challenger_id": h["ai_challenge"]["challenger_id"],
+                    "target_id": PLAYER_ID,
+                    "initiator": "ai",
+                    "challenger": h["ai_challenge"]["challenger_id"],
+                    "won": bool(h["ai_challenge"]["won"]),
+                    "player_won": bool(h["ai_challenge"]["player_won"]),
+                    "transfer": h["ai_challenge"]["amount"],
+                    "delta": h["ai_challenge"]["delta"],
+                    "player_delta": h["ai_challenge"]["player_delta"],
                 },
             })
 
@@ -923,20 +1050,34 @@ class BeaconGame:
             won = lost = 0
             for h in hist:
                 cr = h["challenge_result"]
-                if not cr:
+                if cr:
+                    if is_player:
+                        net_chal += cr["delta"]
+                        if cr["won"]:
+                            won += 1
+                        else:
+                            lost += 1
+                    elif cr["target"] == pid:
+                        net_chal -= cr["delta"]
+                        if cr["won"]:
+                            lost += 1
+                        else:
+                            won += 1
+                ac = h.get("ai_challenge")
+                if not ac:
                     continue
                 if is_player:
-                    net_chal += cr["delta"]
-                    if cr["won"]:
+                    net_chal += ac["player_delta"]
+                    if ac["player_won"]:
                         won += 1
                     else:
                         lost += 1
-                elif cr["target"] == pid:
-                    net_chal -= cr["delta"]
-                    if cr["won"]:
-                        lost += 1
-                    else:
+                elif ac["challenger_id"] == pid:
+                    net_chal += ac["delta"]
+                    if ac["won"]:
                         won += 1
+                    else:
+                        lost += 1
             if is_player:
                 bluff_count = None
                 bluff_rate = None

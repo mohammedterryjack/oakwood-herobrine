@@ -75,7 +75,7 @@ Pick **Steve** or **Alex**. Only Lv 1 starts open. **Ace = survive, finish 1st, 
 
 ## The Challenge
 
-Free to call. One villager a night. Only you can start one.
+Free to call. One Challenge a night (**1-on-1 Duel Lock**). If you skip yours, one villager may Challenge you.
 
 | You gave… | Result |
 |---|---|
@@ -203,6 +203,7 @@ MIT. See [LICENSE](LICENSE).
 
 ## Changelog
 
+- **v20** — **1-on-1 Duel Lock**: at most one Challenge a night. Your Challenge locks the night. If you don't Challenge, one villager may Challenge you when your average pledge so far is low (≤ 1.5) and you still hold at least 2 💎. If several want to, the highest pledge takes the duel. Same standard stake as your own Challenge. AIs never Challenge each other.
 - **v17 / AdmiralOS v20** — **Campfire semicircle banner**: the hero banner now seats everyone around the Beacon fire in a 2.5D curved semicircle (villagers on two curved flanks, you at the front), for Lv 1–6 (3–8 players) on desktop and phone. Ward crystals, the multi-Beacon pillars, the live Emerald fuel gauge and dynamic lighting stay in place; whoever is speaking (the Reveal reaction, or the last villager heard on later nights) gets a golden rim and a pulsing speech badge, and villagers taken when Ward 1 cracks sit greyed out with a 💀. **Game-Theory Analysis on the results screen**: a **Summary | Game Theory** toggle. Summary keeps the leaderboard and debrief and adds quick KPIs (nights lit, Wards lost, cooperation %, public-goods efficiency %). Game Theory shows who carried and who took (given, fair-share %, bonuses, net extraction, role tag), a compact **Contributed vs Bonuses Extracted** bar per player, and a **Night-by-Night** matrix with each pledge, Total / Goal, Ward-crack marks (💠) and Challenge results (⚔ W/L), plus detected bluffs (promised big, gave ≤ 1). The stats come from a new `game_theory_stats` block that the server only sends once the game is over, so hidden roles never leak during play.
 - **v16 / AdmiralOS v19 (`923b5f8` · Dec 28, 2026)** — **Tighter Emerald economy**: nightly income drops from **+3** to **+2** Emeralds each new night, while everyone still starts with **3 Emeralds**. Wallets no longer snowball (Smart play ends around 24 💎 on average instead of 28), and pure Hoarding stops paying off: a Hoarder falls from **10.3%** to **0.8%** of 1st places across Lv 1–6 (Lv 1: 45% → 0%). Smart play still takes 1st in **90.5%** of runs. Starting with 4 Emeralds was tested and rejected because it brought the Hoarder back to 10.3%.
 - **v15 / AdmiralOS v18 (`163dd4e` · Dec 28, 2026)** — **Uncapped Beacon pledges**: you and the villagers may pledge any amount from `0` up to your wallet into the Beacons (villagers only go above 4 when pushed: Ward-1 emergencies, high Copycat group averages, or retaliation after a Challenge above 4). A **Challenge compares and pays out at most 4 💎 per side**, so a big wallet can clutch-save the Beacons but cannot buy a guaranteed Challenge win. The quick `0–4` buttons stay one tap; once your wallet is above 4 a `−` / value / `+` stepper and an `All (N)` button appear, with a `Challenge counts max 4 💎` note whenever you dial above 4, and the Reveal shows the real pledges plus what each side counted as.

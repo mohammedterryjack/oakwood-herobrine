@@ -1656,5 +1656,207 @@ class TestGameTheoryStats(unittest.TestCase):
             self.assertIn(needle, html)
 
 
+
+class TestAiChallengeDuelLock(unittest.TestCase):
+    """v20: 1-on-1 Duel Lock. AIs may Challenge the player, never each other."""
+
+    def _hoard_until_night2(self, seed=1, level=4):
+        g = G.BeaconGame(seed=seed, level=level)
+        g.start_game()
+        g.submit_contribution(0)
+        if g.phase == "reveal":
+            g.advance_night()
+        self.assertEqual(g.phase, "dusk")
+        self.assertEqual(g.night, 2)
+        return g
+
+    def test_ai_challenges_a_free_riding_player_at_standard_stake(self):
+        g = self._hoard_until_night2(seed=1, level=4)
+        before = dict(g.wallets)
+        rec = g.submit_contribution(0)
+        ac = rec["ai_challenge"]
+        self.assertIsNotNone(ac)
+        self.assertIsNone(rec["challenge"])
+        self.assertIsNone(rec["challenge_result"])
+        self.assertEqual(ac["initiator"], "ai")
+        self.assertEqual(ac["target_id"], G.PLAYER_ID)
+        self.assertEqual(ac["challenger_id"], ac["challenger"])
+        self.assertIn(ac["challenger_id"], g.villagers)
+        self.assertTrue(ac["won"])
+        self.assertFalse(ac["player_won"])
+        stake = min(G.CHALLENGE_CAP, ac["challenger_pledge"])
+        # Wallets after the pledge, before the Challenge transfer and any bonus.
+        loser_left = before[G.PLAYER_ID] - rec["contributions"][G.PLAYER_ID]
+        self.assertEqual(ac["amount"], min(stake, loser_left))
+        self.assertEqual(ac["player_delta"], -ac["amount"])
+        self.assertEqual(ac["delta"], ac["amount"])
+        bonus = rec["bonus"] if rec["passed"] else 0
+        self.assertEqual(
+            g.wallets[G.PLAYER_ID],
+            before[G.PLAYER_ID] - rec["contributions"][G.PLAYER_ID] - ac["amount"] + bonus,
+        )
+        self.assertEqual(
+            g.wallets[ac["challenger_id"]],
+            before[ac["challenger_id"]] - rec["contributions"][ac["challenger_id"]] + ac["amount"] + bonus,
+        )
+        self.assertEqual(rec["ai_challenges"], [ac])
+        self.assertTrue(all(w >= 0 for w in g.wallets.values()))
+
+    def test_tie_goes_to_the_defending_player(self):
+        g = self._hoard_until_night2(seed=1, level=4)
+        before = dict(g.wallets)
+        rec = g.submit_contribution(3)
+        ac = rec["ai_challenge"]
+        self.assertIsNotNone(ac)
+        self.assertTrue(ac["draw"])
+        self.assertFalse(ac["won"])
+        self.assertTrue(ac["player_won"])
+        stake = min(G.CHALLENGE_CAP, ac["target_pledge"])
+        challenger_left = before[ac["challenger_id"]] - rec["contributions"][ac["challenger_id"]]
+        self.assertEqual(ac["amount"], min(stake, challenger_left))
+        self.assertGreater(ac["player_delta"], 0)
+        bonus = rec["bonus"] if rec["passed"] else 0
+        self.assertEqual(
+            g.wallets[G.PLAYER_ID],
+            before[G.PLAYER_ID] - 3 + ac["amount"] + bonus,
+        )
+        self.assertEqual(
+            g.wallets[ac["challenger_id"]],
+            before[ac["challenger_id"]] - rec["contributions"][ac["challenger_id"]] - ac["amount"] + bonus,
+        )
+
+    def test_player_challenge_locks_the_night(self):
+        g = self._hoard_until_night2(seed=1, level=4)
+        target = g.alive_villagers[0]
+        rec = g.submit_contribution(0, challenge=target)
+        self.assertEqual(rec["challenge"], target)
+        self.assertIsNotNone(rec["challenge_result"])
+        self.assertEqual(rec["challenge_result"]["initiator"], "player")
+        self.assertEqual(rec["challenge_result"]["challenger_id"], G.PLAYER_ID)
+        self.assertIsNone(rec["ai_challenge"])
+        self.assertEqual(rec["ai_challenges"], [])
+
+    def test_highest_pledge_ai_locks_the_duel(self):
+        g = G.BeaconGame(seed=4, level=4)
+        g.start_game()
+        g.submit_contribution(0)
+        if g.phase == "reveal":
+            g.advance_night()
+        contrib = {G.PLAYER_ID: 0}
+        for vid in g.alive_villagers:
+            contrib[vid] = g._villager_amount(vid)
+        saved = dict(g.wallets)
+        for pid in g.alive_player_ids():
+            g.wallets[pid] -= contrib[pid]
+        props = g._ai_challenge_proposals(contrib)
+        g.wallets.clear()
+        g.wallets.update(saved)
+        self.assertGreaterEqual(len(props), 2)
+        best = max(props, key=lambda v: (contrib[v], g.wallets[v] - contrib[v], -g.villagers.index(v)))
+        # Highest pledge, then higher remaining wallet, then roster order.
+        expected = sorted(props, key=lambda v: (-contrib[v], -(saved[v] - contrib[v]), g.villagers.index(v)))[0]
+        self.assertEqual(g._pick_ai_challenger(props, contrib), expected)
+        rec = g.submit_contribution(0)
+        self.assertEqual(rec["ai_challenge"]["challenger_id"], expected)
+        self.assertEqual(len(rec["ai_challenges"]), 1)
+        self.assertNotEqual(contrib[props[0]], contrib[props[1]])
+
+    def test_no_ai_challenge_on_the_first_night(self):
+        g = G.BeaconGame(seed=1, level=6)
+        g.start_game()
+        rec = g.submit_contribution(0)
+        self.assertIsNone(rec["ai_challenge"])
+
+    def test_game_theory_counts_ai_challenge_transfers(self):
+        g = G.BeaconGame(seed=1, level=4)
+        g.start_game()
+        seen = 0
+        while g.phase != "gameover":
+            if g.phase == "dusk":
+                st = g.state()
+                self.assertIsNone(st.get("game_theory_stats"))
+                rec = g.submit_contribution(0)
+                if rec.get("ai_challenge"):
+                    seen += 1
+                    pub = g.state()["last_night"]["ai_challenge"]
+                    self.assertNotIn("archetype", pub)
+                    self.assertNotIn("challenger_arch", pub)
+            elif g.phase == "reveal":
+                g.advance_night()
+        self.assertGreater(seen, 0)
+        gt = g.game_theory_stats()
+        ai_nights = [n for n in gt["nights"] if n["ai_challenge"]]
+        self.assertEqual(len(ai_nights), seen)
+        rows = {p["id"]: p for p in gt["players"]}
+        player_net = 0
+        ai_net = {vid: 0 for vid in g.villagers}
+        for h in g.history:
+            cr = h["challenge_result"]
+            if cr:
+                player_net += cr["delta"]
+            ac = h.get("ai_challenge")
+            if ac:
+                player_net += ac["player_delta"]
+                ai_net[ac["challenger_id"]] += ac["delta"]
+                self.assertEqual(h["ai_challenge"]["target_id"], G.PLAYER_ID)
+        self.assertEqual(rows[G.PLAYER_ID]["challenge_net"], player_net)
+        for vid in g.villagers:
+            self.assertEqual(rows[vid]["challenge_net"], ai_net[vid])
+
+    def test_balance_smart_stays_strong_and_hoarder_is_policed(self):
+        smart_first = hoard_first = hoard_hits = smart_hits = 0
+        n = 0
+        for lv in range(1, 7):
+            for seed in range(1000, 1100):
+                for name in ("smart", "hoarder"):
+                    g = G.BeaconGame(seed=seed, level=lv)
+                    g.start_game()
+                    hits = 0
+                    while g.phase == "dusk":
+                        if name == "hoarder":
+                            amt, target = 0, None
+                        else:
+                            amt, target = self._smart(g)
+                        if target:
+                            g.set_challenge(target)
+                        rec = g.submit_contribution(amt)
+                        if rec.get("ai_challenge"):
+                            hits += 1
+                            self.assertFalse(rec.get("challenge"), "duel lock allows only one Challenge")
+                            self.assertEqual(rec["ai_challenge"]["target_id"], G.PLAYER_ID)
+                        if g.phase == "reveal":
+                            g.advance_night()
+                    first = g.wards > 0 and g.player_rank() == 1
+                    if name == "smart":
+                        smart_first += first
+                        smart_hits += hits
+                    else:
+                        hoard_first += first
+                        hoard_hits += hits
+                    if name == "smart":
+                        n += 1
+        self.assertGreaterEqual(100.0 * smart_first / n, 85)
+        self.assertEqual(hoard_first, 0)
+        self.assertGreater(hoard_hits, 0)
+        self.assertEqual(smart_hits, 0)
+
+    @staticmethod
+    def _smart(g):
+        cap = lambda a: max(0, min(a, g.max_player_contribution()))
+        if not g.history:
+            return cap(3 if g.threshold >= 2 * len(g.all_players) else 2), None
+        last = g.history[-1]
+        braced = last["challenge"]
+        cands = [v for v in g.alive_villagers if last["contributions"].get(v, 9) <= 1 and v != braced]
+        if cands:
+            return cap(3), min(cands, key=lambda v: (last["contributions"][v], g.villagers.index(v)))
+        if g.night == g.max_nights and len(g.history) >= 2:
+            prev = g.history[-2]
+            bait = [v for v in g.alive_villagers if last["contributions"].get(v) == 2 and prev["challenge"] == v]
+            if bait:
+                return cap(3), bait[0]
+        return cap(2), None
+
+
 if __name__ == "__main__":
     unittest.main()
