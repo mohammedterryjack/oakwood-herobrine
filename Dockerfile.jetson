@@ -6,9 +6,9 @@
 #   * No NVIDIA driver libs bundled; libcuda.so.1 comes from the host
 #     (nvidia container runtime on JetPack, driver injection on AdmiralOS)
 #   * llama.cpp b13584 built with GGML_CUDA=ON, CMAKE_CUDA_ARCHITECTURES=87
-#   * Qwen2.5-3B-Instruct Q4_K_M baked in, all layers offloaded to the GPU (-ngl 99)
-#   * v22: Flash Attention (-fa on), q8_0 KV cache, 2048-token context, and
-#     Qwen2.5-0.5B-Instruct draft model speculative decoding (-md ... --spec-draft-n-max 6)
+#   * v23: Qwen2.5-1.5B-Instruct Q4_K_M baked in, all layers offloaded to the GPU (-ngl 99)
+#   * Flash Attention (-fa on), q8_0 KV cache, 2048-token context, and prompt caching
+#     (no draft model by default)
 #
 #   docker build -f Dockerfile.jetson -t ghcr.io/mohammedterryjack/oakwood-herobrine:jetson .
 #   docker run -d --name oakwood-herobrine --runtime nvidia \
@@ -40,20 +40,17 @@ RUN cd /src/llama.cpp-${LLAMA_BUILD} \
 
 FROM nvcr.io/nvidia/l4t-jetpack:r36.4.0
 LABEL org.opencontainers.image.source="https://github.com/mohammedterryjack/oakwood-herobrine" \
-      org.opencontainers.image.description="Oakwood: Herobrine? — Procedural 320x240 Herobrine mystery RPG powered by on-device Qwen2.5-3B CUDA on NVIDIA Jetson Orin Nano & AdmiralOS" \
+      org.opencontainers.image.description="Oakwood: Herobrine? — Procedural 320x240 Herobrine mystery RPG powered by on-device Qwen2.5-1.5B CUDA on NVIDIA Jetson Orin Nano & AdmiralOS" \
       org.opencontainers.image.licenses="MIT"
 
 ENV PYTHONUNBUFFERED=1 \
-    MODEL_PATH=/app/models/llm/qwen2.5-3b-instruct-q4_k_m.gguf \
+    LLM_MODEL_PATH=/app/models/llm/qwen2.5-1.5b-instruct-q4_k_m.gguf \
     LLAMA_URL=http://127.0.0.1:8092 \
     LLAMA_HOST=0.0.0.0 \
     LLAMA_NGL=99 \
     LLM_CTX=2048 \
     LLAMA_FLASH_ATTN=1 \
     LLAMA_KV_Q8=1 \
-    DRAFT_MODEL_PATH=/app/models/llm/qwen2.5-0.5b-instruct-q4_k_m.gguf \
-    LLAMA_NGLD=99 \
-    LLAMA_DRAFT_MAX=6 \
     LLAMA_THREADS=4 \
     PORT=8091 \
     LD_LIBRARY_PATH=/opt/llama:/usr/local/cuda/lib64
@@ -73,12 +70,9 @@ RUN wget -qO /tmp/pillow.whl "https://files.pythonhosted.org/packages/2f/bd/6741
 
 WORKDIR /app
 RUN mkdir -p /app/models/llm \
- && wget -qO /app/models/llm/qwen2.5-3b-instruct-q4_k_m.gguf \
-    "https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/resolve/main/qwen2.5-3b-instruct-q4_k_m.gguf"
-# v22: Qwen2.5-0.5B-Instruct Q4_K_M draft model (~491 MB) for speculative decoding
-RUN wget -qO /app/models/llm/qwen2.5-0.5b-instruct-q4_k_m.gguf \
-    "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf" \
- && test -s /app/models/llm/qwen2.5-0.5b-instruct-q4_k_m.gguf
+ && wget -qO /app/models/llm/qwen2.5-1.5b-instruct-q4_k_m.gguf \
+    "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf" \
+ && test -s /app/models/llm/qwen2.5-1.5b-instruct-q4_k_m.gguf
 
 COPY app /app/app
 COPY scripts/entrypoint.sh /app/scripts/entrypoint.sh

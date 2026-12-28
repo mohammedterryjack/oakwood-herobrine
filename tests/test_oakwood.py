@@ -2353,11 +2353,43 @@ class TestV22JetsonLLMSpeedups(unittest.TestCase):
         self.assertNotIn("-md", args)
         self.assertIn("-fa", args)
 
-    def test_jetson_dockerfile_sets_speedup_env_and_draft_model(self):
+    def test_jetson_dockerfile_sets_speedup_env_and_1_5b_model(self):
+        import os
+        import re
         df = (ROOT / "Dockerfile.jetson").read_text(encoding="utf-8")
-        self.assertIn("qwen2.5-0.5b-instruct-q4_k_m.gguf", df)
-        self.assertIn("DRAFT_MODEL_PATH=/app/models/llm/qwen2.5-0.5b-instruct-q4_k_m.gguf", df)
+        self.assertIn("qwen2.5-1.5b-instruct-q4_k_m.gguf", df)
+        self.assertIn("LLM_MODEL_PATH=/app/models/llm/qwen2.5-1.5b-instruct-q4_k_m.gguf", df)
         self.assertIn("LLAMA_FLASH_ATTN=1", df)
+        self.assertIn("LLAMA_KV_Q8=1", df)
+        self.assertIn("LLM_CTX=2048", df)
+        self.assertNotIn("qwen2.5-3b-instruct-q4_k_m.gguf", df)
+        self.assertNotIn("qwen2.5-0.5b-instruct-q4_k_m.gguf", df)
+        env = {}
+        logical = df.replace(chr(92) + "\n", " ")
+        for line in logical.splitlines():
+            if line.startswith("ENV "):
+                env.update(re.findall(r"(\w+)=(\S+)", line))
+        for key in ("DRAFT_MODEL_PATH", "LLAMA_NGLD", "LLAMA_DRAFT_MAX"):
+            self.assertNotIn(key, env)
+            self.assertNotIn(key + "=", df)
+        for key, value in {"LLAMA_NGL": "99", "LLAMA_THREADS": "4", "LLM_CTX": "2048",
+                           "LLAMA_FLASH_ATTN": "1", "LLAMA_KV_Q8": "1"}.items():
+            self.assertEqual(env.get(key), value)
+        env.pop("PATH", None)  # build-stage PATH
+        with mock.patch.dict(os.environ):
+            for key in ("MODEL_PATH", "LLM_MODEL_PATH"):
+                os.environ.pop(key, None)
+            args = self._entrypoint_args(env).split()
+            custom = self._entrypoint_args({**env, "LLM_MODEL_PATH": "/tmp/custom-llm.gguf"}).split()
+            override = self._entrypoint_args({**env, "MODEL_PATH": "/tmp/custom-pi.gguf"}).split()
+        path = "/app/models/llm/qwen2.5-1.5b-instruct-q4_k_m.gguf"
+        self.assertEqual(args[args.index("-m") + 1], path)
+        self.assertEqual(custom[custom.index("-m") + 1], "/tmp/custom-llm.gguf")
+        self.assertEqual(override[override.index("-m") + 1], "/tmp/custom-pi.gguf")
+        for flag, value in (("-c", "2048"), ("-ngl", "99"), ("-fa", "on"), ("-ctk", "q8_0"), ("-ctv", "q8_0")):
+            self.assertEqual(args[args.index(flag) + 1], value)
+        for flag in ("-md", "-ngld", "--spec-draft-n-max"):
+            self.assertNotIn(flag, args)
 
     def test_lv7_cosmetics(self):
         html = (ROOT / "app" / "static" / "index.html").read_text(encoding="utf-8")

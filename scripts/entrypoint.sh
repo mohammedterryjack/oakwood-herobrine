@@ -1,12 +1,13 @@
 #!/bin/sh
 # Starts the local llama.cpp server (Qwen2.5 Instruct), then the Tiny Town game server.
 # Defaults keep the original Pi/CPU behaviour (1.5B model, CPU only, llama on 127.0.0.1).
-# The Jetson CUDA image (Dockerfile.jetson) sets MODEL_PATH=...3b..., LLAMA_NGL=99, LLAMA_HOST=0.0.0.0,
-# plus v22 LLM_CTX=2048, LLAMA_FLASH_ATTN=1 and DRAFT_MODEL_PATH=...0.5b... (speculative decoding).
+# The Jetson CUDA image (Dockerfile.jetson) sets LLM_MODEL_PATH=...1.5b..., LLAMA_NGL=99, LLAMA_HOST=0.0.0.0,
+# plus LLM_CTX=2048, LLAMA_FLASH_ATTN=1 and LLAMA_KV_Q8=1. DRAFT_MODEL_PATH optionally enables speculative decoding.
+# An explicit MODEL_PATH (the original Pi/CPU setting) takes precedence over LLM_MODEL_PATH.
 set -eu
 export LLAMA_URL="${LLAMA_URL:-http://127.0.0.1:8092}"
 LLAMA_PORT="${LLAMA_URL##*:}"
-MODEL_PATH="${MODEL_PATH:-/app/models/llm/qwen2.5-1.5b-instruct-q4_k_m.gguf}"
+MODEL_PATH="${MODEL_PATH:-${LLM_MODEL_PATH:-/app/models/llm/qwen2.5-1.5b-instruct-q4_k_m.gguf}}"
 LLAMA_PID=""
 APP_PID=""
 

@@ -3,7 +3,7 @@
 
 Serves the minimalist 7-level Beacon Council web UI, dark-fantasy voxel art,
 soundtrack/SFX, and a clean JSON API backed by a 100% deterministic Python
-engine + airtight local llama.cpp (Qwen2.5-3B CUDA / 1.5B CPU) voice layer.
+engine + airtight local llama.cpp (Qwen2.5-1.5B CUDA / 1.5B CPU) voice layer.
 """
 import hashlib
 import io

@@ -1,6 +1,6 @@
 """Airtight Local LLM Layer for Oakwood: Keep the Beacon Lit (v11).
 
-Uses llama.cpp llama-server (Qwen2.5-3B-Instruct on Jetson CUDA, or 1.5B on CPU).
+Uses llama.cpp llama-server (Qwen2.5-1.5B-Instruct on Jetson CUDA, or 1.5B on CPU).
 ZERO mechanical coupling: Python decides all numbers, contributions, signal tags,
 and outcomes deterministically. The LLM only voices:
   #1 Controlled Signal Generator: 1 batched call for active villagers' Dusk Pledges (2-7 AI).
