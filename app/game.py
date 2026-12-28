@@ -38,6 +38,7 @@ LEVEL_CONFIGS = {
         "villagers": ("barnaby", "otto"),
         "archetypes": ("cooperator", "free_rider"),
         "threshold": 5,
+        "max_nights": 3,
     },
     2: {
         "level": 2,
@@ -45,6 +46,7 @@ LEVEL_CONFIGS = {
         "villagers": ("barnaby", "otto", "witch"),
         "archetypes": ("cooperator", "copycat", "free_rider"),
         "threshold": 8,
+        "max_nights": 4,
     },
     3: {
         "level": 3,
@@ -52,6 +54,7 @@ LEVEL_CONFIGS = {
         "villagers": ("barnaby", "otto", "witch", "grim"),
         "archetypes": ("cooperator", "copycat", "bluffer", "free_rider"),
         "threshold": 9,
+        "max_nights": 5,
     },
     4: {
         "level": 4,
@@ -59,13 +62,15 @@ LEVEL_CONFIGS = {
         "villagers": ("barnaby", "otto", "witch", "grim", "golem"),
         "archetypes": ("cooperator", "copycat", "cautious", "bluffer", "free_rider"),
         "threshold": 10,
+        "max_nights": 6,
     },
     5: {
         "level": 5,
         "title": "Nether Pact",
         "villagers": ("barnaby", "otto", "witch", "grim", "golem", "piglin"),
         "archetypes": ("cooperator", "copycat", "copycat", "cautious", "bluffer", "free_rider"),
-        "threshold": 14,
+        "threshold": 12,
+        "max_nights": 7,
     },
     6: {
         "level": 6,
@@ -73,6 +78,7 @@ LEVEL_CONFIGS = {
         "villagers": ("barnaby", "otto", "witch", "grim", "golem", "piglin", "warden"),
         "archetypes": ("cooperator", "cooperator", "copycat", "copycat", "cautious", "bluffer", "free_rider"),
         "threshold": 17,
+        "max_nights": 8,
     },
 }
 
@@ -154,6 +160,7 @@ def level_catalog():
             "title": cfg["title"],
             "players": 1 + len(cfg["villagers"]),
             "threshold": cfg["threshold"],
+            "max_nights": cfg["max_nights"],
             "villagers": [
                 {"id": vid, "name": VILLAGER_META[vid]["name"], "role": VILLAGER_META[vid]["role"]}
                 for vid in cfg["villagers"]
@@ -183,6 +190,7 @@ class BeaconGame:
             self.villagers = cfg["villagers"]
             self.all_players = (PLAYER_ID,) + self.villagers
             self.threshold = cfg["threshold"]
+            self.max_nights = cfg["max_nights"]
 
             if seed is None:
                 seed = random.SystemRandom().randint(1, 999_999)
@@ -197,7 +205,7 @@ class BeaconGame:
             # Deterministic per-night mood rolls so every seed has subtle variety
             self.mood = {
                 (n, vid): self.rng.random()
-                for n in range(1, MAX_NIGHTS + 1)
+                for n in range(1, self.max_nights + 1)
                 for vid in self.villagers
             }
 
@@ -518,11 +526,11 @@ class BeaconGame:
             return record
 
     def advance_night(self):
-        """Move from reveal overlay to the next night (or end-of-game after Night 5)."""
+        """Move from reveal overlay to the next night (or end-of-game after the level's final night)."""
         with self.lock:
             if self.phase != "reveal":
                 raise ValueError("can only advance from reveal phase")
-            if self.night >= MAX_NIGHTS or self.wards == 0:
+            if self.night >= self.max_nights or self.wards == 0:
                 self.phase = "gameover"
                 self.updated_at = time.time()
                 return self.phase
@@ -678,7 +686,7 @@ class BeaconGame:
                 "levels": level_catalog(),
                 "phase": self.phase,
                 "night": self.night,
-                "max_nights": MAX_NIGHTS,
+                "max_nights": self.max_nights,
                 "wards": self.wards,
                 "max_wards": INITIAL_WARDS,
                 "threshold": self.threshold,

@@ -277,6 +277,13 @@ class TestChallengeBalanceSimulation(unittest.TestCase):
             cands = [v for v in g.villagers if last["contributions"][v] <= 1 and v != braced]
             if cands:
                 return cap(3), min(cands, key=lambda v: (last["contributions"][v], g.villagers.index(v)))
+            # Final night: a villager you caught earlier who "gave" 2 last night is baiting a repeat
+            # Challenge, then drops back to 0 tonight. Call the bait out on the last night.
+            if g.night == g.max_nights and len(g.history) >= 2:
+                prev = g.history[-2]
+                bait = [v for v in g.villagers if last["contributions"][v] == 2 and prev["challenge"] == v]
+                if bait:
+                    return cap(3), bait[0]
             return cap(2), None
         if name == "repeat_farmer":  # locks onto the first 0-1 giver and challenges them every night, giving 3
             lock = None
@@ -731,6 +738,51 @@ class TestFirstPlaceUnlock(unittest.TestCase):
         # Same wallet but a villager contributed more: the player is 2nd.
         g.total_contributed[g.villagers[0]] = 4
         self.assertEqual(g.player_rank(), 2)
+
+
+class TestPerLevelNightsAndTallyIcons(unittest.TestCase):
+    """Nights scale 3..8 across Lv 1..6, and the Midnight Reveal tally shows every portrait."""
+
+    def test_max_nights_scale_by_level(self):
+        expected = {1: 3, 2: 4, 3: 5, 4: 6, 5: 7, 6: 8}
+        catalog = {c["level"]: c for c in G.level_catalog()}
+        for lv, n in expected.items():
+            self.assertEqual(G.LEVEL_CONFIGS[lv]["max_nights"], n)
+            self.assertEqual(catalog[lv]["max_nights"], n)
+            g = G.BeaconGame(seed=11, level=lv)
+            self.assertEqual(g.max_nights, n)
+            self.assertEqual(g.state()["max_nights"], n)
+
+    def test_game_ends_after_the_levels_own_night_count(self):
+        for lv in range(1, 7):
+            g = G.BeaconGame(seed=300 + lv, level=lv)
+            g.start_game()
+            nights = 0
+            rng = random.Random(7)
+            while g.phase == "dusk":
+                amt, target = TestChallengeBalanceSimulation._policy("smart", g, rng)
+                if target:
+                    g.set_challenge(target)
+                g.submit_contribution(amt)
+                nights += 1
+                if g.phase == "reveal" and g.wards > 0:
+                    g.advance_night()
+                elif g.phase == "reveal":
+                    break
+            self.assertGreater(g.wards, 0, f"Lv {lv} lost the Beacon")
+            self.assertEqual(nights, lv + 2, f"Lv {lv} played {nights} nights")
+            self.assertEqual(g.phase, "gameover")
+
+    def test_beacon_targets_after_tuning(self):
+        self.assertEqual([G.LEVEL_CONFIGS[lv]["threshold"] for lv in range(1, 7)], [5, 8, 9, 10, 12, 17])
+
+    def test_reveal_tally_shows_every_characters_icon(self):
+        html = (APP / "static" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('const av = pid === "you" ? pAv : pid;', html)
+        self.assertNotIn('const avImg = pid === "you" ?', html)
+        self.assertIn(".tally-cell .mini-av", html)
+        self.assertIn('id="objectiveText"', html)
+        self.assertIn('cfg.max_nights + " nights', html)
 
 
 if __name__ == "__main__":

@@ -4,7 +4,7 @@
 
 **A social deduction game about Emeralds, liars, and one very nervous village Beacon. It runs entirely on a Jetson Orin Nano Super, with Qwen2.5-3B talking for the villagers on the GPU.**
 
-Pick Steve or Alex, listen to what everyone *says* they'll give, figure out who's full of it, and try to finish five nights richer than the freeloaders. Win, and the next level opens, all the way up to The Warden.
+Pick Steve or Alex, listen to what everyone *says* they'll give, figure out who's full of it, and try to finish every night richer than the freeloaders. Win, and the next level opens, all the way up to The Warden.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![AdmiralOS · Jetson Orin Nano](https://img.shields.io/badge/AdmiralOS-Jetson%20Orin%20Nano-76B900?logo=nvidia&logoColor=white)](https://docs.admrl.co/core-concepts/jetson-orin-cuda/)
@@ -27,7 +27,7 @@ Pick Steve or Alex, listen to what everyone *says* they'll give, figure out who'
 
 Midnight fog is rolling into Oakwood, and Herobrine is out there in the trees waiting for the lights to go out. The only thing keeping him back is the village Torch Beacon, and the Beacon only burns if people feed it Emeralds.
 
-So every night for five nights, the Beacon Council meets. You sit down as **Steve** or **Alex**. Everyone secretly puts in 0 to 4 Emeralds. Everyone also makes a little pledge first, and that's where the fun starts, because plenty of them are lying through their teeth.
+Night after night, the Beacon Council meets: 3 nights on Lv 1, one more night for each level up, all the way to 8 nights on Lv 6. You sit down as **Steve** or **Alex**. Everyone secretly puts in 0 to 4 Emeralds. Everyone also makes a little pledge first, and that's where the fun starts, because plenty of them are lying through their teeth.
 
 You want two things at once, and they fight each other:
 
@@ -52,7 +52,7 @@ And here's the new twist: **villagers remember**. Catch a Free-Rider once and th
 1. **Listen at Dusk.** Each villager makes a short pledge in their own voice. Otto the Wandering Trader fusses over his llama, Grim the Pillager barely hides his contempt, The Warden whispers. Read the tone, then secretly **pledge 0 to 4 Emeralds**.
 2. **Challenge someone, if you dare.** Think someone's freeloading? Tap **Challenge** on one villager before you submit. It's optional and free. Only you can start a Challenge.
 3. **Midnight Reveal.** Every pledge flips over and any Challenge gets settled. If the council hit the Beacon goal, everyone shares a **1.5× bonus**. If not, **one of the two Wards cracks**.
-4. **Dawn or disaster.** Make it through five nights with at least one Ward standing and you win. Finish **1st on the leaderboard** and the next level unlocks. Lose both Wards and Herobrine wins.
+4. **Dawn or disaster.** Make it through every night of the level with at least one Ward standing and you win. Finish **1st on the leaderboard** and the next level unlocks. Lose both Wards and Herobrine wins.
 
 ## Steve, Alex, and six levels to unlock
 
@@ -60,16 +60,16 @@ Pick **Steve** or **Alex** on the title screen. The game remembers your pick.
 
 Only **Lv 1** is open when you start. **Finish a level in 1st place to unlock the next one.** Surviving in 2nd place or lower keeps the next level locked. Locked levels show a 🔒, levels you've taken 1st on get a ✓ and can be replayed, and your progress is saved in the browser.
 
-Each level adds one new face to the council. The hidden roles get shuffled across the cast every run, so you can't just memorise who's the rat, and they're revealed at the end.
+Each level adds one new face to the council and one more night to survive. The hidden roles get shuffled across the cast every run, so you can't just memorise who's the rat, and they're revealed at the end.
 
-| Level | Council | Players | Beacon goal | Who's new | Unlocked by |
-|---|---|---:|---:|---|---|
-| **Lv 1** · Village Gate | You + Barnaby, Otto | 3 | 5+ | **Barnaby** (Villager) and **Otto** (Wandering Trader, llama included) | Open from the start |
-| **Lv 2** · Potion Watch | + Vesper | 4 | 8+ | **Vesper** (Witch) | 1st place on Lv 1 |
-| **Lv 3** · Raider Council | + Grim | 5 | 9+ | **Grim** (Pillager) | 1st place on Lv 2 |
-| **Lv 4** · Iron Bastion | + Bouldor | 6 | 10+ | **Bouldor** (Iron Golem) | 1st place on Lv 3 |
-| **Lv 5** · Nether Pact | + Bram | 7 | 14+ | **Bram** (Piglin) | 1st place on Lv 4 |
-| **Lv 6** · Deep Dark | + The Warden | 8 | 17+ | **The Warden** | 1st place on Lv 5 |
+| Level | Council | Players | Nights | Beacon goal | Who's new | Unlocked by |
+|---|---|---:|---:|---:|---|---|
+| **Lv 1** · Village Gate | You + Barnaby, Otto | 3 | 3 | 5+ | **Barnaby** (Villager) and **Otto** (Wandering Trader, llama included) | Open from the start |
+| **Lv 2** · Potion Watch | + Vesper | 4 | 4 | 8+ | **Vesper** (Witch) | 1st place on Lv 1 |
+| **Lv 3** · Raider Council | + Grim | 5 | 5 | 9+ | **Grim** (Pillager) | 1st place on Lv 2 |
+| **Lv 4** · Iron Bastion | + Bouldor | 6 | 6 | 10+ | **Bouldor** (Iron Golem) | 1st place on Lv 3 |
+| **Lv 5** · Nether Pact | + Bram | 7 | 7 | 12+ | **Bram** (Piglin) | 1st place on Lv 4 |
+| **Lv 6** · Deep Dark | + The Warden | 8 | 8 | 17+ | **The Warden** | 1st place on Lv 5 |
 
 ## Why a local LLM makes this better
 
@@ -85,18 +85,18 @@ There's sound too: a spooky dusk loop that crossfades into a fog loop when a War
 
 ### Speed on the Jetson
 
-Measured on the Jetson Orin Nano Super running `ghcr.io/mohammedterryjack/oakwood-herobrine:jetson` through AdmiralOS, over a full 5-night game:
+Measured on the Jetson Orin Nano Super running `ghcr.io/mohammedterryjack/oakwood-herobrine:jetson` through AdmiralOS, over a full game:
 
 | Stage | Result | Time on Jetson CUDA |
 |---|---|---|
 | `GET /health` | `ok: true, llm: true` | instant |
-| All Dusk pledges (one batched call) | 5/5 nights from the LLM | 2.77 to 3.39 s (avg 3.14 s) |
-| Midnight Reveal reactions | 5/5 nights from the LLM, no wrong numbers | 0.62 to 0.77 s (avg 0.68 s) |
+| All Dusk pledges (one batched call) | every night from the LLM | 2.77 to 3.39 s (avg 3.14 s) |
+| Midnight Reveal reactions | every night from the LLM, no wrong numbers | 0.62 to 0.77 s (avg 0.68 s) |
 | End-of-game debrief | from the LLM, stats matched | under 2 s |
 
 ## Rules in detail
 
-1. **Money.** Everyone starts with **3 Emeralds** and gets **+3** at the start of each new night. Each night everyone secretly pledges **0 to 4**.
+1. **Money.** Everyone starts with **3 Emeralds** and gets **+3** at the start of each new night. Each night everyone secretly pledges **0 to 4**. Over a level that's 9 Emeralds of income on Lv 1, up to 24 on Lv 6, so nobody runs dry just from playing.
 2. **Beacon goal.** Each level has its own goal (see the table). Hit it and the pot pays **1.5×**, split evenly. Miss it and **1 Ward cracks**. At **0 Wards** everyone loses.
 3. **Hidden roles**, shuffled every run:
    - **Cooperator:** gives 2 or 3, and 4 when a Ward is down. If you beat them in a Challenge they proudly hold at 3 or more. If you somehow out-give them and win, they step up to 4.
@@ -114,18 +114,18 @@ Measured on the Jetson Orin Nano Super running `ghcr.io/mohammedterryjack/oakwoo
 
 Each strategy played 100 seeded games on every level. The smart and repeat-farmer strategies only look at public history (what everyone actually gave on earlier nights). They never see hidden roles. Each cell is the share of games that reached Dawn and the share that finished **1st**.
 
-| Level (goal) | Hoarder: give 0 | Passive: give 3, never Challenge | Repeat farmer: lock onto one freeloader and Challenge them every night, give 3 | Smart: Challenge a recent 0 or 1 giver, but not one you Challenged last night, give 3 |
+| Level · nights (goal) | Hoarder: give 0 | Passive: give 3, never Challenge | Repeat farmer: lock onto one freeloader and Challenge them every night, give 3 | Smart: Challenge a recent 0 or 1 giver, but not one you Challenged last night, give 3; on the final night, call out a caught villager who baited with 2 |
 |---|---|---|---|---|
-| **Lv 1** (5+) | 0% survive | 100% survive · 0% 1st | 100% survive · 100% 1st | **100% survive · 100% 1st** |
-| **Lv 2** (8+) | 0% survive | 100% survive · 0% 1st | 100% survive · 100% 1st | **100% survive · 100% 1st** |
-| **Lv 3** (9+) | 0% survive | 100% survive · 0% 1st | 100% survive · **0% 1st** | **100% survive · 100% 1st** |
-| **Lv 4** (10+) | 0% survive | 78% survive · 0% 1st | 100% survive · **0% 1st** | **100% survive · 84% 1st** |
-| **Lv 5** (14+) | 0% survive | 64% survive · 0% 1st | 100% survive · **0% 1st** | **100% survive · 78% 1st** |
-| **Lv 6** (17+) | 0% survive | 100% survive · 0% 1st | 100% survive · **0% 1st** | **100% survive · 78% 1st** |
+| **Lv 1** · 3 nights (5+) | 0% survive | 100% survive · 0% 1st | 100% survive · 100% 1st | **100% survive · 100% 1st** |
+| **Lv 2** · 4 nights (8+) | 0% survive | 100% survive · 0% 1st | 100% survive · 24% 1st | **100% survive · 100% 1st** |
+| **Lv 3** · 5 nights (9+) | 0% survive | 100% survive · 0% 1st | 100% survive · 16% 1st | **100% survive · 100% 1st** |
+| **Lv 4** · 6 nights (10+) | 0% survive | 65% survive · 0% 1st | 100% survive · 26% 1st | **100% survive · 95% 1st** |
+| **Lv 5** · 7 nights (12+) | 0% survive | 74% survive · 0% 1st | 100% survive · 27% 1st | **100% survive · 78% 1st** |
+| **Lv 6** · 8 nights (17+) | 0% survive | 100% survive · 0% 1st | 100% survive · 9% 1st | **100% survive · 83% 1st** |
 
 Hoarding always ends with Herobrine winning. Playing nice and never challenging usually keeps the Beacon alive, but the freeloaders finish ahead of you. From Lv 3 on, hammering the same freeloader every night walks into their trap and never takes first place. The old habit of always challenging whoever gave 0 or 1 last night does the same thing, and drops to 17 to 22% first place on Lv 3 to 6. Backing off for a night after a catch, or switching to the other freeloader, is what wins now.
 
-One honest note on Lv 1 and Lv 2: a repeat farmer who gives 3 still finishes first there, because the first bait is only 2 Emeralds and a pledge of 3 still beats it. The trap does land later, and a repeat farmer who gives 2 gets caught by it and finishes first in 0% of games on every level.
+One honest note on Lv 1: a repeat farmer who gives 3 still finishes first there, because the first bait is only 2 Emeralds and a pledge of 3 still beats it. The trap does land from Lv 2 on, and a repeat farmer who gives 2 gets caught by it and finishes first in 0% of games on every level. With 4 nights, Lv 2 now ends on the night the bait shows a 2, so smart play calls that bait out on the final night instead of waiting for the 0.
 
 I also tried letting the villagers start Challenges too. It didn't make the game better. Survival stayed the same, smart play won first place less often on the later levels (69% vs 78% on Lv 6), and the Midnight Reveal filled up with extra Challenge results. So Challenges stay yours alone.
 

@@ -474,7 +474,7 @@ def build_pledge_messages(game):
     vids = game.villagers
     if last is None:
         context = (
-            f"Lv {game.level} Night 1/{G.MAX_NIGHTS}. Wards: {game.wards}/{G.INITIAL_WARDS}. "
+            f"Lv {game.level} Night 1/{game.max_nights}. Wards: {game.wards}/{G.INITIAL_WARDS}. "
             f"Everyone starts with 3 Emeralds. Beacon needs {game.threshold}."
         )
     else:
@@ -491,7 +491,7 @@ def build_pledge_messages(game):
             else f" Beacon held (+{last['bonus']} bonus each)."
         )
         context = (
-            f"Lv {game.level} Night {game.night}/{G.MAX_NIGHTS}. Wards: {game.wards}/{G.INITIAL_WARDS}. "
+            f"Lv {game.level} Night {game.night}/{game.max_nights}. Wards: {game.wards}/{G.INITIAL_WARDS}. "
             f"Last night total: {last['total']}/{game.threshold}.{ward_txt}{zero_txt}"
         )
 
@@ -717,7 +717,7 @@ def valid_debrief(text, game):
         facts["level"],
         facts["nights_survived"],
         facts["nights_played"],
-        G.MAX_NIGHTS,
+        game.max_nights,
         facts["total_given"],
         facts["challenges"],
         facts["challenges_won"],

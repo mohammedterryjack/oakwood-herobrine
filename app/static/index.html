@@ -26,7 +26,7 @@
 
   /* Hero */
   .hero { position: relative; border: 1.5px solid var(--border); border-radius: 14px; overflow: hidden;
-    background: #090b10 url("/img/beacon_banner.webp") center / cover no-repeat; margin-bottom: 10px; }
+    background: #090b10 url("/img/beacon_banner.webp?v=15") center / cover no-repeat; margin-bottom: 10px; }
   #beaconCanvas { display: block; width: 100%; height: 118px; image-rendering: pixelated; image-rendering: crisp-edges; }
   .hero-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between;
     padding: 8px 12px; pointer-events: none;
@@ -155,6 +155,7 @@
   .tally-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 6px; margin-bottom: 10px; }
   .tally-cell { background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px; padding: 7px 8px;
     display: flex; justify-content: space-between; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 700; min-width: 0; }
+  .tally-cell .mini-av { width: 20px; height: 20px; }
   .tally-cell .who { display: inline-flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tally-cell.zero { border-color: rgba(248,113,113,0.5); }
   .tally-cell .amt { font-weight: 900; font-size: 15px; flex-shrink: 0; }
@@ -217,7 +218,7 @@
           <button id="soundBtn" class="pill-btn sound-pill" aria-pressed="true" title="Toggle sound">🔊 Sound</button>
         </div>
       </div>
-      <p class="objective">Keep the Beacon lit for 5 nights — finish richest.</p>
+      <p class="objective" id="objectiveText">Keep the Beacon lit — finish richest.</p>
     </div>
   </div>
 
@@ -238,10 +239,10 @@
     <p class="sec-label">Your Avatar</p>
     <div id="avatarPicker" class="avatar-row">
       <button type="button" class="avatar-opt" data-avatar="steve">
-        <img src="/img/steve.webp" alt="Steve" /><span>Steve</span>
+        <img src="/img/steve.webp?v=15" alt="Steve" /><span>Steve</span>
       </button>
       <button type="button" class="avatar-opt" data-avatar="alex">
-        <img src="/img/alex.webp" alt="Alex" /><span>Alex</span>
+        <img src="/img/alex.webp?v=15" alt="Alex" /><span>Alex</span>
       </button>
     </div>
 
@@ -296,7 +297,7 @@
 
   <section id="gameoverView" class="panel hidden">
     <figure id="herobrineReveal" class="herobrine-reveal hidden">
-      <img src="/img/herobrine_loss.webp" alt="Herobrine in the fog behind the dark Beacon" width="960" height="360" />
+      <img src="/img/herobrine_loss.webp?v=15" alt="Herobrine in the fog behind the dark Beacon" width="960" height="360" />
     </figure>
     <div id="goBanner" class="reveal-banner pass">
       <div id="goTitle" class="t"></div>
@@ -318,6 +319,8 @@
 </div>
 
 <script>
+// Cache-bust portraits: art filenames are reused across versions (v9 grim.webp was the Iron Golem).
+const IMG_V = "?v=15";
 const AVATAR_KEY = "oakwood_avatar";
 const CLEARED_KEY = "oakwood_first_place_levels";
 let STATE = null;
@@ -702,7 +705,7 @@ function renderLevelPills(container, st, onPick) {
       b.title = "Finish Lv " + (cfg.level - 1) + " in 1st to unlock";
     } else {
       b.textContent = "Lv " + cfg.level + (cleared ? " \u2713" : "");
-      b.title = "Lv " + cfg.level + ": " + cfg.title + " (" + cfg.players + " players, Beacon " + cfg.threshold + "+)";
+      b.title = "Lv " + cfg.level + ": " + cfg.title + " (" + cfg.players + " players, " + cfg.max_nights + " nights, Beacon " + cfg.threshold + "+)";
       b.addEventListener("click", () => { if (isLevelUnlocked(cfg.level)) onPick(cfg.level); });
     }
     container.appendChild(b);
@@ -730,10 +733,11 @@ function renderTitle(st) {
   });
   const cfg = (st.levels || []).find(c => c.level === st.level);
   if (cfg) {
-    const strip = cfg.villagers.map(v => '<img src="/img/' + esc(v.id) + '.webp" alt="' + esc(v.name) + '" title="' + esc(v.name + " · " + v.role) + '" />').join("");
+    const strip = cfg.villagers.map(v => '<img src="/img/' + esc(v.id) + '.webp' + IMG_V + '" alt="' + esc(v.name) + '" title="' + esc(v.name + " · " + v.role) + '" />').join("");
     $("levelPreview").innerHTML =
       '<span class="cast-strip">' + strip + "</span>" +
-      "<span>Lv " + cfg.level + " \u00B7 " + cfg.players + " players \u00B7 Beacon " + cfg.threshold + "+</span>";
+      "<span>Lv " + cfg.level + " \u00B7 " + cfg.players + " players \u00B7 " + cfg.max_nights + " nights \u00B7 Beacon " + cfg.threshold + "+</span>";
+    if (cfg.max_nights) $("objectiveText").textContent = "Keep the Beacon lit for " + cfg.max_nights + " nights \u2014 finish richest.";
   }
   $("startBtn").textContent = "Start Lv " + st.level;
 }
@@ -754,7 +758,7 @@ function render(st) {
   hw.className = "hpill " + (st.wards === st.max_wards ? "gold" : "danger");
   const pAv = (st.player && st.player.avatar) || SELECTED_AVATAR;
   const pName = (st.player && st.player.name) || (pAv === "alex" ? "Alex" : "Steve");
-  $("hudWallet").innerHTML = '<img class="mini-av" src="/img/' + esc(pAv) + '.webp" alt="' + esc(pName) + '" />' + esc(pName) + " \uD83D\uDC8E " + st.player.wallet;
+  $("hudWallet").innerHTML = '<img class="mini-av" src="/img/' + esc(pAv) + '.webp' + IMG_V + '" alt="' + esc(pName) + '" />' + esc(pName) + " \uD83D\uDC8E " + st.player.wallet;
   $("hudGoal").textContent = "Beacon " + st.threshold + "+";
 
   $("titleView").classList.toggle("hidden", st.phase !== "title");
@@ -788,7 +792,7 @@ function renderDusk(st) {
       ? thinkingHtml()
       : "\u201C" + esc(v.pledge || "Ready for tonight.") + "\u201D";
     card.innerHTML =
-      '<img class="portrait" src="/img/' + esc(v.id) + '.webp" data-vid="' + esc(v.id) + '" alt="' + esc(v.name) + '" onerror="this.onerror=null;this.src=\'/sprite/\'+this.dataset.vid+\'.png\'" />' +
+      '<img class="portrait" src="/img/' + esc(v.id) + '.webp' + IMG_V + '" data-vid="' + esc(v.id) + '" alt="' + esc(v.name) + '" onerror="this.onerror=null;this.src=\'/sprite/\'+this.dataset.vid+\'.png\'" />' +
       '<div class="vhead"><span class="vname">' + esc(v.name) + '</span><span class="role-badge">' + esc(v.role) + "</span></div>" +
       '<span class="wallet-chip">\uD83D\uDC8E ' + v.wallet + "</span>" +
       '<div class="quote">' + quoteHtml + "</div>" +
@@ -855,7 +859,8 @@ function renderReveal(st) {
     cell.className = "tally-cell" + (amt === 0 ? " zero" : "");
     let tag = "";
     if (rec.challenge === pid) tag = rec.challenge_result && rec.challenge_result.won ? ' <span class="tag">lost ⚔</span>' : ' <span class="tag">⚔</span>';
-    const avImg = pid === "you" ? '<img class="mini-av" src="/img/' + esc(pAv) + '.webp" alt="" />' : "";
+    const av = pid === "you" ? pAv : pid;
+    const avImg = '<img class="mini-av" src="/img/' + esc(av) + '.webp' + IMG_V + '" alt="" />';
     cell.innerHTML = '<span class="who">' + avImg + esc(names[pid] || pid) + tag + '</span><span class="amt" style="color:' + (amt === 0 ? "var(--danger)" : "var(--emerald)") + '">' + amt + "</span>";
     grid.appendChild(cell);
   }
@@ -877,7 +882,7 @@ function renderReveal(st) {
   const reactor = $("reactorImg");
   reactor.dataset.vid = sp;
   reactor.onerror = function () { this.onerror = null; this.src = "/sprite/" + this.dataset.vid + ".png"; };
-  reactor.src = "/img/" + sp + ".webp";
+  reactor.src = "/img/" + sp + ".webp" + IMG_V;
   $("reactorName").textContent = names[sp] || sp;
   const reactBusy = !!st.llm_busy && react.source !== "llm";
   $("reactorThinking").classList.toggle("hidden", !reactBusy);
@@ -942,7 +947,7 @@ function renderGameOver(st) {
     const av = row.avatar || row.id;
     tr.innerHTML =
       "<td>#" + row.rank + "</td>" +
-      '<td><span class="lb-player"><img class="mini-av" src="/img/' + esc(av) + '.webp" alt="" />' + esc(row.name) + "</span></td>" +
+      '<td><span class="lb-player"><img class="mini-av" src="/img/' + esc(av) + '.webp' + IMG_V + '" alt="" />' + esc(row.name) + "</span></td>" +
       '<td><span class="arch-tag">' + esc(row.is_player ? "You" : row.archetype_label) + "</span></td>" +
       '<td style="color:var(--emerald);font-weight:800;">' + row.wallet + "</td>";
     tbody.appendChild(tr);

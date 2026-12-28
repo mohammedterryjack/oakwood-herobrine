@@ -5,6 +5,7 @@ Serves the minimalist 6-level Beacon Council web UI, dark-fantasy voxel art,
 soundtrack/SFX, and a clean JSON API backed by a 100% deterministic Python
 engine + airtight local llama.cpp (Qwen2.5-3B CUDA / 1.5B CPU) voice layer.
 """
+import hashlib
 import io
 import json
 import os
@@ -267,10 +268,21 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(404, json.dumps({"error": "not found"}))
         ctype = "image/webp" if name.endswith(".webp") else "image/png"
         data = target.read_bytes()
+        # Revalidate every time: art files keep their names across versions (v9 grim.webp was
+        # the Iron Golem), so a long max-age left phones showing stale portraits.
+        etag = '"' + hashlib.sha256(data).hexdigest()[:32] + '"'
+        inm = (self.headers.get("If-None-Match") or "").strip()
+        if inm and etag in [t.strip() for t in inm.split(",")]:
+            self.send_response(304)
+            self.send_header("ETag", etag)
+            self.send_header("Cache-Control", "no-cache")
+            self.end_headers()
+            return
         self.send_response(200)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "public, max-age=86400")
+        self.send_header("ETag", etag)
+        self.send_header("Cache-Control", "no-cache")
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(data)
