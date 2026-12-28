@@ -43,94 +43,133 @@
 
   /* HUD pills */
   .hud { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; }
-  .hpill { font-size: 13px; font-weight: 800; padding: 6px 11px; border-radius: 999px; background: var(--panel);
-    border: 1px solid var(--border); white-space: nowrap; }
+  .hpill { font-size: 12.5px; font-weight: 800; padding: 5px 10px; border-radius: 999px; background: var(--panel);
+    border: 1px solid var(--border); white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; }
+  .hpill.lv { color: var(--accent); border-color: rgba(56,189,248,0.4); }
   .hpill.gold { color: var(--gold); }
   .hpill.em { color: var(--emerald); }
   .hpill.danger { color: var(--danger); border-color: rgba(248,113,113,0.5); }
+  .mini-av { width: 18px; height: 18px; border-radius: 4px; object-fit: cover; border: 1px solid rgba(255,255,255,0.2); flex-shrink: 0; }
   .hud .llm-dot { margin-left: auto; width: 8px; height: 8px; border-radius: 50%; background: #64748b; }
   .hud .llm-dot.live { background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
 
   .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 10px; }
 
-  /* Title */
-  .title-card { text-align: center; padding: 18px 14px; }
-  .title-card .objective-big { margin: 0 0 14px; font-size: 17px; font-weight: 800; line-height: 1.35; }
-  .title-actions { display: flex; justify-content: center; gap: 8px; margin-bottom: 12px; }
-  .rules-btn { cursor: pointer; font-size: 13px; font-weight: 800; padding: 8px 14px; border-radius: 999px; min-height: 38px;
+  /* Title & selectors */
+  .title-card { text-align: center; padding: 16px 14px; }
+  .title-card .objective-big { margin: 0 0 12px; font-size: 16px; font-weight: 800; line-height: 1.35; }
+  .sec-label { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 6px; }
+
+  .avatar-row { display: flex; justify-content: center; gap: 8px; margin-bottom: 12px; }
+  .avatar-opt { cursor: pointer; display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px;
+    border-radius: 12px; border: 1.5px solid var(--border); background: var(--panel-2); color: var(--text);
+    font-size: 14px; font-weight: 800; min-height: 46px; transition: border-color 0.15s, background 0.15s; }
+  .avatar-opt img { width: 34px; height: 34px; border-radius: 8px; object-fit: cover; border: 1px solid var(--border); }
+  .avatar-opt.selected { border-color: var(--emerald); background: rgba(52,211,153,0.14); color: #d1fae5; }
+
+  .level-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 8px; }
+  .lv-pill { cursor: pointer; font-size: 12.5px; font-weight: 800; padding: 6px 10px; border-radius: 999px; min-height: 34px;
+    border: 1.5px solid var(--border); background: var(--panel-2); color: var(--muted); white-space: nowrap; }
+  .lv-pill.selected { border-color: var(--gold); background: rgba(251,191,36,0.15); color: var(--gold); }
+  .lv-pill.cleared { border-color: rgba(52,211,153,0.45); color: #a7f3d0; }
+  .lv-pill.cleared.selected { border-color: var(--gold); color: var(--gold); }
+
+  .level-preview { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px;
+    font-size: 12.5px; color: var(--muted); margin: 0 0 12px; }
+  .cast-strip { display: inline-flex; align-items: center; gap: 3px; }
+  .cast-strip img { width: 22px; height: 22px; border-radius: 5px; object-fit: cover; border: 1px solid var(--border); }
+
+  .title-actions { display: flex; justify-content: center; gap: 8px; margin-bottom: 10px; }
+  .rules-btn { cursor: pointer; font-size: 12.5px; font-weight: 800; padding: 7px 13px; border-radius: 999px; min-height: 36px;
     border: 1px solid var(--border); background: var(--panel-2); color: var(--muted); }
   .rules-btn[aria-expanded="true"] { color: var(--gold); border-color: rgba(251,191,36,0.5); }
-  .rules { list-style: none; padding: 0; margin: 0 0 14px; display: grid; gap: 6px; text-align: left; }
+  .rules { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 6px; text-align: left; }
   .rules li { background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px; padding: 8px 11px; font-size: 13px; }
   .rules b { color: var(--gold); }
 
-  /* Villager cards */
-  .villagers { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; margin-bottom: 10px; }
+  /* Villager cards (scales cleanly from 2 AI on Lv 1 up to 7 AI on Lv 6) */
+  .villagers { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; margin-bottom: 10px; }
   .vcard { background: var(--panel); border: 1.5px solid var(--border); border-radius: 12px; padding: 9px 10px;
-    display: grid; grid-template-columns: 56px 1fr auto; gap: 6px 10px; align-items: center; }
+    display: grid; grid-template-columns: 52px 1fr auto; gap: 5px 9px; align-items: center; min-width: 0; }
   .vcard.called { border-color: var(--gold); background: linear-gradient(180deg, #211d15 0%, var(--panel) 100%); }
-  .portrait { width: 56px; height: 56px; border-radius: 10px; background: #0d111a; border: 1px solid var(--border);
+  .portrait { width: 52px; height: 52px; border-radius: 10px; background: #0d111a; border: 1px solid var(--border);
     object-fit: cover; grid-row: span 2; }
-  .vhead { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
-  .vname { font-weight: 900; font-size: 15px; }
-  .role-badge { font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: #232c42; color: #c7d2fe; white-space: nowrap; }
-  .wallet-chip { font-size: 12.5px; font-weight: 900; color: var(--emerald); white-space: nowrap; }
-  .quote { grid-column: 2 / 4; font-size: 13px; line-height: 1.35; color: #dbe4ff; font-style: italic; }
-  .quote.thinking { opacity: 0.6; }
-  .vfoot { grid-column: 1 / 4; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .hist-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-  .hbadge { font-size: 11px; font-weight: 800; padding: 1px 6px; border-radius: 6px; background: #1f2738; color: #cbd5e1; border: 1px solid #334155; }
-  .hbadge.zero { background: rgba(248,113,113,0.16); border-color: rgba(248,113,113,0.5); color: #fca5a5; }
-  .hbadge.high { background: rgba(52,211,153,0.14); border-color: rgba(52,211,153,0.4); color: #86efac; }
-  .hbadge.co { border-color: var(--gold); }
-  .callout-btn { cursor: pointer; padding: 7px 11px; min-height: 36px; border-radius: 9px; border: 1px solid var(--border);
-    background: #1d2434; color: var(--text); font-weight: 800; font-size: 12.5px; white-space: nowrap; }
-  .callout-btn.active { background: rgba(251,191,36,0.18); border-color: var(--gold); color: var(--gold); }
-  .callout-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .vhead { display: flex; align-items: center; gap: 5px; min-width: 0; flex-wrap: wrap; }
+  .vname { font-weight: 900; font-size: 14.5px; }
+  .role-badge { font-size: 10.5px; font-weight: 700; color: var(--muted); background: var(--panel-2);
+    border: 1px solid var(--border); padding: 1px 6px; border-radius: 999px; white-space: nowrap; }
+  .wallet-chip { font-size: 12.5px; font-weight: 800; color: var(--emerald); white-space: nowrap; }
+  .quote { grid-column: 2 / -1; font-size: 13px; line-height: 1.32; color: #dbe4ff; font-style: italic;
+    min-height: 1.32em; word-wrap: break-word; overflow-wrap: anywhere; }
+  .vfoot { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 2px; }
+  .hist-row { display: flex; gap: 4px; flex-wrap: wrap; min-height: 22px; align-items: center; }
+  .hbadge { font-size: 11px; font-weight: 800; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 6px;
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--text); display: inline-flex; align-items: center; justify-content: center; }
+  .hbadge.zero { color: var(--danger); border-color: rgba(248,113,113,0.45); }
+  .hbadge.high { color: var(--emerald); border-color: rgba(52,211,153,0.45); }
+  .hbadge.co { box-shadow: inset 0 0 0 1px var(--gold); }
+  .callout-btn { cursor: pointer; font-size: 12px; font-weight: 800; padding: 6px 11px; border-radius: 999px; min-height: 32px;
+    border: 1px solid var(--border); background: var(--panel-2); color: var(--muted); white-space: nowrap; }
+  .callout-btn.active { background: rgba(251,191,36,0.2); border-color: var(--gold); color: var(--gold); }
+  .callout-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* Animated Thinking indicator */
+  .thinking-badge { display: inline-flex; align-items: center; gap: 2px; color: var(--accent); font-style: normal;
+    font-weight: 700; font-size: 12.5px; letter-spacing: 0.01em; animation: thinkPulse 1.4s ease-in-out infinite; }
+  .thinking-dots span { display: inline-block; animation: dotBounce 1.2s infinite ease-in-out; }
+  .thinking-dots span:nth-child(2) { animation-delay: 0.2s; }
+  .thinking-dots span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes thinkPulse { 0%, 100% { opacity: 0.58; } 50% { opacity: 1; } }
+  @keyframes dotBounce { 0%, 60%, 100% { transform: translateY(0); opacity: 0.45; } 30% { transform: translateY(-2px); opacity: 1; } }
 
   /* Action bar */
-  .action-panel { background: linear-gradient(180deg, #171e2e 0%, #121723 100%); border: 1.5px solid #334155;
-    border-radius: 14px; padding: 12px; }
-  .ctl-label { font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
-  .picker { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; margin-bottom: 10px; }
-  .amt-btn { min-height: 48px; padding: 8px 4px; border-radius: 10px; border: 1.5px solid var(--border); cursor: pointer;
+  .action-panel { background: var(--panel); border: 1.5px solid var(--border); border-radius: 14px; padding: 12px; }
+  .ctl-label { font-size: 12px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin: 0 0 8px; }
+  .picker { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 10px; }
+  .amt-btn { cursor: pointer; min-height: 46px; border-radius: 10px; border: 1.5px solid var(--border);
     background: var(--panel-2); color: var(--text); font-size: 18px; font-weight: 900; }
-  .amt-btn.selected { background: rgba(52,211,153,0.18); border-color: var(--emerald); color: #a7f3d0; box-shadow: 0 0 14px rgba(52,211,153,0.2); }
-  .amt-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+  .amt-btn.selected { border-color: var(--emerald); background: rgba(52,211,153,0.18); color: #d1fae5; }
+  .amt-btn:disabled { opacity: 0.32; cursor: not-allowed; }
   .callout-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
-  .callout-row select { flex: 1; min-height: 44px; border-radius: 10px; border: 1.5px solid var(--border); background: var(--panel-2);
+  .callout-row select { flex: 1; min-height: 42px; border-radius: 10px; border: 1.5px solid var(--border); background: var(--panel-2);
     color: var(--text); font-size: 14px; font-weight: 700; padding: 6px 10px; }
-  .primary-btn { width: 100%; min-height: 52px; padding: 13px 16px; border-radius: 12px; border: none; cursor: pointer;
-    background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #032117; font-size: 17px; font-weight: 900; }
+  .primary-btn { width: 100%; min-height: 50px; padding: 12px 16px; border-radius: 12px; border: none; cursor: pointer;
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #032117; font-size: 16.5px; font-weight: 900; }
   .primary-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .secondary-btn { width: 100%; min-height: 44px; padding: 10px 14px; border-radius: 12px; border: 1.5px solid var(--border);
+    cursor: pointer; background: var(--panel-2); color: var(--text); font-size: 14.5px; font-weight: 800; }
+  .go-actions { display: grid; gap: 8px; margin-bottom: 10px; }
 
   /* Reveal + game over */
   .reveal-banner { border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .reveal-banner.pass { background: rgba(16,185,129,0.16); border: 1.5px solid rgba(52,211,153,0.55); }
   .reveal-banner.fail { background: rgba(248,113,113,0.16); border: 1.5px solid rgba(248,113,113,0.55); }
-  .reveal-banner .t { font-size: 20px; font-weight: 900; }
-  .reveal-banner .n { font-size: 22px; font-weight: 900; white-space: nowrap; }
-  .tally-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
-  .tally-cell { background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px; padding: 7px 9px;
-    display: flex; justify-content: space-between; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; }
+  .reveal-banner .t { font-size: 19px; font-weight: 900; }
+  .reveal-banner .n { font-size: 20px; font-weight: 900; white-space: nowrap; }
+  .tally-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 6px; margin-bottom: 10px; }
+  .tally-cell { background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px; padding: 7px 8px;
+    display: flex; justify-content: space-between; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 700; min-width: 0; }
+  .tally-cell .who { display: inline-flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tally-cell.zero { border-color: rgba(248,113,113,0.5); }
-  .tally-cell .amt { font-weight: 900; font-size: 15px; }
-  .tally-cell .tag { font-size: 11px; color: var(--gold); }
+  .tally-cell .amt { font-weight: 900; font-size: 15px; flex-shrink: 0; }
+  .tally-cell .tag { font-size: 10.5px; color: var(--gold); }
   .reaction-box { display: flex; align-items: center; gap: 10px; background: var(--panel-2); border-left: 4px solid var(--gold);
     border-radius: 10px; padding: 8px 10px; margin-bottom: 12px; }
   .reaction-box .portrait { width: 44px; height: 44px; grid-row: auto; }
+  .reaction-box .speaker-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .reaction-box .speaker { font-size: 12px; font-weight: 900; color: var(--gold); }
-  .reaction-box .text { font-size: 14px; line-height: 1.35; }
+  .reaction-box .text { font-size: 13.5px; line-height: 1.35; }
   .herobrine-reveal { position: relative; margin: 0 0 10px; border-radius: 12px; overflow: hidden; border: 2px solid rgba(139,92,246,0.75);
     box-shadow: 0 0 22px rgba(124,58,237,0.55); background: #07050d; animation: herobrineRevealIn 1.2s ease-out both; }
   .herobrine-reveal img { display: block; width: 100%; height: auto; aspect-ratio: 960 / 360; object-fit: cover; }
   @keyframes herobrineRevealIn { from { opacity: 0; transform: scale(1.04); filter: brightness(0.3); } to { opacity: 1; transform: scale(1); filter: brightness(1); } }
-  .lb-table { width: 100%; border-collapse: collapse; margin: 0 0 10px; font-size: 13.5px; }
-  .lb-table th, .lb-table td { padding: 7px 6px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+  .lb-table { width: 100%; border-collapse: collapse; margin: 0 0 10px; font-size: 13px; }
+  .lb-table th, .lb-table td { padding: 6px 5px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
   .lb-table th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
   .lb-table tr.me { background: rgba(52,211,153,0.12); font-weight: 800; }
-  .arch-tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: #232c42; color: #c7d2fe; }
-  .debrief-line { margin: 0 0 12px; font-size: 13.5px; color: #dbe4ff; }
+  .lb-player { display: inline-flex; align-items: center; gap: 6px; }
+  .arch-tag { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 2px 6px; border-radius: 999px; background: #232c42; color: #c7d2fe; }
+  .debrief-line { margin: 0 0 12px; font-size: 13.5px; color: #dbe4ff; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
   .err-toast { background: rgba(248,113,113,0.18); border: 1px solid var(--danger); color: #fecaca; padding: 8px 12px; border-radius: 8px; font-size: 13px; margin-bottom: 10px; }
   .hidden { display: none !important; }
@@ -138,58 +177,77 @@
   .view-enter { animation: viewFadeIn 0.25s ease-out both; }
   @keyframes wardCrackShake { 0%,100% { transform: translateX(0);} 20% { transform: translateX(-5px);} 40% { transform: translateX(5px);} 60% { transform: translateX(-3px);} 80% { transform: translateX(2px);} }
   .ward-crack-fx { animation: wardCrackShake 0.48s ease-in-out; }
-  @media (prefers-reduced-motion: reduce) { .view-enter, .ward-crack-fx, .herobrine-reveal { animation: none !important; } }
-  @media (max-width: 540px) {
-    .wrap { padding: 8px 8px 20px; }
-    #beaconCanvas { height: 104px; }
+  @media (prefers-reduced-motion: reduce) {
+    .view-enter, .ward-crack-fx, .herobrine-reveal, .thinking-badge, .thinking-dots span { animation: none !important; }
+  }
+  @media (max-width: 520px) {
+    .wrap { padding: 8px 10px 22px; }
     .brand { font-size: 13px; }
-    .objective { font-size: 12.5px; }
+    .brand span { display: none; }
+    .top-controls { gap: 4px; }
+    .pill-btn { font-size: 11.5px; padding: 4px 8px; min-height: 28px; }
     .villagers { grid-template-columns: 1fr; }
     .tally-grid { grid-template-columns: repeat(2, 1fr); }
-    .hpill { font-size: 12.5px; padding: 5px 9px; }
+    .reveal-banner .t { font-size: 17px; }
+    .reveal-banner .n { font-size: 18px; }
   }
-  @media (max-width: 420px) { .new-lbl { display: none; } .brand { font-size: 12.5px; letter-spacing: 0.03em; } }
-  @media (max-width: 350px) { .brand span { display: none; } }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header class="hero">
-    <canvas id="beaconCanvas" width="320" height="92" aria-hidden="true"></canvas>
+  <div class="hero">
+    <canvas id="beaconCanvas" width="320" height="92" aria-label="Oakwood Torch Beacon"></canvas>
     <div class="hero-overlay">
       <div class="top-row">
-        <div class="brand">OAKWOOD: <span>KEEP THE BEACON LIT</span></div>
+        <div class="brand">OAKWOOD <span>· BEACON</span></div>
         <div class="top-controls">
-          <button id="soundBtn" class="pill-btn sound-pill" type="button" aria-pressed="true">🔊 Sound</button>
-          <button id="resetBtn" class="pill-btn" type="button" title="New game" aria-label="New game">↻<span class="new-lbl"> New</span></button>
+          <button id="menuBtn" class="pill-btn hidden" title="Choose level or avatar">Levels</button>
+          <button id="resetBtn" class="pill-btn">New</button>
+          <button id="soundBtn" class="pill-btn sound-pill" aria-pressed="true" title="Toggle sound">🔊 Sound</button>
         </div>
       </div>
-      <p class="objective">Hold the Beacon at 11+ for 5 nights. End richest to win.</p>
+      <p class="objective">Keep the Beacon lit for 5 nights — finish richest.</p>
     </div>
-  </header>
+  </div>
+
+  <div id="hud" class="hud hidden">
+    <span id="hudLevel" class="hpill lv">Lv 1/6</span>
+    <span id="hudNight" class="hpill">Night 1/5</span>
+    <span id="hudWards" class="hpill gold">Wards ♥♥</span>
+    <span id="hudGoal" class="hpill">Beacon 5+</span>
+    <span id="hudWallet" class="hpill em"></span>
+    <span id="llmDot" class="llm-dot" title="Local LLM"></span>
+  </div>
 
   <div id="errBox" class="err-toast hidden"></div>
 
-  <div id="hud" class="hud hidden">
-    <span id="hudNight" class="hpill">Night 1/5</span>
-    <span id="hudWards" class="hpill gold">Wards ♥♥</span>
-    <span id="hudGoal" class="hpill">Beacon 11+</span>
-    <span id="hudWallet" class="hpill em">You 💎 3</span>
-    <span id="llmDot" class="llm-dot" title="Local LLM status"></span>
-  </div>
-
   <section id="titleView" class="panel title-card">
+    <p class="objective-big">Pledge Emeralds in secret. Catch freeloaders. Outlast the fog.</p>
+
+    <p class="sec-label">Your Avatar</p>
+    <div id="avatarPicker" class="avatar-row">
+      <button type="button" class="avatar-opt" data-avatar="steve">
+        <img src="/img/steve.webp" alt="Steve" /><span>Steve</span>
+      </button>
+      <button type="button" class="avatar-opt" data-avatar="alex">
+        <img src="/img/alex.webp" alt="Alex" /><span>Alex</span>
+      </button>
+    </div>
+
+    <p class="sec-label">Level (Lv 1–6)</p>
+    <div id="titleLevelRow" class="level-row"></div>
+    <div id="levelPreview" class="level-preview"></div>
+
     <div class="title-actions">
-      <button id="rulesToggle" class="rules-btn" type="button" aria-expanded="false" aria-controls="rulesBox">? Rules</button>
+      <button id="rulesToggle" class="rules-btn" aria-expanded="false" aria-controls="rulesBox">? Rules</button>
     </div>
     <ul id="rulesBox" class="rules hidden">
-      <li><b>+3 💎</b> each night · pledge <b>0–4</b> in secret</li>
-      <li><b>11+</b> total → <b>1.5×</b> split evenly · under 11 → a Ward cracks</li>
-      <li><b>0 Wards</b> → Herobrine wins, everyone loses</li>
+      <li><b>Beacon holds</b> → everyone splits a 1.5× 💎 bonus</li>
+      <li><b>Beacon falls short</b> → 1 Ward cracks (2 cracks = Herobrine wins)</li>
       <li><b>Call Out -1 💎</b> → forces +2 · caught freeloader loses the bonus</li>
-      <li>Survive 5 nights · most 💎 wins</li>
+      <li><b>Hidden roles</b> shuffle randomly every run · most 💎 wins</li>
     </ul>
-    <button id="startBtn" class="primary-btn">Start</button>
+    <button id="startBtn" class="primary-btn">Start Lv 1</button>
   </section>
 
   <section id="duskView" class="hidden">
@@ -213,7 +271,13 @@
     <div id="tallyGrid" class="tally-grid"></div>
     <div class="reaction-box">
       <img id="reactorImg" class="portrait" alt="" />
-      <div><div id="reactorName" class="speaker"></div><div id="reactorText" class="text"></div></div>
+      <div>
+        <div class="speaker-row">
+          <div id="reactorName" class="speaker"></div>
+          <span id="reactorThinking" class="thinking-badge hidden">Thinking<span class="thinking-dots"><span>.</span><span>.</span><span>.</span></span></span>
+        </div>
+        <div id="reactorText" class="text"></div>
+      </div>
     </div>
     <button id="nextNightBtn" class="primary-btn">Next Night</button>
   </section>
@@ -231,19 +295,50 @@
       <tbody id="lbBody"></tbody>
     </table>
     <p id="goDebriefText" class="debrief-line"></p>
-    <button id="playAgainBtn" class="primary-btn">Play Again</button>
+    <div class="go-actions">
+      <button id="nextLevelBtn" class="primary-btn hidden">Next: Lv 2 →</button>
+      <button id="playAgainBtn" class="primary-btn">Play Again</button>
+    </div>
+    <div id="goLevelRow" class="level-row"></div>
   </section>
 </div>
+
 <script>
+const AVATAR_KEY = "oakwood_avatar";
+const CLEARED_KEY = "oakwood_cleared_levels";
 let STATE = null;
 let SELECTED_AMT = 2;
+let SELECTED_AVATAR = "steve";
+let CLEARED_LEVELS = new Set();
 let POLL_TIMER = null;
 let BUSY_REQ = false;
 let LAST_PHASE = null;
 let LAST_REVEAL_KEY = null;
 let LAST_GAMEOVER_KEY = null;
+
+try {
+  const savedAv = localStorage.getItem(AVATAR_KEY);
+  if (savedAv === "steve" || savedAv === "alex") SELECTED_AVATAR = savedAv;
+  const savedCl = JSON.parse(localStorage.getItem(CLEARED_KEY) || "[]");
+  if (Array.isArray(savedCl)) savedCl.forEach(n => { if (Number.isInteger(n) && n >= 1 && n <= 6) CLEARED_LEVELS.add(n); });
+} catch (_) {}
+
+function saveAvatar(av) {
+  SELECTED_AVATAR = av === "alex" ? "alex" : "steve";
+  try { localStorage.setItem(AVATAR_KEY, SELECTED_AVATAR); } catch (_) {}
+}
+function markCleared(lv) {
+  if (Number.isInteger(lv) && lv >= 1 && lv <= 6) {
+    CLEARED_LEVELS.add(lv);
+    try { localStorage.setItem(CLEARED_KEY, JSON.stringify(Array.from(CLEARED_LEVELS).sort())); } catch (_) {}
+  }
+}
+
 const $ = (id) => document.getElementById(id);
 function esc(s) { return String(s || "").replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c])); }
+function thinkingHtml() {
+  return '<span class="thinking-badge">Thinking<span class="thinking-dots"><span>.</span><span>.</span><span>.</span></span></span>';
+}
 function showErr(msg) {
   const box = $("errBox");
   if (!msg) { box.classList.add("hidden"); box.textContent = ""; return; }
@@ -528,7 +623,6 @@ const AUDIO = (() => {
 
 let REQ_CHAIN = Promise.resolve();
 function api(path, body) {
-  // Serialize requests so a quick Call Out followed by Submit is never dropped.
   const run = REQ_CHAIN.then(() => apiNow(path, body));
   REQ_CHAIN = run.catch(() => {});
   return run;
@@ -562,18 +656,61 @@ function triggerViewEnter(el) {
 }
 function hearts(n, max) { let s = ""; for (let i = 0; i < max; i++) s += i < n ? "\u2665" : "\u2661"; return s; }
 
+function renderLevelPills(container, st, onPick) {
+  container.innerHTML = "";
+  const levels = st.levels || [];
+  for (const cfg of levels) {
+    const b = document.createElement("button");
+    b.type = "button";
+    const cleared = CLEARED_LEVELS.has(cfg.level);
+    b.className = "lv-pill" + (cfg.level === st.level ? " selected" : "") + (cleared ? " cleared" : "");
+    b.dataset.level = String(cfg.level);
+    b.textContent = "Lv " + cfg.level + (cleared ? " \u2713" : "");
+    b.title = "Lv " + cfg.level + ": " + cfg.title + " (" + cfg.players + " players, Beacon " + cfg.threshold + "+)";
+    b.addEventListener("click", () => onPick(cfg.level));
+    container.appendChild(b);
+  }
+}
+
+function renderTitle(st) {
+  const av = (st.player && st.player.avatar) || SELECTED_AVATAR;
+  document.querySelectorAll("#avatarPicker .avatar-opt").forEach((btn) => {
+    btn.classList.toggle("selected", btn.dataset.avatar === av);
+  });
+  renderLevelPills($("titleLevelRow"), st, (lv) => {
+    AUDIO.unlock(STATE);
+    AUDIO.sfxClick();
+    api("/api/config", { level: lv, avatar: SELECTED_AVATAR });
+  });
+  const cfg = (st.levels || []).find(c => c.level === st.level);
+  if (cfg) {
+    const strip = cfg.villagers.map(v => '<img src="/img/' + esc(v.id) + '.webp" alt="' + esc(v.name) + '" title="' + esc(v.name + " · " + v.role) + '" />').join("");
+    $("levelPreview").innerHTML =
+      '<span class="cast-strip">' + strip + "</span>" +
+      "<span>Lv " + cfg.level + " \u00B7 " + cfg.players + " players \u00B7 Beacon " + cfg.threshold + "+</span>";
+  }
+  $("startBtn").textContent = "Start Lv " + st.level;
+}
+
 function render(st) {
   const phaseChanged = st.phase !== LAST_PHASE;
   LAST_PHASE = st.phase;
   STATE = st; schedulePoll();
+  if (st.player && st.player.avatar) SELECTED_AVATAR = st.player.avatar;
+
   $("llmDot").classList.toggle("live", !!st.llm);
   $("llmDot").title = st.llm ? "Local LLM live" : "Offline lines";
+  $("menuBtn").classList.toggle("hidden", st.phase === "title");
   $("hud").classList.toggle("hidden", st.phase === "title");
+  $("hudLevel").textContent = "Lv " + st.level + "/" + st.max_level;
   $("hudNight").textContent = "Night " + st.night + "/" + st.max_nights;
   const hw = $("hudWards"); hw.textContent = "Wards " + hearts(st.wards, st.max_wards);
   hw.className = "hpill " + (st.wards === st.max_wards ? "gold" : "danger");
-  $("hudWallet").textContent = "You \uD83D\uDC8E " + st.player.wallet;
+  const pAv = (st.player && st.player.avatar) || SELECTED_AVATAR;
+  const pName = (st.player && st.player.name) || (pAv === "alex" ? "Alex" : "Steve");
+  $("hudWallet").innerHTML = '<img class="mini-av" src="/img/' + esc(pAv) + '.webp" alt="' + esc(pName) + '" />' + esc(pName) + " \uD83D\uDC8E " + st.player.wallet;
   $("hudGoal").textContent = "Beacon " + st.threshold + "+";
+
   $("titleView").classList.toggle("hidden", st.phase !== "title");
   $("duskView").classList.toggle("hidden", st.phase !== "dusk");
   $("revealView").classList.toggle("hidden", st.phase !== "reveal");
@@ -583,6 +720,7 @@ function render(st) {
     triggerViewEnter($(viewMap[st.phase]));
   }
   AUDIO.syncForState(st);
+  if (st.phase === "title") renderTitle(st);
   if (st.phase === "dusk") renderDusk(st);
   if (st.phase === "reveal") renderReveal(st);
   if (st.phase === "gameover") renderGameOver(st);
@@ -601,11 +739,14 @@ function renderDusk(st) {
       return '<span class="hbadge ' + cls + (h.called_out ? " co" : "") + '">' + h.amount + (h.called_out ? "!" : "") + "</span>";
     }).join("");
     const canCall = st.player.can_callout || v.called_out;
+    const quoteHtml = st.llm_busy
+      ? thinkingHtml()
+      : "\u201C" + esc(v.pledge || "Ready for tonight.") + "\u201D";
     card.innerHTML =
-      '<img class="portrait" src="/img/' + v.id + '.webp" data-vid="' + esc(v.id) + '" alt="' + esc(v.name) + '" onerror="this.onerror=null;this.src=\'/sprite/\'+this.dataset.vid+\'.png\'" />' +
+      '<img class="portrait" src="/img/' + esc(v.id) + '.webp" data-vid="' + esc(v.id) + '" alt="' + esc(v.name) + '" onerror="this.onerror=null;this.src=\'/sprite/\'+this.dataset.vid+\'.png\'" />' +
       '<div class="vhead"><span class="vname">' + esc(v.name) + '</span><span class="role-badge">' + esc(v.role) + "</span></div>" +
       '<span class="wallet-chip">\uD83D\uDC8E ' + v.wallet + "</span>" +
-      '<div class="quote ' + (st.llm_busy ? "thinking" : "") + '">\u201C' + esc(st.llm_busy ? "\u2026" : (v.pledge || "\u2026")) + "\u201D</div>" +
+      '<div class="quote">' + quoteHtml + "</div>" +
       '<div class="vfoot"><div class="hist-row">' + histHtml + "</div>" +
       '<button class="callout-btn ' + (v.called_out ? "active" : "") + '" ' + (canCall ? "" : "disabled") + ">" + (v.called_out ? "Called Out \u2715" : "Call Out") + "</button></div>";
     card.querySelector(".callout-btn").addEventListener("click", () => {
@@ -642,7 +783,7 @@ function renderReveal(st) {
   const rec = st.last_night; if (!rec) return;
   const banner = $("revealBanner");
   banner.className = "reveal-banner " + (rec.passed ? "pass" : "fail");
-  const revealKey = st.seed + ":" + rec.night;
+  const revealKey = st.seed + ":" + st.level + ":" + rec.night;
   if (revealKey !== LAST_REVEAL_KEY) {
     LAST_REVEAL_KEY = revealKey;
     const lost = rec.ward_cracked && st.wards === 0;
@@ -660,7 +801,9 @@ function renderReveal(st) {
   $("revealTitle").textContent = rec.passed ? "Beacon Held" : (st.wards === 0 ? "Beacon Out" : "Ward Cracked");
   $("revealTotal").textContent = rec.total + "/" + rec.threshold + (rec.passed ? "  +\u2009" + rec.bonus : "");
   const grid = $("tallyGrid"); grid.innerHTML = "";
-  const names = { you: "You" };
+  const pAv = (st.player && st.player.avatar) || SELECTED_AVATAR;
+  const pName = (st.player && st.player.name) || "You";
+  const names = { you: pName };
   for (const v of st.villagers) names[v.id] = v.name;
   for (const pid of ["you"].concat(st.villagers.map(v => v.id))) {
     const amt = rec.contributions[pid];
@@ -668,25 +811,29 @@ function renderReveal(st) {
     cell.className = "tally-cell" + (amt === 0 ? " zero" : "");
     let tag = "";
     if (rec.callout === pid) tag = rec.punished === pid ? ' <span class="tag">caught</span>' : ' <span class="tag">called</span>';
-    cell.innerHTML = "<span>" + esc(names[pid] || pid) + tag + '</span><span class="amt" style="color:' + (amt === 0 ? "var(--danger)" : "var(--emerald)") + '">' + amt + "</span>";
+    const avImg = pid === "you" ? '<img class="mini-av" src="/img/' + esc(pAv) + '.webp" alt="" />' : "";
+    cell.innerHTML = '<span class="who">' + avImg + esc(names[pid] || pid) + tag + '</span><span class="amt" style="color:' + (amt === 0 ? "var(--danger)" : "var(--emerald)") + '">' + amt + "</span>";
     grid.appendChild(cell);
   }
   const react = st.reveal_reaction || {};
-  const sp = react.speaker || "alex";
+  const sp = react.speaker || (st.villagers[0] && st.villagers[0].id) || "barnaby";
   const reactor = $("reactorImg");
   reactor.dataset.vid = sp;
   reactor.onerror = function () { this.onerror = null; this.src = "/sprite/" + this.dataset.vid + ".png"; };
   reactor.src = "/img/" + sp + ".webp";
   $("reactorName").textContent = names[sp] || sp;
-  $("reactorText").textContent = react.text || "\u2026";
+  const reactBusy = !!st.llm_busy && react.source !== "llm";
+  $("reactorThinking").classList.toggle("hidden", !reactBusy);
+  $("reactorText").innerHTML = reactBusy ? thinkingHtml() : esc(react.text || "");
   $("nextNightBtn").textContent = (st.night >= st.max_nights || st.wards === 0) ? "Results" : "Next Night";
 }
 
 function renderGameOver(st) {
   const go = st.gameover; if (!go) return;
+  if (go.survived) markCleared(st.level);
   const hr = $("herobrineReveal");
   hr.classList.toggle("hidden", !!go.survived);
-  const goKey = st.seed + ":" + st.night + ":" + (go.survived ? "win" : "loss");
+  const goKey = st.seed + ":" + st.level + ":" + st.night + ":" + (go.survived ? "win" : "loss");
   if (goKey !== LAST_GAMEOVER_KEY) {
     LAST_GAMEOVER_KEY = goKey;
     if (!go.survived) {
@@ -699,18 +846,46 @@ function renderGameOver(st) {
       AUDIO.sfxDawn();
     }
   }
-  $("goBanner").className = "reveal-banner " + (go.survived && go.rank === 1 ? "pass" : "fail");
-  if (go.survived && go.rank !== 1) $("goBanner").className = "reveal-banner pass";
-  $("goTitle").textContent = go.survived ? (go.rank === 1 ? "Master of Oakwood" : "Out-earned") : "Herobrine Wins";
-  $("goRank").textContent = go.survived ? ("#" + go.rank + "/6 \u00B7 \uD83D\uDC8E " + st.player.wallet) : ("Night " + st.night);
-  $("goDebriefText").textContent = (go.debrief && go.debrief.text) || "";
+  $("goBanner").className = "reveal-banner " + (go.survived ? "pass" : "fail");
+  $("goTitle").textContent = go.survived
+    ? (go.rank === 1 ? "Master of Oakwood" : "Beacon Survived")
+    : "Herobrine Wins";
+  const totalP = go.total_players || go.leaderboard.length;
+  $("goRank").textContent = go.survived
+    ? ("#" + go.rank + "/" + totalP + " \u00B7 \uD83D\uDC8E " + st.player.wallet)
+    : ("Lv " + st.level + " \u00B7 Night " + st.night);
+
+  const deb = go.debrief || {};
+  const debBusy = !!st.llm_busy && deb.source !== "llm";
+  $("goDebriefText").innerHTML = debBusy ? thinkingHtml() : esc(deb.text || "");
+
   const tbody = $("lbBody"); tbody.innerHTML = "";
   for (const row of go.leaderboard) {
     const tr = document.createElement("tr");
     if (row.is_player) tr.className = "me";
-    tr.innerHTML = "<td>#" + row.rank + "</td><td>" + esc(row.name) + '</td><td><span class="arch-tag">' + esc(row.is_player ? "You" : row.archetype_label) + "</span></td><td style=\"color:var(--emerald);font-weight:800;\">" + row.wallet + "</td>";
+    const av = row.avatar || row.id;
+    tr.innerHTML =
+      "<td>#" + row.rank + "</td>" +
+      '<td><span class="lb-player"><img class="mini-av" src="/img/' + esc(av) + '.webp" alt="" />' + esc(row.name) + "</span></td>" +
+      '<td><span class="arch-tag">' + esc(row.is_player ? "You" : row.archetype_label) + "</span></td>" +
+      '<td style="color:var(--emerald);font-weight:800;">' + row.wallet + "</td>";
     tbody.appendChild(tr);
   }
+
+  const nextBtn = $("nextLevelBtn");
+  const playBtn = $("playAgainBtn");
+  if (go.survived && go.next_level) {
+    nextBtn.textContent = "Next: Lv " + go.next_level + " \u2192";
+    nextBtn.classList.remove("hidden");
+    playBtn.className = "secondary-btn";
+    playBtn.textContent = "Replay Lv " + st.level;
+  } else {
+    nextBtn.classList.add("hidden");
+    playBtn.className = "primary-btn";
+    playBtn.textContent = go.survived ? "Play Lv " + st.level + " Again" : "Retry Lv " + st.level;
+  }
+
+  renderLevelPills($("goLevelRow"), st, (lv) => startFreshGame(lv));
 }
 
 (function startCanvas() {
@@ -758,28 +933,10 @@ function renderGameOver(st) {
       ctx.fillRect(cx - 6, 48 - f, 12, 10 + f);
       ctx.fillStyle = "#fef9c3"; ctx.fillRect(cx - 3, 51 - f, 6, 6);
     } else { ctx.fillStyle = "#334155"; ctx.fillRect(cx - 5, 52, 10, 6); }
-    if (wards <= 1) {
-      const fogAlpha = wards === 0 ? 0.52 : 0.28;
-      const drift = Math.floor(Math.sin(tick * 0.04) * 8);
-      ctx.fillStyle = "rgba(124, 58, 237, " + fogAlpha + ")";
-      ctx.fillRect(0, 48, 86 + drift, 44);
-      ctx.fillRect(W - 86 + drift, 48, 86 - drift, 44);
-      for (let i = 0; i < 6; i++) {
-        const wx = ((tick * (0.35 + (i % 3) * 0.14) + i * 58) % (W + 64)) - 32;
-        const wy = 34 + (i % 3) * 16 + Math.floor(Math.sin(tick * 0.03 + i) * 3);
-        ctx.fillStyle = wards === 0 ? "rgba(167, 139, 250, 0.20)" : "rgba(139, 92, 246, 0.15)";
-        ctx.fillRect(Math.floor(wx), wy, 36 + (i % 2) * 18, 6);
-      }
-      if (wards === 0) { ctx.fillStyle = "rgba(88, 28, 135, 0.35)"; ctx.fillRect(0, 26, W, 66); }
-      if ((tick % 90) > 4) {
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(22, 48, 3, 2); ctx.fillRect(28, 48, 3, 2);
-        ctx.fillRect(290, 48, 3, 2); ctx.fillRect(296, 48, 3, 2);
-        if (wards === 0) {
-          ctx.fillStyle = "#0a0a0f"; ctx.fillRect(cx - 10, 24, 20, 20);
-          ctx.fillStyle = "#ffffff"; ctx.fillRect(cx - 7, 32, 5, 3); ctx.fillRect(cx + 2, 32, 5, 3);
-        }
-      }
+    if (wards === 0) {
+      const p = 0.65 + 0.35 * Math.sin(tick * 0.08);
+      ctx.fillStyle = "rgba(255,255,255," + p.toFixed(2) + ")";
+      ctx.fillRect(cx - 10, 26, 7, 3); ctx.fillRect(cx + 3, 26, 7, 3);
     } else {
       for (const e of embers) {
         e.y -= e.vy;
@@ -802,6 +959,14 @@ $("rulesToggle").addEventListener("click", () => {
   const open = box.classList.toggle("hidden") === false;
   $("rulesToggle").setAttribute("aria-expanded", open ? "true" : "false");
 });
+document.querySelectorAll("#avatarPicker .avatar-opt").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    AUDIO.unlock(STATE);
+    AUDIO.sfxClick();
+    saveAvatar(btn.dataset.avatar);
+    api("/api/config", { avatar: SELECTED_AVATAR });
+  });
+});
 $("calloutSelect").addEventListener("change", (e) => {
   AUDIO.unlock(STATE);
   const v = e.target.value || null;
@@ -813,20 +978,34 @@ $("startBtn").addEventListener("click", () => {
   AUDIO.unlock(STATE);
   AUDIO.sfxTorch();
   AUDIO.setAmbience("dusk", 900);
-  api("/api/start", {});
+  api("/api/start", { level: STATE ? STATE.level : 1, avatar: SELECTED_AVATAR });
 });
 $("submitBtn").addEventListener("click", () => { AUDIO.unlock(STATE); AUDIO.sfxSubmit(); api("/api/contribute", { amount: SELECTED_AMT }); });
 $("nextNightBtn").addEventListener("click", () => { AUDIO.unlock(STATE); api("/api/next-night", {}); });
-function startFreshGame() {
+function startFreshGame(level) {
+  const lv = typeof level === "number" ? level : (STATE ? STATE.level : 1);
   SELECTED_AMT = 2; LAST_REVEAL_KEY = null; LAST_GAMEOVER_KEY = null;
   AUDIO.stopSting(); AUDIO.unlock(STATE); AUDIO.sfxTorch(); AUDIO.setAmbience("dusk", 900);
   $("rulesBox").classList.add("hidden"); $("rulesToggle").setAttribute("aria-expanded", "false");
-  api("/api/new-game", { start: true });
+  api("/api/new-game", { start: true, level: lv, avatar: SELECTED_AVATAR });
 }
-$("playAgainBtn").addEventListener("click", startFreshGame);
-$("resetBtn").addEventListener("click", startFreshGame);
-api("/api/state");
+$("nextLevelBtn").addEventListener("click", () => {
+  const nextLv = STATE && STATE.gameover && STATE.gameover.next_level;
+  if (nextLv) startFreshGame(nextLv);
+});
+$("playAgainBtn").addEventListener("click", () => startFreshGame());
+$("resetBtn").addEventListener("click", () => startFreshGame());
+$("menuBtn").addEventListener("click", () => {
+  AUDIO.stopSting(); AUDIO.unlock(STATE); AUDIO.sfxClick();
+  api("/api/new-game", { start: false, level: STATE ? STATE.level : 1, avatar: SELECTED_AVATAR });
+});
+
+// Sync persisted avatar on initial load
+api("/api/state").then(() => {
+  if (STATE && STATE.player && STATE.player.avatar !== SELECTED_AVATAR) {
+    api("/api/config", { avatar: SELECTED_AVATAR });
+  }
+});
 </script>
 </body>
 </html>
-

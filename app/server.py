@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Oakwood: Keep the Beacon Lit - Public Goods / Free-Rider HTTP server.
+"""Oakwood: Keep the Beacon Lit - Public Goods / Free-Rider HTTP server (v11).
 
-Serves the Beacon Council web UI, crisp pixel-art villager portraits from
-app/sprites.py, and a clean JSON API backed by a 100% deterministic Python
+Serves the minimalist 6-level Beacon Council web UI, dark-fantasy voxel art,
+soundtrack/SFX, and a clean JSON API backed by a 100% deterministic Python
 engine + airtight local llama.cpp (Qwen2.5-3B CUDA / 1.5B CPU) voice layer.
 """
 import io
-import re
 import json
 import os
+import re
 import signal
 import sys
 import threading
@@ -29,7 +29,7 @@ STATIC = APP / "static"
 MAX_BODY_BYTES = 65536
 START_TIME = time.time()
 
-GAME = G.BeaconGame()
+GAME = G.BeaconGame(level=1, avatar="steve")
 _STOP = threading.Event()
 _LLM_CACHE = {"alive": False, "model": "", "checked_at": 0.0}
 _LLM_LOCK = threading.Lock()
@@ -109,7 +109,7 @@ def _populate_pledges(game_obj, sync_llm=False):
 
 def _populate_reveal_and_maybe_debrief(game_obj, record):
     """Set instant fallback reaction (+ debrief if gameover), then upgrade via LLM if alive."""
-    fb_react = llm.fallback_reveal_reaction(record)
+    fb_react = llm.fallback_reveal_reaction(game_obj, record)
     is_over = game_obj.phase == "gameover"
     fb_debrief = llm.fallback_debrief(game_obj) if is_over else None
     gen = _next_gen()
@@ -146,6 +146,7 @@ def _populate_reveal_and_maybe_debrief(game_obj, record):
 
 
 def _populate_debrief(game_obj):
+    """Set instant fallback debrief, then upgrade asynchronously via local LLM if alive."""
     fb_debrief = llm.fallback_debrief(game_obj)
     gen = _next_gen()
     with game_obj.lock:
@@ -180,8 +181,11 @@ def _render_sprite_png(name, emotion="NEUTRAL", scale=3, glow=False):
     from PIL import Image
     if name == "herobrine":
         img = sprites.herobrine_silhouette(scale=scale)
-    elif name in G.VILLAGERS:
-        img = sprites.portrait(name, emotion, glow=glow)
+    elif name in ("barnaby", "steve", "alex", "grim", "otto"):
+        try:
+            img = sprites.portrait(name, emotion, glow=glow)
+        except Exception:
+            return None
         if scale > 1:
             img = img.resize((img.width * scale, img.height * scale), Image.NEAREST)
     else:
@@ -251,7 +255,6 @@ class Handler(BaseHTTPRequestHandler):
         st["model"] = lc["model"]
         return st
 
-
     def _serve_art(self, path):
         """Serve optimized art from app/static/img with a strict filename allowlist."""
         prefix = "/static/img/" if path.startswith("/static/img/") else "/img/"
@@ -272,9 +275,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(data)
 
-
     def _serve_audio(self, path):
-        """Serve spooky soundtrack and stings from app/static/audio with strict allowlist."""
+        """Serve soundtrack/SFX audio with Range support for iOS Safari."""
         prefix = "/static/audio/" if path.startswith("/static/audio/") else "/audio/"
         name = path[len(prefix):]
         if not re.fullmatch(r"[a-z0-9_-]+\.(mp3|ogg|wav)", name):
@@ -383,17 +385,64 @@ class Handler(BaseHTTPRequestHandler):
                     seed = _require_int(d, "seed")
                 except ValueError:
                     return self.send(400, json.dumps({"error": "seed must be an integer"}))
+            level = d.get("level")
+            if level is not None:
+                try:
+                    level = G.normalize_level(_require_int(d, "level"))
+                except ValueError as e:
+                    return self.send(400, json.dumps({"error": str(e)}))
+            avatar = d.get("avatar")
+            if avatar is not None:
+                try:
+                    avatar = G.normalize_avatar(avatar)
+                except ValueError as e:
+                    return self.send(400, json.dumps({"error": str(e)}))
             start = d.get("start", True)
             with GAME.lock:
-                GAME.reset(seed)
+                GAME.reset(seed=seed, level=level, avatar=avatar)
                 if start:
                     GAME.start_game()
             if start:
                 _populate_pledges(GAME)
             return self.send(200, json.dumps(self._enriched_state()))
 
-        if path == "/api/start":
+        if path == "/api/config":
+            level = d.get("level")
+            avatar = d.get("avatar")
+            try:
+                if level is not None:
+                    level = G.normalize_level(_require_int(d, "level"))
+                if avatar is not None:
+                    avatar = G.normalize_avatar(avatar)
+            except ValueError as e:
+                return self.send(400, json.dumps({"error": str(e)}))
             with GAME.lock:
+                if level is not None and level != GAME.level:
+                    was_title = GAME.phase == "title"
+                    GAME.reset(level=level, avatar=avatar)
+                    if not was_title:
+                        GAME.start_game()
+                elif avatar is not None:
+                    GAME.set_avatar(avatar)
+            if GAME.phase == "dusk":
+                _populate_pledges(GAME)
+            return self.send(200, json.dumps(self._enriched_state()))
+
+        if path == "/api/start":
+            level = d.get("level")
+            avatar = d.get("avatar")
+            try:
+                if level is not None:
+                    level = G.normalize_level(_require_int(d, "level"))
+                if avatar is not None:
+                    avatar = G.normalize_avatar(avatar)
+            except ValueError as e:
+                return self.send(400, json.dumps({"error": str(e)}))
+            with GAME.lock:
+                if level is not None and level != GAME.level:
+                    GAME.reset(level=level, avatar=avatar)
+                elif avatar is not None:
+                    GAME.set_avatar(avatar)
                 GAME.start_game()
             _populate_pledges(GAME)
             return self.send(200, json.dumps(self._enriched_state()))

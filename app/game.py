@@ -1,24 +1,88 @@
-"""Oakwood: Keep the Beacon Lit - Deterministic Public Goods / Free-Rider Engine.
+"""Oakwood: Keep the Beacon Lit - Deterministic Public Goods / Free-Rider Engine (v11).
 
-100% deterministic game-theory core. The local LLM never decides numbers,
-contributions, wallets, or win/loss state; it only voices read-only Dusk Pledges
-from Python-assigned signal tags, Midnight Reveal reactions, and the final debrief.
+100% deterministic game-theory core supporting a 6-level progression ladder
+(Lv 1 = 3 players up to Lv 6 = 8 players) and Steve/Alex player avatar choice.
+Hidden archetypes are shuffled randomly across the AI cast on every run.
+The local LLM never decides numbers, contributions, wallets, or win/loss state;
+it only voices read-only Dusk Pledges from Python-assigned signal tags, Midnight
+Reveal reactions, and the final debrief.
 """
 import random
 import threading
 import time
 
 PLAYER_ID = "you"
-VILLAGERS = ("barnaby", "steve", "alex", "grim", "otto")
-ALL_PLAYERS = (PLAYER_ID,) + VILLAGERS
+AVATARS = ("steve", "alex")
+AVATAR_META = {
+    "steve": {"name": "Steve", "role": "Beacon Council"},
+    "alex": {"name": "Alex", "role": "Beacon Council"},
+}
 
 VILLAGER_META = {
-    "barnaby": {"name": "Barnaby", "role": "Librarian"},
-    "steve": {"name": "Steve", "role": "Miner"},
-    "alex": {"name": "Alex", "role": "Redstone Engineer"},
-    "grim": {"name": "Grim", "role": "Pillager"},
+    "barnaby": {"name": "Barnaby", "role": "Villager"},
     "otto": {"name": "Otto", "role": "Wandering Trader"},
+    "witch": {"name": "Vesper", "role": "Witch"},
+    "grim": {"name": "Grim", "role": "Pillager"},
+    "golem": {"name": "Bouldor", "role": "Iron Golem"},
+    "piglin": {"name": "Bram", "role": "Piglin"},
+    "warden": {"name": "The Warden", "role": "Warden"},
 }
+
+ALL_VILLAGERS = tuple(VILLAGER_META.keys())
+
+# Granular 6-level progression ladder (+1 AI player per level, zero repeated types).
+LEVEL_CONFIGS = {
+    1: {
+        "level": 1,
+        "title": "Village Gate",
+        "villagers": ("barnaby", "otto"),
+        "archetypes": ("cooperator", "free_rider"),
+        "threshold": 5,
+    },
+    2: {
+        "level": 2,
+        "title": "Potion Watch",
+        "villagers": ("barnaby", "otto", "witch"),
+        "archetypes": ("cooperator", "copycat", "free_rider"),
+        "threshold": 8,
+    },
+    3: {
+        "level": 3,
+        "title": "Raider Council",
+        "villagers": ("barnaby", "otto", "witch", "grim"),
+        "archetypes": ("cooperator", "copycat", "bluffer", "free_rider"),
+        "threshold": 9,
+    },
+    4: {
+        "level": 4,
+        "title": "Iron Bastion",
+        "villagers": ("barnaby", "otto", "witch", "grim", "golem"),
+        "archetypes": ("cooperator", "copycat", "cautious", "bluffer", "free_rider"),
+        "threshold": 11,
+    },
+    5: {
+        "level": 5,
+        "title": "Nether Pact",
+        "villagers": ("barnaby", "otto", "witch", "grim", "golem", "piglin"),
+        "archetypes": ("cooperator", "copycat", "copycat", "cautious", "bluffer", "free_rider"),
+        "threshold": 14,
+    },
+    6: {
+        "level": 6,
+        "title": "Deep Dark",
+        "villagers": ("barnaby", "otto", "witch", "grim", "golem", "piglin", "warden"),
+        "archetypes": ("cooperator", "cooperator", "copycat", "copycat", "cautious", "bluffer", "free_rider"),
+        "threshold": 17,
+    },
+}
+
+MIN_LEVEL = 1
+MAX_LEVEL = 6
+
+# Default constants for backward compatibility
+VILLAGERS = LEVEL_CONFIGS[4]["villagers"]
+ALL_PLAYERS = (PLAYER_ID,) + VILLAGERS
+THRESHOLD = LEVEL_CONFIGS[4]["threshold"]
 
 ARCHETYPES = ("cooperator", "copycat", "free_rider", "bluffer", "cautious")
 ARCHETYPE_INFO = {
@@ -48,7 +112,6 @@ MAX_NIGHTS = 5
 INITIAL_EMERALDS = 3
 NIGHTLY_INCOME = 3
 MAX_CONTRIBUTION = 4
-THRESHOLD = 11
 INITIAL_WARDS = 2
 CALLOUT_COST = 1
 CALLOUT_BOOST = 2
@@ -57,46 +120,95 @@ CALLOUT_BOOST = 2
 FREERIDER_BASE_MAX = 1
 
 
-def compute_bonus(total):
-    """1.5x public-goods return split evenly across 6 players (integer floor = total // 4)."""
-    if total < THRESHOLD:
+def normalize_level(level):
+    if level is None:
+        return MIN_LEVEL
+    if isinstance(level, bool) or not isinstance(level, int):
+        raise ValueError("level must be an integer between 1 and 6")
+    if level < MIN_LEVEL or level > MAX_LEVEL:
+        raise ValueError(f"level must be between {MIN_LEVEL} and {MAX_LEVEL}")
+    return level
+
+
+def normalize_avatar(avatar):
+    if avatar is None:
+        return "steve"
+    if not isinstance(avatar, str) or avatar.lower() not in AVATARS:
+        raise ValueError("avatar must be 'steve' or 'alex'")
+    return avatar.lower()
+
+
+def compute_bonus(total, threshold=THRESHOLD, num_players=len(ALL_PLAYERS)):
+    """1.5x public-goods return split evenly across all active players."""
+    if total < threshold:
         return 0
-    return (total * 3) // (2 * len(ALL_PLAYERS))
+    return (total * 3) // (2 * num_players)
+
+
+def level_catalog():
+    """Public metadata for all 6 levels (no hidden archetype leaks)."""
+    out = []
+    for lv in range(MIN_LEVEL, MAX_LEVEL + 1):
+        cfg = LEVEL_CONFIGS[lv]
+        out.append({
+            "level": lv,
+            "title": cfg["title"],
+            "players": 1 + len(cfg["villagers"]),
+            "threshold": cfg["threshold"],
+            "villagers": [
+                {"id": vid, "name": VILLAGER_META[vid]["name"], "role": VILLAGER_META[vid]["role"]}
+                for vid in cfg["villagers"]
+            ],
+        })
+    return out
 
 
 class BeaconGame:
-    """Deterministic Public Goods / Free-Rider game state."""
+    """Deterministic Public Goods / Free-Rider game state across Lv 1-6."""
 
-    def __init__(self, seed=None):
+    def __init__(self, seed=None, level=MIN_LEVEL, avatar="steve"):
         self.lock = threading.RLock()
-        self.reset(seed)
+        self.avatar = normalize_avatar(avatar)
+        self.level = normalize_level(level)
+        self.reset(seed=seed, level=self.level, avatar=self.avatar)
 
-    def reset(self, seed=None):
+    def reset(self, seed=None, level=None, avatar=None):
         with self.lock:
+            if level is not None:
+                self.level = normalize_level(level)
+            if avatar is not None:
+                self.avatar = normalize_avatar(avatar)
+
+            cfg = LEVEL_CONFIGS[self.level]
+            self.level_title = cfg["title"]
+            self.villagers = cfg["villagers"]
+            self.all_players = (PLAYER_ID,) + self.villagers
+            self.threshold = cfg["threshold"]
+
             if seed is None:
                 seed = random.SystemRandom().randint(1, 999_999)
             self.seed = int(seed)
             self.rng = random.Random(self.seed)
 
-            # Assign the 5 archetypes 1-to-1 to the 5 villagers
-            types = list(ARCHETYPES)
+            # Shuffle hidden roles randomly across the active AI cast every run
+            types = list(cfg["archetypes"])
             self.rng.shuffle(types)
-            self.archetypes = dict(zip(VILLAGERS, types))
+            self.archetypes = dict(zip(self.villagers, types))
 
             # Deterministic per-night mood rolls so every seed has subtle variety
             self.mood = {
                 (n, vid): self.rng.random()
                 for n in range(1, MAX_NIGHTS + 1)
-                for vid in VILLAGERS
+                for vid in self.villagers
             }
 
             self.night = 1
             self.wards = INITIAL_WARDS
             self.phase = "title"  # "title" | "dusk" | "reveal" | "gameover"
-            self.wallets = {pid: INITIAL_EMERALDS for pid in ALL_PLAYERS}
+            self.wallets = {pid: INITIAL_EMERALDS for pid in self.all_players}
             self.history = []
             self.pending_callout = None
-            self.total_contributed = {pid: 0 for pid in ALL_PLAYERS}
+            self.total_contributed = {pid: 0 for pid in self.all_players}
             self.player_callouts = []
 
             # LLM-populated read-only text (always has instant deterministic fallback)
@@ -109,6 +221,12 @@ class BeaconGame:
             self.updated_at = time.time()
 
             self._compute_signals()
+
+    def set_avatar(self, avatar):
+        with self.lock:
+            self.avatar = normalize_avatar(avatar)
+            self.updated_at = time.time()
+            return self.avatar
 
     def start_game(self):
         with self.lock:
@@ -134,7 +252,7 @@ class BeaconGame:
         if arch == "cooperator":
             if self.wards < INITIAL_WARDS:
                 base = 4
-            elif self.night == 1 or (last_total is not None and last_total <= 13):
+            elif self.night == 1 or (last_total is not None and last_total <= self.threshold + 2):
                 base = 3
             else:
                 base = 3 if r < 0.7 else 2
@@ -142,7 +260,7 @@ class BeaconGame:
             if last_total is None:
                 base = 3
             else:
-                avg = last_total / float(len(ALL_PLAYERS))
+                avg = last_total / float(len(self.all_players))
                 if avg >= 2.0:
                     base = 3
                 elif avg >= 1.65:
@@ -206,7 +324,7 @@ class BeaconGame:
         return "pledge_steady"
 
     def _compute_signals(self):
-        self.signals = {vid: self._signal_tag_for(vid) for vid in VILLAGERS}
+        self.signals = {vid: self._signal_tag_for(vid) for vid in self.villagers}
 
     def set_callout(self, target):
         """Toggle or clear tonight's Call Out target before contributing."""
@@ -217,7 +335,7 @@ class BeaconGame:
                 self.pending_callout = None
                 self.updated_at = time.time()
                 return None
-            if target not in VILLAGERS:
+            if target not in self.villagers:
                 raise ValueError(f"unknown villager: {target}")
             if self.pending_callout == target:
                 self.pending_callout = None
@@ -245,7 +363,7 @@ class BeaconGame:
             if callout is not None:
                 if callout == "" or callout is False:
                     self.pending_callout = None
-                elif callout in VILLAGERS:
+                elif callout in self.villagers:
                     self.pending_callout = callout
                 else:
                     raise ValueError(f"unknown villager: {callout}")
@@ -262,7 +380,7 @@ class BeaconGame:
             contributions = {PLAYER_ID: amount}
             callout_gain = 0
             base_of_target = None
-            for vid in VILLAGERS:
+            for vid in self.villagers:
                 base = self._planned_base_contribution(vid)
                 if vid == target:
                     base_of_target = base
@@ -273,7 +391,7 @@ class BeaconGame:
                     contributions[vid] = base
 
             self.wallets[PLAYER_ID] -= callout_spent
-            for pid in ALL_PLAYERS:
+            for pid in self.all_players:
                 self.wallets[pid] -= contributions[pid]
                 self.total_contributed[pid] += contributions[pid]
 
@@ -286,8 +404,8 @@ class BeaconGame:
                 })
 
             total = sum(contributions.values())
-            passed = total >= THRESHOLD
-            bonus = compute_bonus(total)
+            passed = total >= self.threshold
+            bonus = compute_bonus(total, self.threshold, len(self.all_players))
             ward_cracked = False
 
             # Caught freeloader: Called Out tonight AND their own planned base was <= 1.
@@ -298,7 +416,7 @@ class BeaconGame:
                 punished = target
 
             if passed:
-                for pid in ALL_PLAYERS:
+                for pid in self.all_players:
                     if pid == punished:
                         continue
                     self.wallets[pid] += bonus
@@ -314,7 +432,7 @@ class BeaconGame:
                 "punished": punished,
                 "bonus_forfeited": bonus if (punished and passed) else 0,
                 "total": total,
-                "threshold": THRESHOLD,
+                "threshold": self.threshold,
                 "passed": passed,
                 "bonus": bonus,
                 "ward_cracked": ward_cracked,
@@ -344,7 +462,7 @@ class BeaconGame:
                 return self.phase
 
             self.night += 1
-            for pid in ALL_PLAYERS:
+            for pid in self.all_players:
                 self.wallets[pid] += NIGHTLY_INCOME
             self.phase = "dusk"
             self.pending_callout = None
@@ -353,13 +471,15 @@ class BeaconGame:
             return self.phase
 
     def leaderboard(self):
-        """Return all 6 players sorted by wallet desc, then total contributed desc."""
+        """Return all active players sorted by wallet desc, then total contributed desc."""
         rows = []
-        for pid in ALL_PLAYERS:
+        player_name = AVATAR_META[self.avatar]["name"]
+        for pid in self.all_players:
             is_player = pid == PLAYER_ID
             rows.append({
                 "id": pid,
-                "name": "You" if is_player else VILLAGER_META[pid]["name"],
+                "avatar": self.avatar if is_player else pid,
+                "name": player_name if is_player else VILLAGER_META[pid]["name"],
                 "role": "Beacon Council" if is_player else VILLAGER_META[pid]["role"],
                 "wallet": self.wallets[pid],
                 "total_contributed": self.total_contributed[pid],
@@ -383,7 +503,7 @@ class BeaconGame:
         for row in self.leaderboard():
             if row["is_player"]:
                 return row["rank"]
-        return len(ALL_PLAYERS)
+        return len(self.all_players)
 
     def outcome_tier(self):
         if self.wards == 0:
@@ -391,7 +511,7 @@ class BeaconGame:
         rank = self.player_rank()
         if rank == 1:
             return {"tier": "gold", "label": "Master of Oakwood", "medal": "gold"}
-        if rank <= 3:
+        if rank <= max(2, len(self.all_players) // 2):
             return {"tier": "silver", "label": "Beacon Keeper", "medal": "silver"}
         return {"tier": "bronze", "label": "Survivor", "medal": "bronze"}
 
@@ -453,7 +573,7 @@ class BeaconGame:
         with self.lock:
             reveal_archetypes = self.phase == "gameover"
             villagers = []
-            for vid in VILLAGERS:
+            for vid in self.villagers:
                 meta = VILLAGER_META[vid]
                 item = {
                     "id": vid,
@@ -461,8 +581,8 @@ class BeaconGame:
                     "role": meta["role"],
                     "wallet": self.wallets[vid],
                     "pledge": self.pledges.get(vid, ""),
-                    "history": self.villager_history(vid),
                     "called_out": self.pending_callout == vid,
+                    "history": self.villager_history(vid),
                 }
                 if reveal_archetypes:
                     arch = self.archetypes[vid]
@@ -479,16 +599,22 @@ class BeaconGame:
             last_night = public_history[-1] if public_history else None
             out = {
                 "seed": self.seed,
+                "level": self.level,
+                "max_level": MAX_LEVEL,
+                "level_title": self.level_title,
+                "levels": level_catalog(),
                 "phase": self.phase,
                 "night": self.night,
                 "max_nights": MAX_NIGHTS,
                 "wards": self.wards,
                 "max_wards": INITIAL_WARDS,
-                "threshold": THRESHOLD,
+                "threshold": self.threshold,
                 "nightly_income": NIGHTLY_INCOME,
                 "callout_cost": CALLOUT_COST,
                 "callout_boost": CALLOUT_BOOST,
                 "player": {
+                    "avatar": self.avatar,
+                    "name": AVATAR_META[self.avatar]["name"],
                     "wallet": self.wallets[PLAYER_ID],
                     "max_contribution": self.max_player_contribution(),
                     "total_contributed": self.total_contributed[PLAYER_ID],
@@ -507,6 +633,8 @@ class BeaconGame:
                     "survived": self.wards > 0,
                     "outcome": self.outcome_tier(),
                     "rank": self.player_rank(),
+                    "total_players": len(self.all_players),
+                    "next_level": self.level + 1 if (self.wards > 0 and self.level < MAX_LEVEL) else None,
                     "leaderboard": self.leaderboard(),
                     "strategy_profile": self.strategy_profile(),
                     "callouts_used": len(self.player_callouts),
