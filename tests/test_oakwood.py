@@ -988,7 +988,11 @@ class TestLLMDrivenBids(unittest.TestCase):
                '"otto": {"amount": "1", "pledge": "My pouch opens tonight."}, '
                '"witch": {"amount": 3, "pledge": "I brew')
         parsed = llm._loads_lenient("```json\n" + raw)
-        self.assertEqual(set(parsed), {"barnaby", "otto"})
+        # witch's amount finished before the cut, so it is kept even though its pledge never closed
+        self.assertEqual(set(parsed), {"barnaby", "otto", "witch"})
+        self.assertEqual(parsed["witch"]["amount"], 3)
+        runaway = '{"barnaby": {"amount": 2, "pledge": "9x9, of 9,' + "9" * 600
+        self.assertEqual(llm._loads_lenient(runaway), {"barnaby": {"amount": 2, "pledge": ""}})
         self.assertEqual(llm._loads_lenient('Here you go: {"barnaby": {"amount": 2, "pledge": "I give."}} thanks')["barnaby"]["amount"], 2)
 
     def test_dusk_token_headroom_scales_for_seven_villagers(self):

@@ -534,7 +534,7 @@ def schema_dusk_for(villagers):
                 "type": "object",
                 "properties": {
                     "amount": {"type": "integer", "minimum": 0, "maximum": 4},
-                    "pledge": {"type": "string"},
+                    "pledge": {"type": "string", "maxLength": 110},
                 },
                 "required": ["amount", "pledge"],
                 "additionalProperties": False,
@@ -643,6 +643,12 @@ def _salvage_entries(body):
             found[key] = json.loads(m.group(2))
         except Exception:
             continue
+    # Entries whose pledge string ran away and never closed: keep the finished amount.
+    for m in re.finditer(r'"((?:\\.|[^"\\])*)"\s*:\s*\{[^{}]*?"(?:amount|bid)"\s*:\s*"?(-?\d+)"?', body, re.S):
+        key = m.group(1)
+        if key in found or _norm_key(key) not in _alias_table():
+            continue
+        found[key] = {"amount": int(m.group(2)), "pledge": ""}
     return found
 
 
