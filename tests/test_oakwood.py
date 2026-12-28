@@ -593,13 +593,13 @@ class TestHTTPServerAPI(unittest.TestCase):
         self.assertIn("thinking-badge", html)
         self.assertIn("Thinking", html)
         self.assertIn("oakwood_avatar", html)
-        self.assertIn("oakwood_cleared_levels", html)
+        self.assertIn("oakwood_first_place_levels", html)
 
     def test_index_html_enforces_progressive_level_unlocking(self):
         code, raw, _ = self._req("/")
         self.assertEqual(code, 200)
         html = raw.decode("utf-8")
-        # Frontier is derived from cleared levels: Lv 1 open, beating Lv N opens Lv N+1.
+        # Frontier is derived from 1st-place finishes: Lv 1 open, 1st place on Lv N opens Lv N+1.
         self.assertIn("function highestUnlocked()", html)
         self.assertIn("Math.min(6, maxCleared + 1)", html)
         self.assertIn("function isLevelUnlocked(lv)", html)
@@ -613,6 +613,11 @@ class TestHTTPServerAPI(unittest.TestCase):
         self.assertIn("Unlocked!", html)
         self.assertIn("if (nextLv && isLevelUnlocked(nextLv)) startFreshGame(nextLv);", html)
         self.assertGreaterEqual(html.count("if (!isLevelUnlocked(lv)) lv = highestUnlocked();"), 2)
+        # Only a 1st-place finish marks a level cleared; the Next button needs the next level unlocked.
+        self.assertIn("if (finishedFirst(go)) markCleared(st.level);", html)
+        self.assertNotIn("if (go.survived) markCleared(st.level);", html)
+        self.assertIn("if (go.survived && go.next_level && isLevelUnlocked(go.next_level)) {", html)
+        self.assertIn("in 1st to unlock", html)
 
 
     def test_challenge_endpoints_and_legacy_callout_alias(self):
@@ -651,6 +656,82 @@ class TestHTTPServerAPI(unittest.TestCase):
         self.assertNotIn("Call Out", html)
         self.assertNotIn("Called Out", html)
         self.assertNotIn("(-1", html)
+
+
+class TestFirstPlaceUnlock(unittest.TestCase):
+    """Level N+1 unlocks only when Lv N ends with the Beacon lit AND the player in 1st place."""
+
+    def _run_js_unlock(self, outcomes):
+        """Run the page's own unlock functions in Node against a fake localStorage."""
+        import shutil
+        import subprocess
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node not available")
+        html = (APP / "static" / "index.html").read_text(encoding="utf-8")
+        start = html.index("function markCleared(lv)")
+        end = html.index("function isLevelUnlocked(lv)")
+        end = html.index("}", end) + 1
+        src = html[start:end]
+        nl = chr(10)
+        lines = [
+            "const store = {};",
+            "global.localStorage = {getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }};",
+            "const CLEARED_KEY = 'oakwood_first_place_levels';",
+            "let CLEARED_LEVELS = new Set();",
+            src,
+            "const outcomes = " + json.dumps(outcomes) + ";",
+            "const res = [];",
+            "for (const o of outcomes) {",
+            "  if (finishedFirst(o.go)) markCleared(o.level);",
+            "  res.push({unlocked: [1,2,3,4,5,6].filter(isLevelUnlocked), cleared: Array.from(CLEARED_LEVELS).sort()});",
+            "}",
+            "console.log(JSON.stringify(res));",
+        ]
+        out = subprocess.run([node, "-e", nl.join(lines)], capture_output=True, text=True, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return json.loads(out.stdout)
+
+    def test_first_place_finish_unlocks_next_level(self):
+        res = self._run_js_unlock([{"level": 1, "go": {"survived": True, "rank": 1}}])
+        self.assertEqual(res[-1]["unlocked"], [1, 2])
+        self.assertEqual(res[-1]["cleared"], [1])
+
+    def test_surviving_below_first_place_does_not_unlock(self):
+        for rank in (2, 3, 5):
+            res = self._run_js_unlock([{"level": 1, "go": {"survived": True, "rank": rank}}])
+            self.assertEqual(res[-1]["unlocked"], [1], f"rank {rank} must not unlock Lv 2")
+            self.assertEqual(res[-1]["cleared"], [])
+
+    def test_losing_the_beacon_does_not_unlock_even_if_ranked_first(self):
+        res = self._run_js_unlock([{"level": 1, "go": {"survived": False, "rank": 1}}])
+        self.assertEqual(res[-1]["unlocked"], [1])
+        self.assertEqual(res[-1]["cleared"], [])
+
+    def test_ladder_advances_only_on_first_place_and_stays_unlocked(self):
+        res = self._run_js_unlock([
+            {"level": 1, "go": {"survived": True, "rank": 2}},
+            {"level": 1, "go": {"survived": True, "rank": 1}},
+            {"level": 2, "go": {"survived": False, "rank": 1}},
+            {"level": 2, "go": {"survived": True, "rank": 3}},
+            {"level": 1, "go": {"survived": True, "rank": 2}},
+            {"level": 2, "go": {"survived": True, "rank": 1}},
+        ])
+        self.assertEqual([r["unlocked"] for r in res], [[1], [1, 2], [1, 2], [1, 2], [1, 2], [1, 2, 3]])
+
+    def test_tie_on_wallet_and_contribution_counts_as_first_place(self):
+        # Leaderboard ties break in the player's favour, so a tie for the top is 1st place.
+        g = G.BeaconGame(seed=7, level=1)
+        g.start_game()
+        for pid in g.all_players:
+            g.wallets[pid] = 5
+            g.total_contributed[pid] = 3
+        self.assertEqual(g.player_rank(), 1)
+        self.assertEqual(g.outcome_tier()["tier"], "gold")
+        # Same wallet but a villager contributed more: the player is 2nd.
+        g.total_contributed[g.villagers[0]] = 4
+        self.assertEqual(g.player_rank(), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

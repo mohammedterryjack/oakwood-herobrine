@@ -319,7 +319,7 @@
 
 <script>
 const AVATAR_KEY = "oakwood_avatar";
-const CLEARED_KEY = "oakwood_cleared_levels";
+const CLEARED_KEY = "oakwood_first_place_levels";
 let STATE = null;
 let LAST_GO_CHALLENGE_KEY = null;
 let SELECTED_AMT = 2;
@@ -348,8 +348,12 @@ function markCleared(lv) {
     try { localStorage.setItem(CLEARED_KEY, JSON.stringify(Array.from(CLEARED_LEVELS).sort())); } catch (_) {}
   }
 }
-// Progressive unlocking: Lv 1 is always open; beating Lv N opens Lv N+1.
-// Frontier = highest cleared level + 1 (capped at Lv 6), so cleared levels stay replayable.
+// Progressive unlocking: Lv 1 is always open; finishing Lv N in 1st place opens Lv N+1.
+// Surviving in 2nd place or lower, or losing the Beacon, does not count.
+// Frontier = highest 1st-place level + 1 (capped at Lv 6), so cleared levels stay replayable.
+function finishedFirst(go) {
+  return !!(go && go.survived && go.rank === 1);
+}
 function highestUnlocked() {
   let maxCleared = 0;
   CLEARED_LEVELS.forEach((n) => { if (n > maxCleared) maxCleared = n; });
@@ -695,7 +699,7 @@ function renderLevelPills(container, st, onPick) {
       b.innerHTML = "Lv " + cfg.level + '<span class="lock" aria-hidden="true">\uD83D\uDD12</span>';
       b.disabled = true;
       b.setAttribute("aria-disabled", "true");
-      b.title = "Beat Lv " + (cfg.level - 1) + " to unlock";
+      b.title = "Finish Lv " + (cfg.level - 1) + " in 1st to unlock";
     } else {
       b.textContent = "Lv " + cfg.level + (cleared ? " \u2713" : "");
       b.title = "Lv " + cfg.level + ": " + cfg.title + " (" + cfg.players + " players, Beacon " + cfg.threshold + "+)";
@@ -883,7 +887,7 @@ function renderReveal(st) {
 
 function renderGameOver(st) {
   const go = st.gameover; if (!go) return;
-  if (go.survived) markCleared(st.level);
+  if (finishedFirst(go)) markCleared(st.level);
   const hr = $("herobrineReveal");
   hr.classList.toggle("hidden", !!go.survived);
   const goKey = st.seed + ":" + st.level + ":" + st.night + ":" + (go.survived ? "win" : "loss");
@@ -945,8 +949,11 @@ function renderGameOver(st) {
   }
 
   const unlockEl = $("unlockCallout");
-  if (go.survived && go.next_level && isLevelUnlocked(go.next_level)) {
+  if (go.survived && go.next_level && finishedFirst(go) && isLevelUnlocked(go.next_level)) {
     unlockEl.textContent = "Lv " + go.next_level + " Unlocked!";
+    unlockEl.classList.remove("hidden");
+  } else if (go.survived && go.next_level && !isLevelUnlocked(go.next_level)) {
+    unlockEl.textContent = "Finish 1st to unlock Lv " + go.next_level;
     unlockEl.classList.remove("hidden");
   } else {
     unlockEl.textContent = "";
@@ -955,7 +962,7 @@ function renderGameOver(st) {
 
   const nextBtn = $("nextLevelBtn");
   const playBtn = $("playAgainBtn");
-  if (go.survived && go.next_level) {
+  if (go.survived && go.next_level && isLevelUnlocked(go.next_level)) {
     nextBtn.textContent = "Next: Lv " + go.next_level + " \u2192";
     nextBtn.classList.remove("hidden");
     playBtn.className = "secondary-btn";

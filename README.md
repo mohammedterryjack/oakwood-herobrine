@@ -52,24 +52,24 @@ And here's the new twist: **villagers remember**. Catch a Free-Rider once and th
 1. **Listen at Dusk.** Each villager makes a short pledge in their own voice. Otto the Wandering Trader fusses over his llama, Grim the Pillager barely hides his contempt, The Warden whispers. Read the tone, then secretly **pledge 0 to 4 Emeralds**.
 2. **Challenge someone, if you dare.** Think someone's freeloading? Tap **Challenge** on one villager before you submit. It's optional and free. Only you can start a Challenge.
 3. **Midnight Reveal.** Every pledge flips over and any Challenge gets settled. If the council hit the Beacon goal, everyone shares a **1.5× bonus**. If not, **one of the two Wards cracks**.
-4. **Dawn or disaster.** Make it through five nights with at least one Ward standing and you win, and the next level unlocks. Lose both Wards and Herobrine wins.
+4. **Dawn or disaster.** Make it through five nights with at least one Ward standing and you win. Finish **1st on the leaderboard** and the next level unlocks. Lose both Wards and Herobrine wins.
 
 ## Steve, Alex, and six levels to unlock
 
 Pick **Steve** or **Alex** on the title screen. The game remembers your pick.
 
-Only **Lv 1** is open when you start. **Beat a level to unlock the next one.** Locked levels show a 🔒, beaten ones get a ✓ and can be replayed, and your progress is saved in the browser.
+Only **Lv 1** is open when you start. **Finish a level in 1st place to unlock the next one.** Surviving in 2nd place or lower keeps the next level locked. Locked levels show a 🔒, levels you've taken 1st on get a ✓ and can be replayed, and your progress is saved in the browser.
 
 Each level adds one new face to the council. The hidden roles get shuffled across the cast every run, so you can't just memorise who's the rat, and they're revealed at the end.
 
 | Level | Council | Players | Beacon goal | Who's new | Unlocked by |
 |---|---|---:|---:|---|---|
 | **Lv 1** · Village Gate | You + Barnaby, Otto | 3 | 5+ | **Barnaby** (Villager) and **Otto** (Wandering Trader, llama included) | Open from the start |
-| **Lv 2** · Potion Watch | + Vesper | 4 | 8+ | **Vesper** (Witch) | Beat Lv 1 |
-| **Lv 3** · Raider Council | + Grim | 5 | 9+ | **Grim** (Pillager) | Beat Lv 2 |
-| **Lv 4** · Iron Bastion | + Bouldor | 6 | 10+ | **Bouldor** (Iron Golem) | Beat Lv 3 |
-| **Lv 5** · Nether Pact | + Bram | 7 | 14+ | **Bram** (Piglin) | Beat Lv 4 |
-| **Lv 6** · Deep Dark | + The Warden | 8 | 17+ | **The Warden** | Beat Lv 5 |
+| **Lv 2** · Potion Watch | + Vesper | 4 | 8+ | **Vesper** (Witch) | 1st place on Lv 1 |
+| **Lv 3** · Raider Council | + Grim | 5 | 9+ | **Grim** (Pillager) | 1st place on Lv 2 |
+| **Lv 4** · Iron Bastion | + Bouldor | 6 | 10+ | **Bouldor** (Iron Golem) | 1st place on Lv 3 |
+| **Lv 5** · Nether Pact | + Bram | 7 | 14+ | **Bram** (Piglin) | 1st place on Lv 4 |
+| **Lv 6** · Deep Dark | + The Warden | 8 | 17+ | **The Warden** | 1st place on Lv 5 |
 
 ## Why a local LLM makes this better
 
@@ -212,7 +212,7 @@ docker run -d --name oakwood-herobrine --runtime nvidia \
 | `POST` | `/api/contribute` | `{"amount": 0..4, "challenge": optional}` (legacy alias `callout`) |
 | `POST` | `/api/next-night` | Move from the Midnight Reveal to the next night or Game Over |
 
-Level unlocking is tracked per browser in `localStorage`. The JSON API itself accepts any level from 1 to 6.
+Level unlocking is tracked per browser in `localStorage` (only 1st-place finishes count). The JSON API itself accepts any level from 1 to 6.
 
 ## Tests
 
