@@ -26,7 +26,7 @@ A social deduction game that runs entirely on a **Jetson Orin Nano Super**. **Qw
 ## The loop
 
 <p align="center">
-  <img src="docs/game-loop.svg" alt="One night in Oakwood: Dusk, where you secretly pledge 0 to 4 Emeralds and may Challenge one villager; Midnight, where every 3 Emeralds lights 1 Beacon and a missed goal cracks a Ward; Dawn, survive the level or Ace it with 1st place and 0 casualties to unlock the next level" width="920">
+  <img src="docs/game-loop.svg" alt="One night in Oakwood: Dusk, where you secretly pledge any amount from 0 up to your wallet in Emeralds and may Challenge one villager; Midnight, where every 3 Emeralds lights 1 Beacon and a missed goal cracks a Ward; Dawn, survive the level or Ace it with 1st place and 0 casualties to unlock the next level" width="920">
 </p>
 
 **Keep the lights on, and finish richest.** Miss the goal and a Ward cracks. The first crack lets Herobrine take half the villagers. The second crack, and he takes Oakwood.
@@ -82,13 +82,15 @@ Free to call. One villager a night. Only you can start one.
 | **Strictly more** than them | You win. They pay you what **you** gave. |
 | Less, **or a tie** | You lose. You pay them what **they** gave. |
 
+For the Challenge only, each pledge counts as **at most 4 💎**: a pledge of 7 counts as 4, so 7 vs 4 is a tie (you lose) and 6 vs 3 wins but pays 4. Everything you pledge still goes into the Beacons.
+
 Being cheap never wins a Challenge. And villagers remember: catch a freeloader and the next night they chip in, hoping you come back and tie.
 
 ## The villagers are a local LLM
 
 **Qwen2.5-3B-Instruct (Q4_K_M)** runs on the Jetson GPU through `llama.cpp`. No cloud, no API keys.
 
-Each Dusk, one batched call returns every villager's secret bid **and** the line they say out loud, so the bluff comes from the same decision as the bid. Python is the referee: bids stay 0–4, and if the model is slow or offline that villager falls back to a deterministic strategy. The game never stalls.
+Each Dusk, one batched call returns every villager's secret bid **and** the line they say out loud, so the bluff comes from the same decision as the bid. Python is the referee: bids stay within each villager's wallet (0 up to their wallet), and if the model is slow or offline that villager falls back to a deterministic strategy. The game never stalls.
 
 ### Speed on the Jetson
 
@@ -102,7 +104,8 @@ Measured on the Jetson Orin Nano Super, `ghcr.io/mohammedterryjack/oakwood-herob
 
 ## Rules, short
 
-- Start with **3 Emeralds**. **+3** each new night. Pledge **0 to 4**.
+- Start with **3 Emeralds**. **+3** each new night. Pledge **any amount from 0 up to your wallet** into the Beacons.
+- ⚔️ Challenge: each side's pledge counts as **at most 4 💎** when comparing and paying out.
 - Every Beacon wants **3 Emeralds**. Hit the goal and the pot pays **1.5×**, split evenly.
 - Miss it: **1 Ward cracks**. First crack: Herobrine takes half the villagers, and Beacons shatter with them. **0 Wards: Herobrine wins.**
 - Hidden roles: Cooperator, Copycat, Free-Rider, Bluffer, Cautious.
@@ -165,7 +168,7 @@ docker run -d --name oakwood-herobrine --runtime nvidia \
 | `POST` | `/api/new-game` | `{"seed": 42, "start": true, "level": 1, "avatar": "steve"}` |
 | `POST` | `/api/start` | Title screen → Night 1 |
 | `POST` | `/api/challenge` | `{"target": "barnaby"}` or `{"target": null}` |
-| `POST` | `/api/contribute` | `{"amount": 0..4, "challenge": optional}` |
+| `POST` | `/api/contribute` | `{"amount": 0..wallet, "challenge": optional}` |
 | `POST` | `/api/next-night` | Reveal → next night or game over |
 
 Unlocks live in the browser (`localStorage`). The API accepts any level from 1 to 6.
@@ -197,8 +200,10 @@ python3 -m unittest discover -s tests -p 'test_*.py' -v
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
 ## Changelog
 
+- **v15 / AdmiralOS v18 (Dec 28, 2026)** — **Uncapped Beacon pledges**: you and the villagers may pledge any amount from `0` up to your wallet into the Beacons (villagers only go above 4 when pushed: Ward-1 emergencies, high Copycat group averages, or retaliation after a Challenge above 4). A **Challenge compares and pays out at most 4 💎 per side**, so a big wallet can clutch-save the Beacons but cannot buy a guaranteed Challenge win. The quick `0–4` buttons stay one tap; once your wallet is above 4 a `−` / value / `+` stepper and an `All (N)` button appear, with a `Challenge counts max 4 💎` note whenever you dial above 4, and the Reveal shows the real pledges plus what each side counted as.
 - **v14 / AdmiralOS v17 (`cfdd906`, `43d1501` · Dec 28, 2026)** — Constant **3 Emeralds per Beacon** across Lv 1–6 (`2, 3, 3, 3, 4, 5` Beacons; `4–8` nights), multi-Beacon hero canvas with grouped 3-Emerald cluster fuel gauge, whole-Beacon Ward-1 massacre scaling, mid-Reveal **Next Night** animation fix, and full README visual overhaul (`game-loop.svg`, `level-ladder.svg`, annotated HUD callout, refreshed desktop/mobile screenshots, and 70s HD demo).
 - **v13 / AdmiralOS v16 (`94d9576`, `a2b8e52` · Dec 28, 2026)** — Visible Ward crystals (`2/2 → 1/2 → 0/2`) with creeping fog and dynamic lighting, live segmented Emerald fuel gauge, **Ward-1 Crack Massacre** (Herobrine takes half the AI council; Ace-to-unlock requires 1st place with zero casualties), dedicated massacre/fuel/somber SFX, Lv 6 goal tuned to `15+`, and hardened LLM JSON parsing.
 - **v12 (`55f8bca`, `1455465` · Dec 28, 2026)** — Local `Qwen2.5-3B` now proposes both each villager's secret Emerald bid and Dusk bluff in a single batched JSON call (clamped to wallet bounds with per-villager fallback), mini portrait icons on night-end reveal, scaling nights, and portrait cache-busting.

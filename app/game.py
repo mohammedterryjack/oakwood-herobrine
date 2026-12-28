@@ -7,6 +7,7 @@ The local LLM never decides numbers, contributions, wallets, or win/loss state;
 it only voices read-only Dusk Pledges from Python-assigned signal tags, Midnight
 Reveal reactions, and the final debrief.
 """
+import math
 import random
 import threading
 import time
@@ -126,12 +127,18 @@ ARCHETYPE_INFO = {
 MAX_NIGHTS = 5
 INITIAL_EMERALDS = 3
 NIGHTLY_INCOME = 3
-MAX_CONTRIBUTION = 4
+# v15: Beacon pledges are uncapped (0..your wallet) for the player and the AI.
+# A Challenge compares and pays out at most CHALLENGE_CAP Emeralds per side, so a big
+# wallet can clutch-save the Beacons but can never buy a guaranteed Challenge win.
+CHALLENGE_CAP = 4
+# Legacy name kept for imports/tests: it is the Challenge cap, not a pledge cap.
+MAX_CONTRIBUTION = CHALLENGE_CAP
 INITIAL_WARDS = 2
-# Challenge wager (v11.1): free to declare, player-only.
+# Challenge wager (v11.1, capped in v15): free to declare, player-only.
 # At the Midnight Reveal, after contributions are paid into the Beacon:
-#   you > them  -> you win:  target pays you min(you, target wallet)
-#   you <= them -> you lose (a draw counts as a loss): you pay target min(them, your wallet)
+#   eff = min(pledge, CHALLENGE_CAP) for each side
+#   eff_you > eff_them  -> you win:  target pays you min(eff_you, target wallet)
+#   eff_you <= eff_them -> you lose (a draw counts as a loss): you pay target min(eff_them, your wallet)
 
 
 def normalize_level(level):
@@ -342,7 +349,7 @@ class BeaconGame:
             self.bid_sources = {}
 
     def apply_llm_bids(self, bids, night):
-        """Store LLM-proposed bids for `night`, clamped to 0..min(4, wallet).
+        """Store LLM-proposed bids for `night`, clamped to 0..wallet (pledges are uncapped).
 
         Ignored unless the game is still in that night's Dusk, so a late reply can
         never change a night that was already resolved. Returns the stored bids.
@@ -357,7 +364,7 @@ class BeaconGame:
                 amt = bids[vid]
                 if isinstance(amt, bool) or not isinstance(amt, int):
                     continue
-                stored[vid] = max(0, min(MAX_CONTRIBUTION, self.wallets[vid], amt))
+                stored[vid] = max(0, min(self.wallets[vid], amt))
             self.llm_bids = stored
             self.llm_bid_night = night
             self.bid_sources = {
@@ -368,7 +375,7 @@ class BeaconGame:
     def _villager_amount(self, vid):
         """Tonight's contribution for villager `vid`: the LLM bid if locked in, else deterministic."""
         if self.llm_bid_night == self.night and vid in self.llm_bids:
-            return max(0, min(MAX_CONTRIBUTION, self.wallets[vid], self.llm_bids[vid]))
+            return max(0, min(self.wallets[vid], self.llm_bids[vid]))
         return self._planned_base_contribution(vid)
 
     def _planned_base_contribution(self, vid):
@@ -378,6 +385,11 @@ class BeaconGame:
         last night braces (often spiking) so a repeat Challenge draws or loses,
         and a villager who beat the challenger reacts in character. The brace
         lasts one night only; if nobody challenges them, they drift back.
+
+        v15: pledges are uncapped (0..wallet). Villagers only go above 4 when
+        pushed: a Ward-1 emergency (cooperator), a high group average (copycat),
+        a fair share after being shamed, or retaliation against a Challenge bid
+        above 4 (free-rider / bluffer). Normal nights stay in the crisp 0-4 range.
         """
         arch = self.archetypes[vid]
         wallet = self.wallets[vid]
@@ -389,10 +401,18 @@ class BeaconGame:
         r = self.mood[(self.night, vid)]
         mem = self.challenge_memory(vid)
         stance = mem["stance"]
+        n_alive = len(self.alive_player_ids())
+        fair = max(1, math.ceil(self.threshold / n_alive))  # fair share of tonight's goal
+        # What the player pledged on the most recent night this villager was Challenged (public info)
+        last_chal_bid = None
+        for h in reversed(self.history):
+            if h.get("challenge") == vid and h.get("challenge_result"):
+                last_chal_bid = h["challenge_result"]["you"]
+                break
 
         if arch == "cooperator":
             if self.wards < INITIAL_WARDS:
-                base = 4
+                base = max(4, fair + 1)          # Ward-1 emergency: cover a fair share + 1
             elif self.night == 1 or (last_total is not None and last_total <= self.threshold + 2):
                 base = 3
             else:
@@ -400,14 +420,14 @@ class BeaconGame:
             if stance == "beat":
                 base = max(base, 3)
             elif stance == "stung":
-                base = 4
+                base = max(4, fair)              # shamed: steps up to at least a fair share
         elif arch == "copycat":
             if last_total is None:
                 base = 3
             else:
                 avg = last_total / float(len(self.all_players))
                 if avg >= 2.0:
-                    base = 3
+                    base = max(3, int(round(avg)))  # mirrors the uncapped group average
                 elif avg >= 1.65:
                     base = 2
                 elif avg >= 1.25:
@@ -417,14 +437,14 @@ class BeaconGame:
             if stance == "beat":
                 base = max(base, 3)
             elif stance == "stung":
-                # Match tough: +1, and never below 3, capped at 4.
-                base = min(4, max(3, base + 1))
+                base = max(3, base + 1)
         elif arch == "free_rider":
             if stance == "stung":
-                # Trap a repeat Challenger: 2 after the first sting, 3 once stung twice.
-                base = 3 if mem["times_shamed"] >= 2 else 2
+                spike = 3 if mem["times_shamed"] >= 2 else 2
+                # trap scales with the bid that caught them: match it (a draw loses for the challenger)
+                # only scales past the designed 2/3 trap when the Challenger bid above the old cap of 4
+                base = max(spike, last_chal_bid or 0) if (last_chal_bid or 0) > CHALLENGE_CAP else spike
             elif stance == "beat":
-                # Emboldened: stays sneaky and dares you to misread them again.
                 base = 1 if r < 0.3 else 0
             elif self.night == 1:
                 base = 1 if r < 0.3 else 0
@@ -432,7 +452,7 @@ class BeaconGame:
                 base = 0
         elif arch == "bluffer":
             if stance == "stung":
-                base = 3
+                base = max(3, last_chal_bid or 0) if (last_chal_bid or 0) > CHALLENGE_CAP else 3
             elif stance == "beat":
                 base = 0 if r < 0.3 else 1
             elif self.night == 1:
@@ -451,13 +471,13 @@ class BeaconGame:
             else:
                 base = 3 if r < 0.75 else 2
             if stance == "stung":
-                base = 3
+                base = max(3, fair)              # stung into doing a fair share
             elif stance == "beat":
                 base = 3 if r < 0.75 else 2
         else:
             base = 1
 
-        return max(0, min(MAX_CONTRIBUTION, wallet, base))
+        return max(0, min(wallet, base))
 
     def _signal_tag_for(self, vid):
         """Strict read-only signal tag derived from hidden archetype + game state."""
@@ -518,10 +538,11 @@ class BeaconGame:
     set_callout = set_challenge
 
     def max_player_contribution(self):
-        return min(MAX_CONTRIBUTION, max(0, self.wallets[PLAYER_ID]))
+        """Largest pledge the player may make tonight: their whole wallet (uncapped since v15)."""
+        return max(0, self.wallets[PLAYER_ID])
 
     def submit_contribution(self, amount, challenge=None, callout=None):
-        """Lock in player's secret contribution (and optional Challenge) for tonight."""
+        """Lock in player's secret contribution (0..wallet) and optional Challenge for tonight."""
         with self.lock:
             if self.phase != "dusk":
                 raise ValueError("not accepting contributions in phase " + self.phase)
@@ -544,8 +565,8 @@ class BeaconGame:
             if target and not self.alive.get(target, True):
                 target = None
             avail = self.wallets[PLAYER_ID]
-            if amount < 0 or amount > MAX_CONTRIBUTION or amount > avail:
-                raise ValueError(f"amount must be between 0 and {min(MAX_CONTRIBUTION, avail)}")
+            if amount < 0 or amount > avail:
+                raise ValueError(f"amount must be between 0 and {avail}")
 
             # 1) Everyone pays their own secret contribution into the Beacon.
             contributions = {PLAYER_ID: amount}
@@ -561,16 +582,19 @@ class BeaconGame:
             if target:
                 you = contributions[PLAYER_ID]
                 them = contributions[target]
-                if you > them:
+                # v15: for the Challenge only, each pledge counts as at most CHALLENGE_CAP.
+                eff_you = min(you, CHALLENGE_CAP)
+                eff_them = min(them, CHALLENGE_CAP)
+                if eff_you > eff_them:
                     won = True
-                    paid = min(you, self.wallets[target])
+                    paid = min(eff_you, self.wallets[target])
                     self.wallets[target] -= paid
                     self.wallets[PLAYER_ID] += paid
                     delta = paid
                     shamed = target
                 else:
                     won = False
-                    paid = min(them, self.wallets[PLAYER_ID])
+                    paid = min(eff_them, self.wallets[PLAYER_ID])
                     self.wallets[PLAYER_ID] -= paid
                     self.wallets[target] += paid
                     delta = -paid
@@ -578,8 +602,12 @@ class BeaconGame:
                     "target": target,
                     "you": you,
                     "them": them,
+                    "eff_you": eff_you,
+                    "eff_them": eff_them,
+                    "challenge_cap": CHALLENGE_CAP,
+                    "capped": you > CHALLENGE_CAP or them > CHALLENGE_CAP,
                     "won": won,
-                    "draw": you == them,
+                    "draw": eff_you == eff_them,
                     "amount": paid,
                     "delta": delta,
                 }
@@ -827,6 +855,7 @@ class BeaconGame:
                 "alive_players": len(self.alive_player_ids()),
                 "nightly_income": NIGHTLY_INCOME,
                 "challenge_cost": 0,
+                "challenge_cap": CHALLENGE_CAP,
                 "player": {
                     "avatar": self.avatar,
                     "name": AVATAR_META[self.avatar]["name"],

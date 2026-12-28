@@ -185,6 +185,23 @@
     background: var(--panel-2); color: var(--text); font-size: 18px; font-weight: 900; }
   .amt-btn.selected { border-color: var(--emerald); background: rgba(52,211,153,0.18); color: #d1fae5; }
   .amt-btn:disabled { opacity: 0.32; cursor: not-allowed; }
+  /* v15: uncapped pledge stepper (- / value / + / All) shown only when the wallet is above 4 */
+  .big-pledge { display: flex; align-items: center; gap: 6px; margin: -4px 0 10px; min-width: 0; }
+  .big-pledge.hidden { display: none; }
+  .step-btn { cursor: pointer; flex: 0 0 46px; min-height: 42px; border-radius: 10px; border: 1.5px solid var(--border);
+    background: var(--panel-2); color: var(--text); font-size: 22px; font-weight: 900; line-height: 1; }
+  .step-btn:disabled, .all-btn:disabled { opacity: 0.32; cursor: not-allowed; }
+  .step-val { flex: 1 1 auto; min-width: 0; min-height: 42px; display: flex; align-items: center; justify-content: center; gap: 5px;
+    border-radius: 10px; border: 1.5px solid var(--border); background: rgba(15,23,42,0.55); color: var(--text);
+    font-size: 18px; font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .step-val.over { border-color: var(--emerald); background: rgba(52,211,153,0.18); color: #d1fae5; }
+  .step-val small { font-size: 11px; font-weight: 800; color: var(--muted); }
+  .all-btn { cursor: pointer; flex: 0 0 auto; min-height: 42px; padding: 0 14px; border-radius: 10px; border: 1.5px solid rgba(251,191,36,0.55);
+    background: rgba(120,53,15,0.35); color: #fde68a; font-size: 14px; font-weight: 900; white-space: nowrap; }
+  .all-btn.selected { border-color: #fbbf24; background: rgba(251,191,36,0.22); color: #fef3c7; }
+  .chal-cap-note { margin: -4px 0 8px; font-size: 11.5px; font-weight: 800; color: #fde68a; text-align: right; white-space: nowrap; }
+  .chal-cap-note.hidden { display: none; }
+  @media (max-width: 520px) { .step-btn { flex-basis: 44px; } .all-btn { padding: 0 11px; font-size: 13px; } }
   .callout-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
   .callout-row select { flex: 1; min-height: 42px; border-radius: 10px; border: 1.5px solid var(--border); background: var(--panel-2);
     color: var(--text); font-size: 14px; font-weight: 700; padding: 6px 10px; }
@@ -316,7 +333,8 @@
     <ul id="rulesBox" class="rules hidden">
       <li><b>Beacon holds</b> → everyone splits a 1.5× 💎 bonus</li>
       <li><b>Each Beacon needs 3 💎</b> · fall short → 1 Ward cracks, half the village &amp; their Beacons fall (2 cracks = Herobrine wins)</li>
-      <li><b>⚔️ Challenge (free)</b> → give strictly more than them to win their 💎 · draw or less = you pay</li>
+      <li><b>Pledge any 💎</b> from 0 up to your wallet into the Beacons</li>
+      <li><b>⚔️ Challenge (free)</b> → give strictly more than them to win their 💎 · draw or less = you pay · counts max 4 💎</li>
       <li><b>Hidden roles</b> shuffle randomly every run · most 💎 wins</li>
     </ul>
     <button id="startBtn" class="primary-btn">Start Lv 1</button>
@@ -325,8 +343,15 @@
   <section id="duskView" class="hidden">
     <div id="villagersGrid" class="villagers"></div>
     <div class="action-panel">
-      <p class="ctl-label">Pledge 0–4 💎</p>
+      <p class="ctl-label" id="pledgeLabel">Pledge 0–4 💎</p>
       <div id="picker" class="picker"></div>
+      <div id="bigPledge" class="big-pledge hidden" role="group" aria-label="Pledge any amount up to your wallet">
+        <button type="button" id="pledgeMinus" class="step-btn" aria-label="Pledge one less">−</button>
+        <span id="pledgeValue" class="step-val" aria-live="polite">2</span>
+        <button type="button" id="pledgePlus" class="step-btn" aria-label="Pledge one more">+</button>
+        <button type="button" id="pledgeAll" class="all-btn">All</button>
+      </div>
+      <p id="chalCapNote" class="chal-cap-note hidden">Challenge counts max 4 💎</p>
       <div class="callout-row">
         <label class="ctl-label" for="calloutSelect" style="margin:0;white-space:nowrap;">⚔️ Challenge</label>
         <select id="calloutSelect"><option value="">None</option></select>
@@ -932,7 +957,7 @@ function renderFuel(st) {
     FUEL_ANIM_KEY = null;
     buildFuelClusters(slots, activeB, brokenB, per);
     const thr = st.threshold;
-    const you = Math.max(0, Math.min(SELECTED_AMT, thr));
+    const you = Math.max(0, SELECTED_AMT);
     const clusters = Array.from(slots.querySelectorAll(".bcluster:not(.broken)"));
     clusters.forEach((cl, bi) => {
       cl.classList.remove("ignited", "short");
@@ -948,6 +973,7 @@ function renderFuel(st) {
     syncBeaconCanvas(baseB, activeB, litB, partial, st.wards);
     $("beaconCanvas").classList.toggle("snuffed", st.wards === 0);
     read.textContent = you + "/" + thr + " \uD83D\uDC8E";
+    if (you > thr) { box.classList.add("over"); read.classList.add("over"); }
     note.textContent = activeB + " Beacon" + (activeB === 1 ? "" : "s") + " \u00D7 " + per + (brokenB ? " \u00B7 " + brokenB + " shattered" : " \u00B7 council adds at midnight");
     box.setAttribute("aria-valuenow", String(you));
     return;
@@ -1161,6 +1187,47 @@ function renderDusk(st) {
     });
     picker.appendChild(b);
   }
+  renderBigPledge(st, maxAmt);
+}
+
+function renderBigPledge(st, maxAmt) {
+  const cap = st.challenge_cap || 4;
+  const wallet = st.player.wallet;
+  const box = $("bigPledge");
+  const show = maxAmt > cap;
+  box.classList.toggle("hidden", !show);
+  $("pledgeLabel").textContent = show ? "Pledge 0–" + maxAmt + " 💎" : "Pledge 0–" + Math.min(cap, Math.max(0, maxAmt)) + " 💎";
+  const val = $("pledgeValue");
+  val.innerHTML = SELECTED_AMT + ' <small>/ ' + maxAmt + " 💎</small>";
+  val.classList.toggle("over", SELECTED_AMT > cap);
+  $("pledgeMinus").disabled = SELECTED_AMT <= 0;
+  $("pledgePlus").disabled = SELECTED_AMT >= maxAmt;
+  const all = $("pledgeAll");
+  all.textContent = "All (" + wallet + ")";
+  all.disabled = maxAmt <= 0;
+  all.classList.toggle("selected", maxAmt > 0 && SELECTED_AMT === maxAmt);
+  $("chalCapNote").classList.toggle("hidden", SELECTED_AMT <= cap);
+}
+
+function setPledge(amt) {
+  const maxAmt = STATE && STATE.player ? STATE.player.max_contribution : 4;
+  SELECTED_AMT = Math.max(0, Math.min(amt, maxAmt));
+  AUDIO.unlock(STATE);
+  AUDIO.sfxClick();
+  renderDusk(STATE);
+  renderFuel(STATE);
+}
+$("pledgeMinus").addEventListener("click", () => setPledge(SELECTED_AMT - 1));
+$("pledgePlus").addEventListener("click", () => setPledge(SELECTED_AMT + 1));
+$("pledgeAll").addEventListener("click", () => setPledge(STATE && STATE.player ? STATE.player.max_contribution : SELECTED_AMT));
+
+function challengeVs(cr) {
+  const cap = cr.challenge_cap || 4;
+  const ey = cr.eff_you !== undefined ? cr.eff_you : Math.min(cr.you, cap);
+  const et = cr.eff_them !== undefined ? cr.eff_them : Math.min(cr.them, cap);
+  let vs = cr.you + " vs " + cr.them + (cr.draw ? " draw" : "");
+  if (cr.you > cap || cr.them > cap) vs += " · counts " + ey + " vs " + et + " (max " + cap + ")";
+  return vs;
 }
 
 function renderReveal(st) {
@@ -1222,7 +1289,7 @@ function renderReveal(st) {
   const cr = rec.challenge_result;
   if (cr) {
     const tName = names[cr.target] || cr.target;
-    const vs = cr.you + " vs " + cr.them + (cr.draw ? " draw" : "");
+    const vs = challengeVs(cr);
     crEl.textContent = cr.won
       ? "\u2694\uFE0F Challenge WON vs " + tName + " (" + vs + ") \u00B7 +" + cr.amount + " \uD83D\uDC8E"
       : "\u2694\uFE0F Challenge LOST vs " + tName + " (" + vs + ") \u00B7 -" + cr.amount + " \uD83D\uDC8E";
@@ -1279,7 +1346,7 @@ function renderGameOver(st) {
   const lastCr = st.last_night && st.last_night.challenge_result;
   if (!go.survived && lastCr) {
     const tName = ((st.villagers.find(v => v.id === lastCr.target) || {}).name) || lastCr.target;
-    const vs = lastCr.you + " vs " + lastCr.them + (lastCr.draw ? " draw" : "");
+    const vs = challengeVs(lastCr);
     goCr.textContent = lastCr.won
       ? "\u2694\uFE0F Challenge WON vs " + tName + " (" + vs + ") \u00B7 +" + lastCr.amount + " \uD83D\uDC8E"
       : "\u2694\uFE0F Challenge LOST vs " + tName + " (" + vs + ") \u00B7 -" + lastCr.amount + " \uD83D\uDC8E";

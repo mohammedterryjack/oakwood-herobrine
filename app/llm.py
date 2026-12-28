@@ -537,7 +537,7 @@ def schema_dusk_for(villagers):
             vid: {
                 "type": "object",
                 "properties": {
-                    "amount": {"type": "integer", "minimum": 0, "maximum": 4},
+                    "amount": {"type": "integer", "minimum": 0},
                     "pledge": {"type": "string", "maxLength": 110},
                 },
                 "required": ["amount", "pledge"],
@@ -595,13 +595,16 @@ def build_dusk_messages(game):
     sysmsg = (
         f"You play {len(vids)} council members in Oakwood, a Minecraft-style village keeping a Torch Beacon lit "
         "against the fog. For EACH member decide tonight's secret bid and say their Dusk pledge. "
-        "The bid is an integer 0 to 4 Emeralds, never more than that member's wallet, chosen in character "
+        "The bid is a whole number of Emeralds from 0 up to that member's own wallet (anyone may pledge any "
+        "amount 0..wallet into the Beacons), chosen in character "
         "from their secret persona, wallet, Wards left, the Beacon goal and the recent history. "
+        "A Challenge compares and pays out at most 4 Emeralds per side, so pledging more than 4 helps the Beacons "
+        "but never wins a Challenge by itself. "
         "The pledge is 1 crisp sentence, max 12 words, no numbers, in that character's voice, "
         "and MUST be spoken in first person (use 'I', 'my', 'we' or 'our'); "
         "it may promise honestly or bluff. Never reveal the secret persona, your own name, or JSON words. "
         f"Return one JSON object whose keys are exactly these ids: {keys_txt}. "
-        "Each value is {\"amount\": <int 0..4>, \"pledge\": \"<line>\"}."
+        "Each value is {\"amount\": <int 0..wallet>, \"pledge\": \"<line>\"}."
     )
     fallen = [G.VILLAGER_META[v]["name"] for v in getattr(game, "casualties", [])]
     dread = ("\nHerobrine took " + ", ".join(fallen) + " when the Ward cracked. The survivors are afraid.") if fallen else ""
@@ -977,6 +980,18 @@ def valid_reaction(text, record):
     return t
 
 
+def _challenge_note(record):
+    """One short factual clause about tonight's Challenge, flagging the 4-Emerald Challenge cap."""
+    cr = record.get("challenge_result") if isinstance(record, dict) else None
+    if not cr:
+        return ""
+    cap = cr.get("challenge_cap", G.CHALLENGE_CAP)
+    note = " Challenge " + ("won" if cr.get("won") else "lost") + "."
+    if cr.get("capped") or cr.get("you", 0) > cap or cr.get("them", 0) > cap:
+        note += f" A pledge above {cap} counts as only {cap} for the Challenge."
+    return note
+
+
 def generate_reveal_reaction(game, record, use_llm=True):
     """Generate 1 short in-character Midnight Reveal reaction. Numbers stay in the UI tally."""
     fb = fallback_reveal_reaction(game, record)
@@ -997,9 +1012,11 @@ def generate_reveal_reaction(game, record, use_llm=True):
         f"You are {PERSONAS[speaker]} in Oakwood. Write ONLY a short 6-12 word emotional "
         "in-character reaction. Use ZERO numbers: the tally beside you already shows every exact number. "
         "Speak in first person or direct address, never narrate yourself in third person. "
+        "Rules you know: anyone may pledge any amount from 0 up to their wallet into the Beacons, "
+        "but a Challenge compares and pays out at most 4 Emeralds per side. "
         'Return JSON {"reaction": "..."}.'
     )
-    usermsg = f"Lv {game.level} Night {record['night']} reveal. {outcome} {mood}"
+    usermsg = f"Lv {game.level} Night {record['night']} reveal. {outcome} {mood}" + _challenge_note(record)
 
     try:
         parsed = _call(

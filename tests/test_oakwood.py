@@ -1,5 +1,6 @@
 """Comprehensive unit + HTTP + balance tests for Oakwood v11 (6-level ladder, Steve/Alex, Challenge wager)."""
 import json
+import math
 import random
 import sys
 import threading
@@ -141,7 +142,7 @@ class TestChallengeWager(unittest.TestCase):
         before = g.wallets[G.PLAYER_ID]
         g.set_challenge("barnaby")
         self.assertEqual(g.pending_challenge, "barnaby")
-        self.assertEqual(g.max_player_contribution(), min(G.MAX_CONTRIBUTION, before))
+        self.assertEqual(g.max_player_contribution(), before)  # v15: pledges are 0..wallet
         st = g.state()
         self.assertEqual(st["challenge_cost"], 0)
         self.assertEqual(st["player"]["pending_challenge"], "barnaby")
@@ -830,7 +831,8 @@ class TestLLMDrivenBids(unittest.TestCase):
         schema = llm.schema_dusk_for(("barnaby", "otto"))
         item = schema["properties"]["barnaby"]
         self.assertEqual(item["required"], ["amount", "pledge"])
-        self.assertEqual(item["properties"]["amount"]["maximum"], 4)
+        self.assertNotIn("maximum", item["properties"]["amount"])  # v15: bids may exceed 4, up to the wallet
+        self.assertEqual(item["properties"]["amount"]["minimum"], 0)
 
     def test_prompt_includes_live_table_state(self):
         g = self._dusk()
@@ -865,7 +867,7 @@ class TestLLMDrivenBids(unittest.TestCase):
         g.wallets[a] = 6
         g.wallets[b] = 2
         stored = g.apply_llm_bids({a: 9, b: 4}, g.night)
-        self.assertEqual(stored[a], 4)
+        self.assertEqual(stored[a], 6)  # v15: LLM bids clamp to the wallet, not to 4
         self.assertEqual(stored[b], 2)
         g2 = self._dusk(level=1)
         a2 = g2.villagers[0]
@@ -1202,6 +1204,264 @@ class TestWardCrackMassacre(unittest.TestCase):
         self.assertIn("function buildFuelClusters(", html)
         self.assertIn("function drawBeacon(", html)
         self.assertIn(".bcluster.broken", html)
+
+
+class TestUncappedPledgesAndChallengeCap(unittest.TestCase):
+    """v15: Beacon pledges are 0..wallet for player and AI; a Challenge compares and pays at most 4 per side."""
+
+    def _dusk(self, level=1, seed=3):
+        g = G.BeaconGame(seed=seed, level=level)
+        g.start_game()
+        return g
+
+    def _forced(self, you_wallet, bids, level=3, seed=3):
+        """Dusk game where every villager's bid is forced through the LLM-bid path."""
+        g = self._dusk(level=level, seed=seed)
+        g.wallets[G.PLAYER_ID] = you_wallet
+        for vid, amt in bids.items():
+            g.wallets[vid] = max(g.wallets[vid], amt)
+        g.apply_llm_bids(dict(bids), g.night)
+        return g
+
+    def test_constants(self):
+        self.assertEqual(G.CHALLENGE_CAP, 4)
+        self.assertEqual(G.MAX_CONTRIBUTION, G.CHALLENGE_CAP)
+        g = self._dusk()
+        self.assertEqual(g.state()["challenge_cap"], 4)
+
+    def test_player_may_pledge_whole_wallet_above_four(self):
+        g = self._dusk()
+        g.wallets[G.PLAYER_ID] = 9
+        self.assertEqual(g.max_player_contribution(), 9)
+        self.assertEqual(g.state()["player"]["max_contribution"], 9)
+        rec = g.submit_contribution(7)
+        self.assertEqual(rec["contributions"][G.PLAYER_ID], 7)
+        self.assertEqual(rec["total"], sum(rec["contributions"].values()))
+
+    def test_player_pledge_above_wallet_or_negative_is_rejected(self):
+        g = self._dusk()
+        g.wallets[G.PLAYER_ID] = 6
+        for bad in (7, -1):
+            with self.assertRaises(ValueError):
+                g.submit_contribution(bad)
+        self.assertEqual(g.phase, "dusk")
+
+    def test_llm_bids_clamp_to_wallet_not_four(self):
+        g = self._dusk(level=2)
+        a, b = g.villagers[0], g.villagers[1]
+        g.wallets[a] = 8
+        g.wallets[b] = 5
+        stored = g.apply_llm_bids({a: 11, b: 5}, g.night)
+        self.assertEqual(stored[a], 8)
+        self.assertEqual(stored[b], 5)
+        rec = g.submit_contribution(1)
+        self.assertEqual(rec["contributions"][a], 8)
+        self.assertEqual(rec["contributions"][b], 5)
+
+    def test_ai_can_pledge_above_four_when_pushed_but_stays_within_wallet(self):
+        seen_over_four = False
+        for lv in range(1, 7):
+            for seed in range(1000, 1060):
+                g = G.BeaconGame(seed=seed, level=lv)
+                g.start_game()
+                while g.phase == "dusk":
+                    # A Whale dumping its wallet (often with a Challenge above 4) pushes villagers
+                    # past the old cap of 4: Copycats mirror the group average, stung villagers retaliate.
+                    before = dict(g.wallets)
+                    a, t = TestUncappedBalanceSimulation._policy("whale", g, random.Random(seed))
+                    if t and g.alive.get(t, True):
+                        g.set_challenge(t)
+                    g.submit_contribution(a)
+                    for vid in g.villagers:
+                        c = g.history[-1]["contributions"].get(vid)
+                        if c is None:
+                            continue
+                        self.assertLessEqual(c, before[vid], "AI pledge never exceeds its wallet")
+                        if c > 4:
+                            seen_over_four = True
+                    if g.phase == "reveal":
+                        g.advance_night()
+                self.assertTrue(all(w >= 0 for w in g.wallets.values()))
+        self.assertTrue(seen_over_four, "uncapped AI should sometimes pledge more than 4 when pushed")
+
+    def test_ai_normal_play_stays_within_four(self):
+        for lv in range(1, 7):
+            rng = random.Random(7)
+            for seed in range(1000, 1100):
+                g = G.BeaconGame(seed=seed, level=lv)
+                g.start_game()
+                while g.phase == "dusk":
+                    a, t = TestChallengeBalanceSimulation._policy("smart", g, rng)
+                    if t and g.alive.get(t, True):
+                        g.set_challenge(t)
+                    g.submit_contribution(a)
+                    for vid in g.villagers:
+                        c = g.history[-1]["contributions"].get(vid)
+                        if c is not None:
+                            self.assertLessEqual(c, 4, f"Lv {lv} seed {seed}: smart 0-4 play keeps AI within 0-4")
+                    if g.phase == "reveal":
+                        g.advance_night()
+
+    def _challenge(self, you, them, you_wallet=12, target_wallet=None):
+        g = self._dusk(level=1)
+        target = g.villagers[0]
+        g.wallets[G.PLAYER_ID] = you_wallet
+        g.wallets[target] = them if target_wallet is None else target_wallet
+        bids = {v: 0 for v in g.villagers}
+        bids[target] = them
+        g.apply_llm_bids(bids, g.night)
+        before = dict(g.wallets)
+        g.set_challenge(target)
+        rec = g.submit_contribution(you)
+        return g, target, before, rec, rec["challenge_result"]
+
+    def test_seven_vs_four_is_a_capped_draw_and_challenger_loses(self):
+        g, target, before, rec, cr = self._challenge(7, 4)
+        self.assertEqual((cr["you"], cr["them"]), (7, 4))
+        self.assertEqual((cr["eff_you"], cr["eff_them"]), (4, 4))
+        self.assertTrue(cr["capped"])
+        self.assertTrue(cr["draw"])
+        self.assertFalse(cr["won"])
+        self.assertEqual(cr["amount"], 4)
+        self.assertEqual(cr["delta"], -4)
+        self.assertEqual(rec["contributions"][G.PLAYER_ID], 7, "Beacon still gets the full pledge")
+
+    def test_six_vs_three_wins_and_pays_four(self):
+        g, target, before, rec, cr = self._challenge(6, 3, target_wallet=9)
+        self.assertEqual((cr["eff_you"], cr["eff_them"]), (4, 3))
+        self.assertTrue(cr["won"])
+        self.assertFalse(cr["draw"])
+        self.assertEqual(cr["amount"], 4)
+        self.assertEqual(cr["delta"], 4)
+
+    def test_three_vs_seven_loses_and_pays_four(self):
+        g, target, before, rec, cr = self._challenge(3, 7, target_wallet=10)
+        self.assertEqual((cr["eff_you"], cr["eff_them"]), (3, 4))
+        self.assertFalse(cr["won"])
+        self.assertEqual(cr["amount"], 4)
+        self.assertEqual(cr["delta"], -4)
+        self.assertEqual(rec["contributions"][target], 7, "Beacon still gets the villager's full pledge")
+
+    def test_small_pledges_behave_exactly_as_before(self):
+        g, target, before, rec, cr = self._challenge(3, 1, target_wallet=6)
+        self.assertFalse(cr["capped"])
+        self.assertTrue(cr["won"])
+        self.assertEqual(cr["amount"], 3)
+
+    def test_challenge_payout_respects_remaining_wallet(self):
+        g, target, before, rec, cr = self._challenge(8, 2, target_wallet=3)
+        self.assertTrue(cr["won"])
+        self.assertEqual(cr["amount"], min(4, 3 - 2))
+        self.assertTrue(all(w >= 0 for w in g.wallets.values()))
+
+    def test_prompts_explain_uncapped_pledges_and_challenge_cap(self):
+        g = self._dusk(level=2)
+        text = " ".join(m["content"] for m in llm.build_dusk_messages(g))
+        self.assertIn("0..wallet", text)
+        self.assertIn("at most 4", text)
+        self.assertNotIn("0 to 4 Emeralds", text)
+
+    def test_ui_has_stepper_all_button_and_cap_note(self):
+        html = (APP / "static" / "index.html").read_text(encoding="utf-8")
+        for needle in ('id="pledgeMinus"', 'id="pledgePlus"', 'id="pledgeAll"', 'id="chalCapNote"',
+                       "Challenge counts max 4", "function challengeVs(", "for (let amt = 0; amt <= 4; amt++)"):
+            self.assertIn(needle, html)
+
+
+class TestUncappedBalanceSimulation(unittest.TestCase):
+    """100 seeds per level: normal strategies stay balanced, Whales cannot buy Challenges,
+    and a Clutch Saver may spend big to save the Beacons without winning by it."""
+
+    SEEDS = range(1000, 1100)
+
+    @staticmethod
+    def _lowest_last(g):
+        lc = g.history[-1]["contributions"]
+        v = min(g.alive_villagers, key=lambda v: lc[v])
+        return v, lc[v]
+
+    @classmethod
+    def _policy(cls, name, g, rng):
+        cap = lambda a: max(0, min(a, g.max_player_contribution()))
+        base = TestChallengeBalanceSimulation._policy
+        if name in ("hoarder", "passive", "reckless", "smart", "repeat_farmer"):
+            return base(name, g, rng)
+        alive = list(g.alive_villagers)
+        w = g.wallets[G.PLAYER_ID]
+        if name in ("whale", "whale_exact"):
+            if not alive:
+                return min(2, cap(2)), None
+            tgt = max(alive, key=lambda v: (g.wallets[v], -g.villagers.index(v)))
+            tw = g.wallets[tgt]
+            need = tw + 1 if name == "whale" else tw
+            if name == "whale":
+                if g.night >= 2 and w >= need and need >= 3 and tw >= 2:
+                    return min(need, cap(need)), tgt
+            else:
+                if g.night >= 2 and w >= need and tw >= 1:
+                    return min(need, cap(need)), tgt
+            if g.history:
+                v, amt = cls._lowest_last(g)
+                if amt is not None and amt < 2:
+                    return min(2, cap(2)), v
+            return min(2, cap(2)), None
+        if name == "clutch":
+            crunch = g.wards < G.INITIAL_WARDS or (g.history and not g.history[-1]["passed"])
+            if crunch:
+                if not g.history:
+                    others = 1.5 * len(g.alive_villagers)
+                else:
+                    lc = g.history[-1]["contributions"]
+                    others = sum(lc.get(v, 0) for v in g.alive_villagers)
+                amt = max(5, math.ceil(g.threshold - others))
+                return max(0, min(cap(amt), amt, max(g.threshold, 5))), None
+            if g.night == 1:
+                return min(2, cap(2)), None
+            return min(1, cap(1)), None
+        raise ValueError(name)
+
+    def _sim(self, lv, name):
+        rng = random.Random(7)
+        surv = first = 0
+        for seed in self.SEEDS:
+            g = G.BeaconGame(seed=seed, level=lv)
+            g.start_game()
+            while g.phase == "dusk":
+                a, t = self._policy(name, g, rng)
+                if t and g.alive.get(t, True):
+                    g.set_challenge(t)
+                g.submit_contribution(a)
+                if g.phase == "reveal":
+                    g.advance_night()
+            if g.wards > 0:
+                surv += 1
+                first += g.player_rank() == 1
+        return surv, first
+
+    def test_uncapped_balance_100_seeds(self):
+        pooled = {}
+        for lv in range(1, 7):
+            res = {n: self._sim(lv, n) for n in
+                   ("hoarder", "passive", "reckless", "repeat_farmer", "smart", "whale", "whale_exact", "clutch")}
+            for n, (sv, fi) in res.items():
+                p = pooled.setdefault(n, [0, 0])
+                p[0] += sv
+                p[1] += fi
+            self.assertGreaterEqual(res["smart"][0], 85, f"Lv {lv}: smart survives")
+            self.assertGreaterEqual(res["smart"][1], 65, f"Lv {lv}: smart usually wins 1st")
+            self.assertEqual(res["passive"][1], 0, f"Lv {lv}: passive never wins 1st")
+            self.assertEqual(res["reckless"][1], 0, f"Lv {lv}: reckless never wins 1st")
+            if lv >= 3:
+                self.assertLessEqual(res["repeat_farmer"][1], res["smart"][1] - 40, f"Lv {lv}: repeat farming trapped")
+            self.assertLessEqual(res["whale"][1], 35, f"Lv {lv}: wallet+1 Whale cannot dominate")
+            self.assertLessEqual(res["whale_exact"][1], 5, f"Lv {lv}: exact-wallet Whale cannot dominate")
+        n_runs = 6 * len(list(self.SEEDS))
+        pct = lambda n, i: 100.0 * pooled[n][i] / n_runs
+        self.assertGreaterEqual(pct("smart", 1), 85)
+        self.assertLessEqual(pct("whale", 1), 10, "pooled wallet+1 Whale 1st should stay around 6%")
+        self.assertEqual(pooled["whale_exact"][1], 0, "pooled exact-wallet Whale 1st should be 0%")
+        self.assertGreaterEqual(pct("clutch", 0), 80, "Clutch Saver survives by spending big")
+        self.assertLessEqual(pct("clutch", 1), 10, "Clutch Saver does not win 1st by spending big")
 
 
 if __name__ == "__main__":
