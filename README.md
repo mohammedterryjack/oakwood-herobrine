@@ -197,3 +197,11 @@ python3 -m unittest discover -s tests -p 'test_*.py' -v
 ## License
 
 MIT. See [LICENSE](LICENSE).
+## Changelog
+
+- **v14 / AdmiralOS v17 (`cfdd906`, `43d1501` · Dec 28, 2026)** — Constant **3 Emeralds per Beacon** across Lv 1–6 (`2, 3, 3, 3, 4, 5` Beacons; `4–8` nights), multi-Beacon hero canvas with grouped 3-Emerald cluster fuel gauge, whole-Beacon Ward-1 massacre scaling, mid-Reveal **Next Night** animation fix, and full README visual overhaul (`game-loop.svg`, `level-ladder.svg`, annotated HUD callout, refreshed desktop/mobile screenshots, and 70s HD demo).
+- **v13 / AdmiralOS v16 (`94d9576`, `a2b8e52` · Dec 28, 2026)** — Visible Ward crystals (`2/2 → 1/2 → 0/2`) with creeping fog and dynamic lighting, live segmented Emerald fuel gauge, **Ward-1 Crack Massacre** (Herobrine takes half the AI council; Ace-to-unlock requires 1st place with zero casualties), dedicated massacre/fuel/somber SFX, Lv 6 goal tuned to `15+`, and hardened LLM JSON parsing.
+- **v12 (`55f8bca`, `1455465` · Dec 28, 2026)** — Local `Qwen2.5-3B` now proposes both each villager's secret Emerald bid and Dusk bluff in a single batched JSON call (clamped to wallet bounds with per-villager fallback), mini portrait icons on night-end reveal, scaling nights, and portrait cache-busting.
+- **v11 (`5272900` → `e62630c` · Dec 28, 2026)** — 6-level progression ladder (Barnaby & Otto up to The Warden), Steve/Alex avatar picker, progressive unlocks (1st place required), replaced Call Out with the free **Challenge** wager (strictly more wins; draw loses), adaptive post-Challenge counter-play, and `"Thinking…"` LLM indicator.
+- **v9–v10 (`866aec1`, `93028cc` · Dec 27, 2026)** — Dark-fantasy voxel character art pack, 0-Ward Herobrine defeat banner, spooky soundtrack and full SFX coverage, and minimalist UI pass.
+- **v8 (`01f7549`, `919d316`, `49ddb38` · Dec 27, 2026)** — Redesigned around the Public Goods / Free-Rider Beacon Council game-theory engine with hidden shuffled archetypes, strict LLM validators, and single-container Jetson Orin Nano CUDA deployment on AdmiralOS.
