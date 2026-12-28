@@ -1368,6 +1368,51 @@ class TestUncappedPledgesAndChallengeCap(unittest.TestCase):
             self.assertIn(needle, html)
 
 
+class TestTighterEmeraldEconomy(unittest.TestCase):
+    """v16: everyone starts with 3 Emeralds and receives +2 Emeralds each new night."""
+
+    def test_constants(self):
+        self.assertEqual(G.INITIAL_EMERALDS, 3)
+        self.assertEqual(G.NIGHTLY_INCOME, 2)
+
+    def test_starting_wallet_is_three_on_every_level(self):
+        for lv in range(1, 7):
+            g = G.BeaconGame(seed=11, level=lv)
+            g.start_game()
+            self.assertTrue(all(w == 3 for w in g.wallets.values()), (lv, g.wallets))
+            self.assertEqual(g.state()["player"]["wallet"], 3)
+
+    def test_each_new_night_adds_two_emeralds_to_living_players(self):
+        for lv in range(1, 7):
+            g = G.BeaconGame(seed=5, level=lv)
+            g.start_game()
+            self.assertEqual(g.state()["nightly_income"], 2)
+            nights = 0
+            while g.phase == "dusk" and g.night < g.max_nights:
+                alive = list(g.alive_player_ids())
+                g.submit_contribution(0)
+                if g.phase != "reveal" or g.wards == 0:
+                    break
+                before = dict(g.wallets)
+                g.advance_night()
+                if g.phase != "dusk":
+                    break
+                nights += 1
+                for pid in alive:
+                    if g.alive.get(pid, True):
+                        self.assertEqual(g.wallets[pid], before[pid] + 2, (lv, g.night, pid))
+            self.assertGreaterEqual(nights, 1, f"Lv {lv}: expected at least one night advance")
+
+    def test_rules_copy_and_llm_prompt_match_the_economy(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("Start with **3 Emeralds**. **+2** each new night.", readme)
+        self.assertNotIn("+3** each new night", readme)
+        g = G.BeaconGame(seed=3, level=1)
+        g.start_game()
+        text = json.dumps(llm.build_pledge_messages(g))
+        self.assertIn("Everyone starts with 3 Emeralds and gets +2 each new night.", text)
+
+
 class TestUncappedBalanceSimulation(unittest.TestCase):
     """100 seeds per level: normal strategies stay balanced, Whales cannot buy Challenges,
     and a Clutch Saver may spend big to save the Beacons without winning by it."""

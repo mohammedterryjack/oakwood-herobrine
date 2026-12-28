@@ -479,7 +479,7 @@ def build_pledge_messages(game):
     if last is None:
         context = (
             f"Lv {game.level} Night 1/{game.max_nights}. Wards: {game.wards}/{G.INITIAL_WARDS}. "
-            f"Everyone starts with 3 Emeralds. {beacons} Beacons × {G.EMERALDS_PER_BEACON} = {game.threshold} Emeralds needed."
+            f"Everyone starts with {G.INITIAL_EMERALDS} Emeralds and gets +{G.NIGHTLY_INCOME} each new night. {beacons} Beacons × {G.EMERALDS_PER_BEACON} = {game.threshold} Emeralds needed."
         )
     else:
         player_name = G.AVATAR_META[game.avatar]["name"]

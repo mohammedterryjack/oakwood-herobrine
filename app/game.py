@@ -126,7 +126,7 @@ ARCHETYPE_INFO = {
 
 MAX_NIGHTS = 5
 INITIAL_EMERALDS = 3
-NIGHTLY_INCOME = 3
+NIGHTLY_INCOME = 2  # v16: tighter economy (was 3)
 # v15: Beacon pledges are uncapped (0..your wallet) for the player and the AI.
 # A Challenge compares and pays out at most CHALLENGE_CAP Emeralds per side, so a big
 # wallet can clutch-save the Beacons but can never buy a guaranteed Challenge win.
