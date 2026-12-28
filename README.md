@@ -13,11 +13,11 @@ Pick Steve or Alex, listen to what everyone *says* they'll give, figure out who'
 
 <p>
   <a href="https://github.com/mohammedterryjack/oakwood-herobrine/releases/download/v1.0.0-bakeoff/oakwood-herobrine-demo.mp4">
-    <img src="docs/demo.gif" alt="Oakwood gameplay preview: Steve or Alex picker with Lv 1 open and Lv 2–6 locked, a 0-Ward Herobrine defeat, a Challenge win and a draw loss, the Dawn victory that unlocks Lv 2, and the Lv 6 Warden council" width="800">
+    <img src="docs/demo.gif" alt="Oakwood gameplay preview: Steve or Alex picker with Lv 1 open and Lv 2–6 locked, the Lv 4 Dusk with Ward crystals and the Emerald fuel gauge preview, the Midnight Reveal with a Challenge win, the Ward-1 crack massacre with villagers Taken by Herobrine and the Beacon goal scaled down, the fallen villagers on the next Dusk, the 0-Ward Herobrine defeat, and the Lv 1 Ace victory that unlocks Lv 2" width="800">
   </a>
 </p>
 
-**[▶ Watch the full 92 second demo with sound (1280×720 MP4)](https://github.com/mohammedterryjack/oakwood-herobrine/releases/download/v1.0.0-bakeoff/oakwood-herobrine-demo.mp4)** · [Release v1.0.0-bakeoff](https://github.com/mohammedterryjack/oakwood-herobrine/releases/tag/v1.0.0-bakeoff)
+**[▶ Watch the full 69 second demo with sound (1280×720 MP4)](https://github.com/mohammedterryjack/oakwood-herobrine/releases/download/v1.0.0-bakeoff/oakwood-herobrine-demo.mp4)** · [Release v1.0.0-bakeoff](https://github.com/mohammedterryjack/oakwood-herobrine/releases/tag/v1.0.0-bakeoff)
 
 </div>
 
@@ -142,9 +142,9 @@ Earlier balance tweak: when the Challenge replaced the old Call Out, it stopped 
 |---|---|
 | ![Title screen with Steve and Alex picker, Lv 1 unlocked and Lv 2 to Lv 6 locked](docs/screenshots/1_title.png) | ![Lv 1 council with Barnaby the Villager and Otto the Wandering Trader](docs/screenshots/2_lv1_council.png) |
 
-| Both Wards gone: Herobrine wins | Dawn victory: Lv 2 unlocked |
+| Both Wards gone: Herobrine wins | Dawn victory: Lv 1 Aced, Lv 2 unlocked |
 |---|---|
-| ![Herobrine defeat banner after both Beacon Wards crack](docs/screenshots/3_herobrine_loss.png) | ![Dawn victory on Lv 1 showing Lv 2 Unlocked and the Next: Lv 2 button](docs/screenshots/4_dawn_victory.png) |
+| ![Herobrine defeat banner after both Beacon Wards crack](docs/screenshots/3_herobrine_loss.png) | ![Dawn victory on Lv 1 showing Level 1 Aced, Lv 2 Unlocked and the Next: Lv 2 button](docs/screenshots/4_dawn_victory.png) |
 
 | Lv 6 council: 8 players, The Warden included | On a phone (390×844) |
 |---|---|
