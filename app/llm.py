@@ -403,11 +403,9 @@ def _call(messages, schema, max_tokens=220, temperature=0.5, timeout=25):
     with urllib.request.urlopen(req, timeout=timeout) as r:
         out = json.loads(r.read())
     txt = out["choices"][0]["message"]["content"]
-    try:
-        parsed = json.loads(txt)
-    except Exception:
-        m = re.search(r"\{.*\}", txt, re.S)
-        parsed = json.loads(m.group(0)) if m else {}
+    parsed = _loads_lenient(txt)
+    if isinstance(parsed, list):
+        parsed = {"council": parsed}
     return parsed if isinstance(parsed, dict) else {}
 
 
@@ -439,6 +437,7 @@ _NARRATION = re.compile(
 _WILL_MATCH = re.compile(r"\bwill match\b", re.I)
 _FIRST_PERSON_MATCH = re.compile(r"\b(i|we)\s+will match\b", re.I)
 _FIRST_PERSON = re.compile(r"\b(i|i'm|i'll|i've|my|me|we|we're|we'll|our|us)\b", re.I)
+_THIRD_PERSON = re.compile(r"\b(he|she|they|him|his|her|hers|their|them)\b", re.I)
 _ROLE_BREAK = re.compile(r"\b(golem|pillager|wandering trader|witch|piglin|warden)\b", re.I)
 
 
@@ -459,7 +458,9 @@ def valid_pledge(vid, text):
         return ""
     if re.search(r"\d", t):
         return ""
-    if not _FIRST_PERSON.search(t):
+    # qwen2.5-3b often writes clean lines without I/my/we ("Let's keep the beacon lit.");
+    # keep those, and only reject lines that talk about someone in the third person.
+    if not _FIRST_PERSON.search(t) and _THIRD_PERSON.search(t):
         return ""
     if _uppercase_ratio(t) > 0.40:
         return ""
@@ -471,7 +472,7 @@ def valid_pledge(vid, text):
 def build_pledge_messages(game):
     """Build 1 compact batched prompt for all active villagers' Dusk Pledges."""
     last = game.history[-1] if game.history else None
-    vids = game.villagers
+    vids = getattr(game, "alive_villagers", game.villagers)
     if last is None:
         context = (
             f"Lv {game.level} Night 1/{game.max_nights}. Wards: {game.wards}/{G.INITIAL_WARDS}. "
@@ -565,7 +566,7 @@ def _history_lines(game):
 
 def build_dusk_messages(game):
     """One compact batched prompt: live table state -> each villager's secret bid + spoken pledge."""
-    vids = game.villagers
+    vids = getattr(game, "alive_villagers", game.villagers)
     player_name = G.AVATAR_META[game.avatar]["name"]
     head = (
         f"Lv {game.level} Night {game.night}/{game.max_nights}. Wards left: {game.wards}/{G.INITIAL_WARDS}. "
@@ -588,13 +589,169 @@ def build_dusk_messages(game):
         "against the fog. For EACH member decide tonight's secret bid and say their Dusk pledge. "
         "The bid is an integer 0 to 4 Emeralds, never more than that member's wallet, chosen in character "
         "from their secret persona, wallet, Wards left, the Beacon goal and the recent history. "
-        "The pledge is 1 crisp first-person sentence, max 12 words, no numbers, in that character's voice; "
+        "The pledge is 1 crisp sentence, max 12 words, no numbers, in that character's voice, "
+        "and MUST be spoken in first person (use 'I', 'my', 'we' or 'our'); "
         "it may promise honestly or bluff. Never reveal the secret persona, your own name, or JSON words. "
-        f"Return a JSON object with keys: {keys_txt}. "
+        f"Return one JSON object whose keys are exactly these ids: {keys_txt}. "
         "Each value is {\"amount\": <int 0..4>, \"pledge\": \"<line>\"}."
     )
-    usermsg = head + "\nCouncil tonight:\n" + "\n".join(rows) + "\nRecent nights:\n" + hist_txt
+    fallen = [G.VILLAGER_META[v]["name"] for v in getattr(game, "casualties", [])]
+    dread = ("\nHerobrine took " + ", ".join(fallen) + " when the Ward cracked. The survivors are afraid.") if fallen else ""
+    usermsg = head + "\nCouncil tonight:\n" + "\n".join(rows) + "\nRecent nights:\n" + hist_txt + dread
     return [{"role": "system", "content": sysmsg}, {"role": "user", "content": usermsg}]
+
+
+def _loads_lenient(txt):
+    """Parse model JSON, tolerating code fences, prose around it, or a reply cut off mid-JSON.
+
+    A truncated reply keeps every villager entry that finished before the cut.
+    """
+    if not isinstance(txt, str):
+        return {}
+    s = txt.strip()
+    s = re.sub(r"^```(?:json)?\s*", "", s, flags=re.I)
+    s = re.sub(r"\s*```$", "", s).strip()
+    try:
+        return json.loads(s)
+    except Exception:
+        pass
+    start = min([i for i in (s.find("{"), s.find("[")) if i >= 0], default=-1)
+    if start < 0:
+        return {}
+    body = s[start:]
+    end = max(body.rfind("}"), body.rfind("]"))
+    if end > 0:
+        try:
+            return json.loads(body[: end + 1])
+        except Exception:
+            pass
+    return _salvage_entries(body)
+
+
+def _salvage_entries(body):
+    """Pull complete "key": value pairs out of broken/truncated JSON text."""
+    found = {}
+    pattern = re.compile(
+        r'"((?:\\.|[^"\\])*)"\s*:\s*(\{[^{}]*\}|"(?:\\.|[^"\\])*"|-?\d+(?:\.\d+)?|true|false|null)',
+        re.S,
+    )
+    for m in pattern.finditer(body):
+        key = m.group(1)
+        if _norm_key(key) not in _alias_table() and _norm_key(key) not in _WRAPPER_KEYS:
+            continue  # inner fields such as "amount"/"pledge" of a salvaged entry
+        try:
+            found[key] = json.loads(m.group(2))
+        except Exception:
+            continue
+    return found
+
+
+_KEY_ALIASES = {}
+_WRAPPER_KEYS = {"council", "villagers", "members", "response", "result", "data", "pledges", "bids", "dusk"}
+
+
+def _norm_key(key):
+    return re.sub(r"[^a-z0-9]", "", str(key).lower())
+
+
+def _alias_table():
+    if not _KEY_ALIASES:
+        for vid, meta in G.VILLAGER_META.items():
+            for alias in (vid, meta.get("name", ""), meta.get("role", "")):
+                n = _norm_key(alias)
+                if n:
+                    _KEY_ALIASES.setdefault(n, vid)
+            name = _norm_key(meta.get("name", ""))
+            if name.startswith("the"):
+                _KEY_ALIASES.setdefault(name[3:], vid)
+    return _KEY_ALIASES
+
+
+def _entry_vid(item):
+    if not isinstance(item, dict):
+        return None
+    table = _alias_table()
+    for k in ("id", "vid", "villager", "name", "character", "member", "key"):
+        if k in item:
+            vid = table.get(_norm_key(item[k]))
+            if vid:
+                return vid
+    return None
+
+
+def normalize_dusk_payload(parsed, vids):
+    """Map an LLM reply onto villager ids.
+
+    Accepts exact ids, ids in any case, display names ("Vesper", "The Warden"),
+    role names, and wrappers such as {"council": {...}} or a list of
+    {"name": ..., "amount": ..., "pledge": ...} entries.
+    """
+    table = _alias_table()
+    out = {}
+    wanted = set(vids)
+
+    def put(key, value):
+        vid = table.get(_norm_key(key))
+        if vid in wanted and vid not in out:
+            out[vid] = value
+
+    def walk(node, depth=0):
+        if depth > 3:
+            return
+        if isinstance(node, list):
+            for item in node:
+                if isinstance(item, dict):
+                    vid = _entry_vid(item)
+                    if vid in wanted and vid not in out:
+                        out[vid] = item
+                    else:
+                        walk(item, depth + 1)
+            return
+        if not isinstance(node, dict):
+            return
+        for key, value in node.items():
+            if table.get(_norm_key(key)) in wanted:
+                put(key, value)
+        for key, value in node.items():
+            if table.get(_norm_key(key)) in wanted:
+                continue
+            if isinstance(value, (dict, list)):
+                walk(value, depth + 1)
+
+    walk(parsed)
+    return out
+
+
+_AMOUNT_KEYS = ("amount", "bid", "emerald", "emeralds", "give", "contribution", "pledge_amount")
+_PLEDGE_KEYS = ("pledge", "line", "text", "speech", "say", "quote", "message")
+
+
+def _split_entry(entry):
+    """Return (amount_or_None, pledge_text) from a villager entry of any accepted shape."""
+    if isinstance(entry, dict):
+        amt = None
+        lowered = {str(k).lower(): v for k, v in entry.items()}
+        for k in _AMOUNT_KEYS:
+            if k in lowered:
+                amt = _coerce_amount(lowered[k])
+                if amt is not None:
+                    break
+        text = ""
+        for k in _PLEDGE_KEYS:
+            if isinstance(lowered.get(k), str):
+                text = lowered[k]
+                break
+        return amt, text
+    if isinstance(entry, bool):
+        return None, ""
+    if isinstance(entry, (int, float)):
+        return _coerce_amount(entry), ""
+    if isinstance(entry, str):
+        amt = _coerce_amount(entry)
+        if amt is not None:
+            return amt, ""
+        return None, entry  # old pledge-only shape: keep the line, bid falls back
+    return None, ""
 
 
 def _coerce_amount(value):
@@ -605,9 +762,34 @@ def _coerce_amount(value):
         return value
     if isinstance(value, float) and value.is_integer():
         return int(value)
-    if isinstance(value, str) and re.fullmatch(r"\s*-?\d+\s*", value):
-        return int(value)
+    if isinstance(value, str):
+        if re.fullmatch(r"\s*-?\d+\s*", value):
+            return int(value)
+        if re.fullmatch(r"\s*-?\d+\.0+\s*", value):
+            return int(float(value))
+        m = re.fullmatch(r"\s*(-?\d+)\s*(?:emeralds?)\s*", value, re.I)
+        if m:
+            return int(m.group(1))
     return None
+
+
+def _strip_numbers(text):
+    """Drop digit tokens from a pledge ("Hrmm, 2 more for our Ward's safety.") so the line can be kept."""
+    if not isinstance(text, str) or not re.search(r"\d", text):
+        return ""
+    t = re.sub(r"\s*\d+(?:\.\d+)?\s*", " ", text)
+    t = re.sub(r"\s+([,.;:!?])", r"\1", t)
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def _trim_words(text, max_words):
+    """Shorten a long pledge to its first max_words words so a valid line is not thrown away."""
+    if not isinstance(text, str):
+        return ""
+    words = text.split()
+    if len(words) <= max_words:
+        return text
+    return " ".join(words[:max_words]).rstrip(" ,;:") + "."
 
 
 def generate_dusk(game, use_llm=True):
@@ -617,7 +799,7 @@ def generate_dusk(game, use_llm=True):
     clamps to wallet bounds) and omits villagers whose amount was missing/malformed,
     so the game falls back to its deterministic engine for them.
     """
-    vids = game.villagers
+    vids = getattr(game, "alive_villagers", game.villagers)
     fallbacks = {
         vid: fallback_pledge(vid, game.signals.get(vid, "pledge_steady"), game.seed, game.night)
         for vid in vids
@@ -626,26 +808,23 @@ def generate_dusk(game, use_llm=True):
         return fallbacks, "fallback", {}
     try:
         msgs = build_dusk_messages(game)
-        max_tok = min(520, 64 * len(vids) + 48)
-        parsed = _call(msgs, schema_dusk_for(vids), max_tokens=max_tok, temperature=0.6, timeout=25)
+        # Generous headroom per villager (2 AI -> 352 tok, 7 AI -> 832 tok) so a larger
+        # cast is never cut off mid-JSON; the JSON grammar stops as soon as the object closes.
+        max_tok = 160 + 96 * len(vids)
+        parsed = _call(msgs, schema_dusk_for(vids), max_tokens=max_tok, temperature=0.6, timeout=40)
     except Exception:
         return fallbacks, "fallback", {}
-    if not isinstance(parsed, dict):
+    if not isinstance(parsed, (dict, list)):
         return fallbacks, "fallback", {}
+    entries = normalize_dusk_payload(parsed, vids)
 
     pledges, bids = {}, {}
     llm_hits = 0
     for vid in vids:
-        entry = parsed.get(vid)
-        text = ""
-        if isinstance(entry, dict):
-            text = entry.get("pledge", "")
-            amt = _coerce_amount(entry.get("amount"))
-            if amt is not None:
-                bids[vid] = amt
-        elif isinstance(entry, str):
-            text = entry  # old pledge-only shape: keep the line, bid falls back
-        valid = valid_pledge(vid, text)
+        amt, text = _split_entry(entries.get(vid))
+        if amt is not None:
+            bids[vid] = amt
+        valid = valid_pledge(vid, text) or valid_pledge(vid, _trim_words(text, 12)) or valid_pledge(vid, _strip_numbers(text))
         if valid:
             pledges[vid] = valid
             llm_hits += 1
@@ -662,7 +841,7 @@ def generate_dusk(game, use_llm=True):
 
 def generate_pledges(game, use_llm=True):
     """Generate all active Dusk Pledges in 1 batched LLM call, with guaranteed fallback."""
-    vids = game.villagers
+    vids = getattr(game, "alive_villagers", game.villagers)
     fallbacks = {
         vid: fallback_pledge(vid, game.signals.get(vid, "pledge_steady"), game.seed, game.night)
         for vid in vids
@@ -698,7 +877,7 @@ def generate_pledges(game, use_llm=True):
 
 
 def _choose_reactor(game, record):
-    vids = game.villagers
+    vids = getattr(game, "alive_villagers", game.villagers)
     zeros = [v for v in vids if record["contributions"].get(v) == 0]
     if record["ward_cracked"]:
         if record["wards_after"] == 0:

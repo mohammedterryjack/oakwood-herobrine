@@ -100,10 +100,10 @@ class TestV11SixLevelLadder(unittest.TestCase):
                 target = None
                 if g.history:
                     last_c = g.history[-1]["contributions"]
-                    lowest = min(g.villagers, key=lambda v: last_c[v])
+                    lowest = min(g.alive_villagers, key=lambda v: last_c[v])
                     if last_c[lowest] <= 1:
                         target = lowest
-                if target:
+                if target and g.alive.get(target, True):
                     g.set_challenge(target)
                 amt = min(3 if target else 2, g.max_player_contribution())
                 g.submit_contribution(amt)
@@ -205,7 +205,7 @@ class TestChallengeWager(unittest.TestCase):
                 g.start_game()
                 i = 0
                 while g.phase == "dusk":
-                    g.set_challenge(g.villagers[i % len(g.villagers)])
+                    g.set_challenge(g.alive_villagers[i % len(g.alive_villagers)])
                     i += 1
                     g.submit_contribution(g.max_player_contribution() if i % 2 else 0)
                     self.assertTrue(all(w >= 0 for w in g.wallets.values()), (lv, seed, g.wallets))
@@ -254,7 +254,7 @@ class TestChallengeBalanceSimulation(unittest.TestCase):
         if not g.history:
             return None, None
         lc = g.history[-1]["contributions"]
-        v = min(g.villagers, key=lambda v: lc[v])
+        v = min(g.alive_villagers, key=lambda v: lc[v])
         return v, lc[v]
 
     @classmethod
@@ -267,33 +267,51 @@ class TestChallengeBalanceSimulation(unittest.TestCase):
         if name == "reckless":  # challenges last night's most generous villager while giving 2
             if g.history:
                 lc = g.history[-1]["contributions"]
-                return cap(2), max(g.villagers, key=lambda v: lc[v])
-            return cap(2), rng.choice(g.villagers)
+                alive_lc = {v: lc[v] for v in g.alive_villagers if v in lc}
+                return cap(2), max(alive_lc, key=lambda v: alive_lc[v]) if alive_lc else None
+            return cap(2), rng.choice(g.alive_villagers)
         if name == "smart":  # adaptive: challenges a last-night 0-1 giver, but not one challenged last night
             if not g.history:
                 return cap(2), None
             last = g.history[-1]
             braced = last["challenge"]
-            cands = [v for v in g.villagers if last["contributions"][v] <= 1 and v != braced]
+            cands = [v for v in g.alive_villagers if last["contributions"].get(v, 9) <= 1 and v != braced]
             if cands:
                 return cap(3), min(cands, key=lambda v: (last["contributions"][v], g.villagers.index(v)))
             # Final night: a villager you caught earlier who "gave" 2 last night is baiting a repeat
             # Challenge, then drops back to 0 tonight. Call the bait out on the last night.
             if g.night == g.max_nights and len(g.history) >= 2:
                 prev = g.history[-2]
-                bait = [v for v in g.villagers if last["contributions"][v] == 2 and prev["challenge"] == v]
+                bait = [v for v in g.alive_villagers if last["contributions"].get(v) == 2 and prev["challenge"] == v]
                 if bait:
                     return cap(3), bait[0]
             return cap(2), None
         if name == "repeat_farmer":  # locks onto the first 0-1 giver and challenges them every night, giving 3
             lock = None
             for h in reversed(g.history):
-                lows = [v for v in g.villagers if h["contributions"][v] <= 1]
+                lows = [v for v in g.alive_villagers if h["contributions"].get(v, 9) <= 1]
                 if lows:
                     lock = min(lows, key=lambda v: h["contributions"][v])
                     break
             return cap(3), lock
         raise ValueError(name)
+
+    def _aced(self, lv, name, seeds=100):
+        rng = random.Random(7)
+        aced = 0
+        for seed in range(1000, 1000 + seeds):
+            g = G.BeaconGame(seed=seed, level=lv)
+            g.start_game()
+            while g.phase == "dusk":
+                a, t = self._policy(name, g, rng)
+                if t and g.alive.get(t, True):
+                    g.set_challenge(t)
+                g.submit_contribution(a)
+                if g.phase == "reveal":
+                    g.advance_night()
+            if g.wards > 0 and g.player_rank() == 1 and not g.casualties:
+                aced += 1
+        return aced
 
     def _run(self, lv, name, seeds=100):
         rng = random.Random(7)
@@ -304,7 +322,7 @@ class TestChallengeBalanceSimulation(unittest.TestCase):
             g.start_game()
             while g.phase == "dusk":
                 a, t = self._policy(name, g, rng)
-                if t:
+                if t and g.alive.get(t, True):
                     g.set_challenge(t)
                 g.submit_contribution(a)
                 if g.phase == "reveal":
@@ -318,7 +336,11 @@ class TestChallengeBalanceSimulation(unittest.TestCase):
     def test_balance_across_all_six_levels(self):
         for lv in range(1, 7):
             h_surv, _, _ = self._run(lv, "hoarder")
-            self.assertEqual(h_surv, 0, f"Lv {lv}: hoarding should always end in a 0-Ward defeat")
+            h_aced = self._aced(lv, "hoarder")
+            # After the Ward-1 massacre the survivors (often cooperators) can sometimes carry a hoarder to Dawn
+            # on Lv 1 and Lv 6, but villagers died, so such a run is never aced and never unlocks the next level.
+            self.assertLessEqual(h_surv, 50, f"Lv {lv}: hoarding should rarely reach Dawn")
+            self.assertEqual(h_aced, 0, f"Lv {lv}: hoarding must never ace a level")
             p_surv, p_first, p_ranks = self._run(lv, "passive")
             self.assertGreaterEqual(p_surv, 60, f"Lv {lv}: passive contribution should usually survive")
             self.assertEqual(p_first, 0, f"Lv {lv}: passive play should not win 1st (freeloaders coast ahead)")
@@ -393,7 +415,7 @@ class TestAdaptiveChallengeCounterPlay(unittest.TestCase):
         self._night(g, 2)
         rec = self._night(g, 0, fr)    # challenge while giving 0: you lose
         self.assertFalse(rec["challenge_result"]["won"])
-        if g.phase == "dusk":
+        if g.phase == "dusk" and g.alive.get(fr, True):
             self.assertEqual(g.challenge_memory(fr)["stance"], "beat")
             self.assertIn(g._planned_base_contribution(fr), (0, 1))
             self.assertEqual(g.signals[fr], "vindicated")
@@ -412,7 +434,7 @@ class TestAdaptiveChallengeCounterPlay(unittest.TestCase):
         self._night(g, 2)
         rec = self._night(g, 0, bl)
         self.assertFalse(rec["challenge_result"]["won"])
-        if g.phase == "dusk":
+        if g.phase == "dusk" and g.alive.get(bl, True):
             self.assertEqual(g.challenge_memory(bl)["stance"], "beat")
             self.assertLessEqual(g._planned_base_contribution(bl), 1)
             self.assertEqual(g.signals[bl], "vindicated")
@@ -624,7 +646,8 @@ class TestHTTPServerAPI(unittest.TestCase):
         self.assertIn("if (finishedFirst(go)) markCleared(st.level);", html)
         self.assertNotIn("if (go.survived) markCleared(st.level);", html)
         self.assertIn("if (go.survived && go.next_level && isLevelUnlocked(go.next_level)) {", html)
-        self.assertIn("in 1st to unlock", html)
+        self.assertIn("to unlock Lv ", html)
+        self.assertIn("Ace Lv ", html)
 
 
     def test_challenge_endpoints_and_legacy_callout_alias(self):
@@ -761,7 +784,7 @@ class TestPerLevelNightsAndTallyIcons(unittest.TestCase):
             rng = random.Random(7)
             while g.phase == "dusk":
                 amt, target = TestChallengeBalanceSimulation._policy("smart", g, rng)
-                if target:
+                if target and g.alive.get(target, True):
                     g.set_challenge(target)
                 g.submit_contribution(amt)
                 nights += 1
@@ -774,7 +797,7 @@ class TestPerLevelNightsAndTallyIcons(unittest.TestCase):
             self.assertEqual(g.phase, "gameover")
 
     def test_beacon_targets_after_tuning(self):
-        self.assertEqual([G.LEVEL_CONFIGS[lv]["threshold"] for lv in range(1, 7)], [5, 8, 9, 10, 12, 17])
+        self.assertEqual([G.LEVEL_CONFIGS[lv]["threshold"] for lv in range(1, 7)], [5, 8, 9, 10, 12, 15])
 
     def test_reveal_tally_shows_every_characters_icon(self):
         html = (APP / "static" / "index.html").read_text(encoding="utf-8")
@@ -910,6 +933,238 @@ class TestLLMDrivenBids(unittest.TestCase):
             server._populate_pledges(g2, sync_llm=True)
         self.assertEqual(g2.llm_bids, {})
 
+
+    def test_dusk_parser_accepts_numeric_string_amounts(self):
+        g = self._dusk(level=1)
+        a, b = g.villagers
+        fake = {
+            a: {"amount": "2", "pledge": "I will give my fair share tonight."},
+            b: {"Amount": "1 emerald", "Pledge": "Let's keep the beacon lit tonight."},
+        }
+        with mock.patch.object(llm, "_call", return_value=fake):
+            pledges, src, bids = llm.generate_dusk(g, use_llm=True)
+        self.assertEqual(bids, {a: 2, b: 1})
+        self.assertEqual(src, "llm")
+        self.assertEqual(pledges[b], "Let's keep the beacon lit tonight.")
+
+    def test_dusk_parser_matches_display_names_case_and_wrappers(self):
+        g = self._dusk(level=6)
+        vids = list(g.villagers)
+        self.assertEqual(len(vids), 7)
+        names = {v: G.VILLAGER_META[v]["name"] for v in vids}
+        inner = {}
+        for i, v in enumerate(vids):
+            key = [v.upper(), names[v], v.capitalize()][i % 3]
+            inner[key] = {"amount": i % 4, "pledge": "I will stand with Oakwood tonight."}
+        for fake in ({"council": inner}, {"response": {"villagers": inner}}, inner):
+            with mock.patch.object(llm, "_call", return_value=fake):
+                pledges, src, bids = llm.generate_dusk(g, use_llm=True)
+            self.assertEqual(bids, {v: i % 4 for i, v in enumerate(vids)}, fake)
+            self.assertEqual(src, "llm")
+        as_list = {"council": [{"name": names[v], "amount": "3", "pledge": "My share goes in tonight."} for v in vids]}
+        with mock.patch.object(llm, "_call", return_value=as_list):
+            _, src, bids = llm.generate_dusk(g, use_llm=True)
+        self.assertEqual(bids, {v: 3 for v in vids})
+
+    def test_dusk_parser_keeps_amount_when_pledge_is_long_or_bad(self):
+        g = self._dusk(level=2)
+        vids = list(g.villagers)
+        long_line = "I will give my fair share tonight and keep the beacon burning bright for everyone here"
+        fake = {
+            vids[0]: {"amount": "2", "pledge": long_line},
+            vids[1]: {"amount": 1, "pledge": "Barnaby pledges his full pouch tonight."},
+            vids[2]: {"amount": "lots", "pledge": "I will help the Beacon tonight."},
+        }
+        with mock.patch.object(llm, "_call", return_value=fake):
+            pledges, src, bids = llm.generate_dusk(g, use_llm=True)
+        self.assertEqual(bids[vids[0]], 2)
+        self.assertEqual(bids[vids[1]], 1)  # bad pledge never discards a valid amount
+        self.assertNotIn(vids[2], bids)
+        self.assertLessEqual(len(pledges[vids[0]].split()), 14)
+        self.assertTrue(pledges[vids[0]].startswith("I will give"))
+
+    def test_truncated_dusk_json_keeps_finished_villagers(self):
+        raw = ('{"barnaby": {"amount": 2, "pledge": "I will give my share."}, '
+               '"otto": {"amount": "1", "pledge": "My pouch opens tonight."}, '
+               '"witch": {"amount": 3, "pledge": "I brew')
+        parsed = llm._loads_lenient("```json\n" + raw)
+        self.assertEqual(set(parsed), {"barnaby", "otto"})
+        self.assertEqual(llm._loads_lenient('Here you go: {"barnaby": {"amount": 2, "pledge": "I give."}} thanks')["barnaby"]["amount"], 2)
+
+    def test_dusk_token_headroom_scales_for_seven_villagers(self):
+        g = self._dusk(level=6)
+        seen = {}
+        def spy(msgs, schema, max_tokens=0, **k):
+            seen["max_tokens"] = max_tokens
+            return {v: {"amount": 2, "pledge": "I will give my fair share tonight."} for v in g.villagers}
+        with mock.patch.object(llm, "_call", side_effect=spy):
+            llm.generate_dusk(g, use_llm=True)
+        self.assertGreaterEqual(seen["max_tokens"], 800)
+        text = llm.build_dusk_messages(g)[0]["content"]
+        self.assertIn("max 12 words", text)
+        self.assertIn("exactly these ids", text)
+
+    def test_third_person_pledge_still_rejected(self):
+        self.assertEqual(llm.valid_pledge("otto", "He will keep his emeralds tonight."), "")
+        self.assertEqual(llm.valid_pledge("witch", "Let's keep the beacon shining."), "Let's keep the beacon shining.")
+
+class TestWardCrackMassacre(unittest.TestCase):
+    """When Ward 1 cracks, Herobrine takes half the living AI villagers; surviving is not acing."""
+
+    def _crack_first_ward(self, level, seed=4):
+        g = G.BeaconGame(seed=seed, level=level)
+        g.start_game()
+        # Nobody can be sure the AI covers the goal, so force the miss by checking the record.
+        for _ in range(g.max_nights):
+            if g.phase != "dusk":
+                break
+            rec = g.submit_contribution(0)
+            if rec["ward_cracked"]:
+                return g, rec
+            g.advance_night()
+        self.fail("no Ward cracked")
+
+    def test_first_ward_crack_kills_exactly_half_the_ai_and_scales_goal(self):
+        for lv in range(1, 7):
+            g, rec = self._crack_first_ward(lv)
+            n_ai = len(G.LEVEL_CONFIGS[lv]["villagers"])
+            k = max(1, n_ai // 2)
+            self.assertEqual(g.wards, 1)
+            self.assertEqual(len(rec["killed_this_night"]), k, f"Lv {lv}")
+            self.assertEqual(len(g.casualties), k)
+            self.assertEqual(len(g.alive_villagers), n_ai - k)
+            self.assertNotIn(G.PLAYER_ID, g.casualties)
+            for vid in rec["killed_this_night"]:
+                self.assertFalse(g.alive[vid])
+                self.assertEqual(g.killed_night[vid], rec["night"])
+            starting = n_ai + 1
+            survivors = starting - k
+            expected = max(2, round(G.LEVEL_CONFIGS[lv]["threshold"] * survivors / starting))
+            self.assertEqual(g.threshold, expected, f"Lv {lv}")
+            self.assertEqual(rec["threshold"], G.LEVEL_CONFIGS[lv]["threshold"])
+            self.assertEqual(rec["threshold_after"], expected)
+
+    def test_massacre_is_seeded_random_not_fixed(self):
+        seen = set()
+        for seed in range(1, 40):
+            g, rec = self._crack_first_ward(6, seed=seed)
+            seen.add(tuple(rec["killed_this_night"]))
+            g2, rec2 = self._crack_first_ward(6, seed=seed)
+            self.assertEqual(rec["killed_this_night"], rec2["killed_this_night"])
+        self.assertGreater(len(seen), 3)
+
+    def test_fallen_villagers_drop_out_of_play(self):
+        g, rec = self._crack_first_ward(4)
+        dead = list(g.casualties)
+        self.assertTrue(dead)
+        if g.phase == "reveal":
+            g.advance_night()
+        self.assertEqual(g.phase, "dusk")
+        for vid in dead:
+            with self.assertRaises(ValueError):
+                g.set_challenge(vid)
+            self.assertNotIn(vid, g.signals)
+        pledges, _, bids = llm.generate_dusk(g, use_llm=False)
+        for vid in dead:
+            self.assertNotIn(vid, pledges)
+        msgs = llm.build_dusk_messages(g)
+        prompt = msgs[0]["content"] + msgs[1]["content"]
+        self.assertIn("Herobrine took", prompt)
+        for vid in dead:
+            self.assertIn(G.VILLAGER_META[vid]["name"], prompt)
+        wallets_before = {vid: g.wallets[vid] for vid in dead}
+        night_rec = g.submit_contribution(2)
+        for vid in dead:
+            self.assertNotIn(vid, night_rec["contributions"])
+            self.assertEqual(g.wallets[vid], wallets_before[vid])
+        for vid in g.alive_villagers:
+            self.assertIn(vid, night_rec["contributions"])
+        st = g.state()
+        fallen = [v for v in st["villagers"] if not v["alive"]]
+        self.assertEqual(sorted(v["id"] for v in fallen), sorted(dead))
+
+    def test_bonus_split_uses_alive_players_only(self):
+        g, rec = self._crack_first_ward(3)
+        if g.phase == "reveal":
+            g.advance_night()
+        alive_ids = g.alive_player_ids()
+        before = dict(g.wallets)
+        # Everyone gives the max so the scaled goal is met.
+        night_rec = g.submit_contribution(g.max_player_contribution())
+        if night_rec["passed"]:
+            expected = G.compute_bonus(night_rec["total"], night_rec["threshold"], len(alive_ids))
+            self.assertEqual(night_rec["bonus"], expected)
+
+    def test_second_ward_crack_is_still_instant_defeat(self):
+        g, rec = self._crack_first_ward(2)
+        guard = 0
+        while g.phase != "gameover" and guard < 10:
+            guard += 1
+            if g.phase == "reveal":
+                g.advance_night()
+                continue
+            g.submit_contribution(0)
+        self.assertEqual(g.phase, "gameover")
+        if g.wards == 0:
+            go = g.state()["gameover"]
+            self.assertFalse(go["survived"])
+            self.assertFalse(go["aced"])
+
+    def _play_smart(self, lv, seed):
+        rng = random.Random(seed)
+        g = G.BeaconGame(seed=seed, level=lv)
+        g.start_game()
+        pol = TestChallengeBalanceSimulation._policy
+        while g.phase == "dusk":
+            a, t = pol("smart", g, rng)
+            if t and g.alive.get(t, True):
+                g.set_challenge(t)
+            g.submit_contribution(a)
+            if g.phase == "reveal":
+                g.advance_night()
+        return g
+
+    def test_aced_requires_first_place_and_no_casualties(self):
+        clean = None
+        dirty_first = None
+        for lv in range(1, 7):
+            for seed in range(1000, 1100):
+                g = self._play_smart(lv, seed)
+                go = g.state()["gameover"]
+                if g.wards > 0 and g.player_rank() == 1 and not g.casualties and clean is None:
+                    clean = go
+                if g.wards > 0 and g.player_rank() == 1 and g.casualties and dirty_first is None:
+                    dirty_first = go
+                if g.wards > 0:
+                    self.assertEqual(go["aced"], g.player_rank() == 1 and not g.casualties)
+                else:
+                    self.assertFalse(go["aced"])
+        self.assertIsNotNone(clean)
+        self.assertTrue(clean["aced"])
+        # A 1st-place finish with casualties survives but is not an ace.
+        found_dirty = dirty_first
+        if found_dirty is None:
+            for seed in range(1000, 1100):
+                g = G.BeaconGame(seed=seed, level=1)
+                g.start_game()
+                while g.phase == "dusk":
+                    g.submit_contribution(0)
+                    if g.phase == "reveal":
+                        g.advance_night()
+                if g.wards > 0 and g.player_rank() == 1 and g.casualties:
+                    found_dirty = g.state()["gameover"]
+                    break
+        self.assertIsNotNone(found_dirty, "expected a 1st-place survival with casualties")
+        self.assertTrue(found_dirty["survived"])
+        self.assertEqual(found_dirty["rank"], 1)
+        self.assertFalse(found_dirty["aced"])
+
+    def test_unlock_copy_requires_acing(self):
+        html = (APP / "static" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("Aced", html)
+        self.assertIn("Keep all villagers alive to unlock Lv ", html)
+        self.assertIn("Taken by Herobrine", html)
+        self.assertIn("Fallen", html)
 
 if __name__ == "__main__":
     unittest.main()

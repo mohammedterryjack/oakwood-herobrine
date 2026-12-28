@@ -77,7 +77,7 @@ LEVEL_CONFIGS = {
         "title": "Deep Dark",
         "villagers": ("barnaby", "otto", "witch", "grim", "golem", "piglin", "warden"),
         "archetypes": ("cooperator", "cooperator", "copycat", "copycat", "cautious", "bluffer", "free_rider"),
-        "threshold": 17,
+        "threshold": 15,
         "max_nights": 8,
     },
 }
@@ -189,8 +189,13 @@ class BeaconGame:
             self.level_title = cfg["title"]
             self.villagers = cfg["villagers"]
             self.all_players = (PLAYER_ID,) + self.villagers
+            self.base_threshold = cfg["threshold"]
             self.threshold = cfg["threshold"]
             self.max_nights = cfg["max_nights"]
+            # Herobrine's massacre: villagers taken when the first Ward cracks.
+            self.alive = {vid: True for vid in self.villagers}
+            self.killed_night = {}
+            self.casualties = []
 
             if seed is None:
                 seed = random.SystemRandom().randint(1, 999_999)
@@ -233,6 +238,35 @@ class BeaconGame:
             self.bid_sources = {}
 
             self._compute_signals()
+
+    @property
+    def alive_villagers(self):
+        """Villagers still alive, in roster order (fallen ones are excluded from play)."""
+        return tuple(vid for vid in self.villagers if self.alive.get(vid, True))
+
+    def alive_player_ids(self):
+        return (PLAYER_ID,) + self.alive_villagers
+
+    def _massacre(self):
+        """Ward 1 cracked: Herobrine takes half the living AI villagers at random (seeded).
+
+        The player is never taken. The Beacon goal then scales down to the survivors.
+        """
+        alive = list(self.alive_villagers)
+        k = max(1, len(alive) // 2)
+        k = min(k, len(alive))
+        victims = self.rng.sample(alive, k) if k else []
+        victims = [vid for vid in alive if vid in victims]  # stable roster order
+        for vid in victims:
+            self.alive[vid] = False
+            self.killed_night[vid] = self.night
+            self.casualties.append(vid)
+        starting = len(self.all_players)
+        survivors = len(self.alive_player_ids())
+        self.threshold = max(2, int(round(self.base_threshold * survivors / float(starting))))
+        if self.pending_challenge in victims:
+            self.pending_challenge = None
+        return victims
 
     def set_avatar(self, avatar):
         with self.lock:
@@ -295,7 +329,7 @@ class BeaconGame:
             if self.phase != "dusk" or night != self.night or not isinstance(bids, dict):
                 return {}
             stored = {}
-            for vid in self.villagers:
+            for vid in self.alive_villagers:
                 if vid not in bids:
                     continue
                 amt = bids[vid]
@@ -305,7 +339,7 @@ class BeaconGame:
             self.llm_bids = stored
             self.llm_bid_night = night
             self.bid_sources = {
-                vid: ("llm" if vid in stored else "fallback") for vid in self.villagers
+                vid: ("llm" if vid in stored else "fallback") for vid in self.alive_villagers
             }
             return dict(stored)
 
@@ -435,7 +469,7 @@ class BeaconGame:
         return "pledge_steady"
 
     def _compute_signals(self):
-        self.signals = {vid: self._signal_tag_for(vid) for vid in self.villagers}
+        self.signals = {vid: self._signal_tag_for(vid) for vid in self.alive_villagers}
 
     def set_challenge(self, target):
         """Toggle or clear tonight's Challenge target before contributing (free to declare)."""
@@ -448,6 +482,8 @@ class BeaconGame:
                 return None
             if target not in self.villagers:
                 raise ValueError(f"unknown villager: {target}")
+            if not self.alive.get(target, True):
+                raise ValueError(f"{target} has fallen and cannot be Challenged")
             if self.pending_challenge == target:
                 self.pending_challenge = None
                 self.updated_at = time.time()
@@ -475,21 +511,25 @@ class BeaconGame:
             if challenge is not None:
                 if challenge == "" or challenge is False:
                     self.pending_challenge = None
-                elif challenge in self.villagers:
+                elif challenge in self.villagers and self.alive.get(challenge, True):
                     self.pending_challenge = challenge
+                elif challenge in self.villagers:
+                    self.pending_challenge = None
                 else:
                     raise ValueError(f"unknown villager: {challenge}")
 
             target = self.pending_challenge
+            if target and not self.alive.get(target, True):
+                target = None
             avail = self.wallets[PLAYER_ID]
             if amount < 0 or amount > MAX_CONTRIBUTION or amount > avail:
                 raise ValueError(f"amount must be between 0 and {min(MAX_CONTRIBUTION, avail)}")
 
             # 1) Everyone pays their own secret contribution into the Beacon.
             contributions = {PLAYER_ID: amount}
-            for vid in self.villagers:
+            for vid in self.alive_villagers:
                 contributions[vid] = self._villager_amount(vid)
-            for pid in self.all_players:
+            for pid in self.alive_player_ids():
                 self.wallets[pid] -= contributions[pid]
                 self.total_contributed[pid] += contributions[pid]
 
@@ -532,14 +572,19 @@ class BeaconGame:
             # 3) Beacon outcome and bonus split.
             total = sum(contributions.values())
             passed = total >= self.threshold
-            bonus = compute_bonus(total, self.threshold, len(self.all_players))
+            bonus = compute_bonus(total, self.threshold, len(self.alive_player_ids()))
             ward_cracked = False
+            wards_before = self.wards
             if passed:
-                for pid in self.all_players:
+                for pid in self.alive_player_ids():
                     self.wallets[pid] += bonus
             else:
                 self.wards = max(0, self.wards - 1)
                 ward_cracked = True
+            killed_this_night = []
+            threshold_before = self.threshold
+            if ward_cracked and wards_before == INITIAL_WARDS and self.wards == 1:
+                killed_this_night = self._massacre()
 
             record = {
                 "night": self.night,
@@ -548,11 +593,15 @@ class BeaconGame:
                 "challenge_result": challenge_info,
                 "shamed": shamed,
                 "total": total,
-                "threshold": self.threshold,
+                "threshold": threshold_before,
                 "passed": passed,
                 "bonus": bonus,
                 "ward_cracked": ward_cracked,
                 "wards_after": self.wards,
+                "killed_this_night": list(killed_this_night),
+                "casualties": list(self.casualties),
+                "threshold_before": threshold_before,
+                "threshold_after": self.threshold,
                 "wallets_after": dict(self.wallets),
                 "signals": dict(self.signals),
             }
@@ -578,7 +627,7 @@ class BeaconGame:
                 return self.phase
 
             self.night += 1
-            for pid in self.all_players:
+            for pid in self.alive_player_ids():
                 self.wallets[pid] += NIGHTLY_INCOME
             self.phase = "dusk"
             self.pending_challenge = None
@@ -600,6 +649,8 @@ class BeaconGame:
                 "wallet": self.wallets[pid],
                 "total_contributed": self.total_contributed[pid],
                 "is_player": is_player,
+                "alive": True if is_player else bool(self.alive.get(pid, True)),
+                "killed_night": None if is_player else self.killed_night.get(pid),
                 "archetype": None if is_player else self.archetypes[pid],
                 "archetype_label": (
                     self.strategy_profile()["title"]
@@ -685,11 +736,13 @@ class BeaconGame:
         return [
             {
                 "night": h["night"],
-                "amount": h["contributions"][vid],
+                "amount": h["contributions"].get(vid),
+                "fallen": vid not in h["contributions"],
                 "challenged": h["challenge"] == vid,
                 "challenge_won": (h["challenge"] == vid and bool(h["challenge_result"] and h["challenge_result"]["won"])),
             }
             for h in self.history
+            if vid in h["contributions"]
         ]
 
     def state(self):
@@ -706,6 +759,8 @@ class BeaconGame:
                     "pledge": self.pledges.get(vid, ""),
                     "challenged": self.pending_challenge == vid,
                     "history": self.villager_history(vid),
+                    "alive": bool(self.alive.get(vid, True)),
+                    "killed_night": self.killed_night.get(vid),
                 }
                 if reveal_archetypes:
                     arch = self.archetypes[vid]
@@ -732,6 +787,9 @@ class BeaconGame:
                 "wards": self.wards,
                 "max_wards": INITIAL_WARDS,
                 "threshold": self.threshold,
+                "base_threshold": self.base_threshold,
+                "casualties": list(self.casualties),
+                "alive_players": len(self.alive_player_ids()),
                 "nightly_income": NIGHTLY_INCOME,
                 "challenge_cost": 0,
                 "player": {
@@ -757,6 +815,8 @@ class BeaconGame:
                     "rank": self.player_rank(),
                     "total_players": len(self.all_players),
                     "next_level": self.level + 1 if (self.wards > 0 and self.level < MAX_LEVEL) else None,
+                    "casualties": list(self.casualties),
+                    "aced": bool(self.wards > 0 and self.player_rank() == 1 and not self.casualties),
                     "leaderboard": self.leaderboard(),
                     "strategy_profile": self.strategy_profile(),
                     "challenges_used": len(self.player_challenges),

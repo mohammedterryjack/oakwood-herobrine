@@ -31,7 +31,7 @@ Night after night, the Beacon Council meets: 3 nights on Lv 1, one more night fo
 
 You want two things at once, and they fight each other:
 
-- **Keep the Beacon lit.** If the council misses the night's goal, one of the two Wards cracks. Lose both and Herobrine takes Oakwood. Everybody loses, even the guy who hoarded everything.
+- **Keep the Beacon lit.** If the council misses the night's goal, one of the two Wards cracks. When the **first** Ward cracks, Herobrine slips in and takes **half the villagers** (at random). They're gone for the rest of the level, and the Beacon goal drops to match the smaller council. Lose both Wards and Herobrine takes Oakwood. Everybody loses, even the guy who hoarded everything.
 - **Finish richest.** Survivors are ranked by Emeralds, and first place gets the title *Master of Oakwood*.
 
 ## Why it's hard to win
@@ -51,25 +51,26 @@ And here's the new twist: **villagers remember**. Catch a Free-Rider once and th
 
 1. **Listen at Dusk.** Each villager makes a short pledge in their own voice. Otto the Wandering Trader fusses over his llama, Grim the Pillager barely hides his contempt, The Warden whispers. Read the tone, then secretly **pledge 0 to 4 Emeralds**.
 2. **Challenge someone, if you dare.** Think someone's freeloading? Tap **Challenge** on one villager before you submit. It's optional and free. Only you can start a Challenge.
-3. **Midnight Reveal.** Every pledge flips over and any Challenge gets settled. If the council hit the Beacon goal, everyone shares a **1.5× bonus**. If not, **one of the two Wards cracks**.
-4. **Dawn or disaster.** Make it through every night of the level with at least one Ward standing and you win. Finish **1st on the leaderboard** and the next level unlocks. Lose both Wards and Herobrine wins.
+3. **Midnight Reveal.** Every pledge flips over and any Challenge gets settled. If the council hit the Beacon goal, everyone shares a **1.5× bonus**. If not, **one of the two Wards cracks**. The first crack also brings Herobrine's massacre: half the AI villagers are taken at random, the Reveal shows who (💀 Taken by Herobrine), and the goal for the remaining nights scales down: `max(2, round(goal × survivors ÷ starting players))`.
+   The banner shows the Beacon between two Ward crystals and an Emerald fuel gauge: at Dusk your chosen pledge lights up, and at the Reveal the council's Emeralds fill it up to the goal.
+4. **Dawn or disaster.** Make it through every night of the level with at least one Ward standing and you survive. To **unlock the next level you must ace it**: survive, finish **1st**, and keep **every villager alive** (no Ward cracked). Survive in 1st after a massacre and you still win the run, but the next level stays locked. Lose both Wards and Herobrine wins.
 
 ## Steve, Alex, and six levels to unlock
 
 Pick **Steve** or **Alex** on the title screen. The game remembers your pick.
 
-Only **Lv 1** is open when you start. **Finish a level in 1st place to unlock the next one.** Surviving in 2nd place or lower keeps the next level locked. Locked levels show a 🔒, levels you've taken 1st on get a ✓ and can be replayed, and your progress is saved in the browser.
+Only **Lv 1** is open when you start. **Ace a level (survive, finish 1st, and lose no villagers) to unlock the next one.** Surviving in 2nd place or lower, or finishing 1st after Herobrine took villagers, keeps the next level locked. Locked levels show a 🔒, levels you've aced get a ✓ and can be replayed, and your progress is saved in the browser.
 
 Each level adds one new face to the council and one more night to survive. The hidden roles get shuffled across the cast every run, so you can't just memorise who's the rat, and they're revealed at the end.
 
 | Level | Council | Players | Nights | Beacon goal | Who's new | Unlocked by |
 |---|---|---:|---:|---:|---|---|
 | **Lv 1** · Village Gate | You + Barnaby, Otto | 3 | 3 | 5+ | **Barnaby** (Villager) and **Otto** (Wandering Trader, llama included) | Open from the start |
-| **Lv 2** · Potion Watch | + Vesper | 4 | 4 | 8+ | **Vesper** (Witch) | 1st place on Lv 1 |
-| **Lv 3** · Raider Council | + Grim | 5 | 5 | 9+ | **Grim** (Pillager) | 1st place on Lv 2 |
-| **Lv 4** · Iron Bastion | + Bouldor | 6 | 6 | 10+ | **Bouldor** (Iron Golem) | 1st place on Lv 3 |
-| **Lv 5** · Nether Pact | + Bram | 7 | 7 | 12+ | **Bram** (Piglin) | 1st place on Lv 4 |
-| **Lv 6** · Deep Dark | + The Warden | 8 | 8 | 17+ | **The Warden** | 1st place on Lv 5 |
+| **Lv 2** · Potion Watch | + Vesper | 4 | 4 | 8+ | **Vesper** (Witch) | Ace Lv 1 |
+| **Lv 3** · Raider Council | + Grim | 5 | 5 | 9+ | **Grim** (Pillager) | Ace Lv 2 |
+| **Lv 4** · Iron Bastion | + Bouldor | 6 | 6 | 10+ | **Bouldor** (Iron Golem) | Ace Lv 3 |
+| **Lv 5** · Nether Pact | + Bram | 7 | 7 | 12+ | **Bram** (Piglin) | Ace Lv 4 |
+| **Lv 6** · Deep Dark | + The Warden | 8 | 8 | 15+ | **The Warden** | Ace Lv 5 |
 
 ## Why a local LLM makes this better
 
@@ -123,9 +124,11 @@ Each strategy played 100 seeded games on every level. The smart and repeat-farme
 | **Lv 3** · 5 nights (9+) | 0% survive | 100% survive · 0% 1st | 100% survive · 16% 1st | **100% survive · 100% 1st** |
 | **Lv 4** · 6 nights (10+) | 0% survive | 65% survive · 0% 1st | 100% survive · 26% 1st | **100% survive · 95% 1st** |
 | **Lv 5** · 7 nights (12+) | 0% survive | 74% survive · 0% 1st | 100% survive · 27% 1st | **100% survive · 78% 1st** |
-| **Lv 6** · 8 nights (17+) | 0% survive | 100% survive · 0% 1st | 100% survive · 9% 1st | **100% survive · 83% 1st** |
+| **Lv 6** · 8 nights (15+) | 0% survive | 100% survive · 0% 1st | 100% survive · 5% 1st | **100% survive · 75% 1st** |
 
-Hoarding always ends with Herobrine winning. Playing nice and never challenging usually keeps the Beacon alive, but the freeloaders finish ahead of you. From Lv 3 on, hammering the same freeloader every night walks into their trap and never takes first place. The old habit of always challenging whoever gave 0 or 1 last night does the same thing, and drops to 17 to 22% first place on Lv 3 to 6. Backing off for a night after a catch, or switching to the other freeloader, is what wins now.
+These simulations use the built-in deterministic villagers, not the live LLM bids. With the Ward-1 massacre, a hoarder can sometimes be carried to Dawn by the survivors (45% on Lv 1, 17% on Lv 6), but villagers died, so those runs are never aced. Smart play aces Lv 1 to 6 in 100%, 100%, 94%, 86%, 78% and 75% of games.
+
+Hoarding almost always ends with Herobrine winning. Playing nice and never challenging usually keeps the Beacon alive, but the freeloaders finish ahead of you. From Lv 3 on, hammering the same freeloader every night walks into their trap and never takes first place. The old habit of always challenging whoever gave 0 or 1 last night does the same thing, and drops to 17 to 22% first place on Lv 3 to 6. Backing off for a night after a catch, or switching to the other freeloader, is what wins now.
 
 One honest note on Lv 1: a repeat farmer who gives 3 still finishes first there, because the first bait is only 2 Emeralds and a pledge of 3 still beats it. The trap does land from Lv 2 on, and a repeat farmer who gives 2 gets caught by it and finishes first in 0% of games on every level. With 4 nights, Lv 2 now ends on the night the bait shows a 2, so smart play calls that bait out on the final night instead of waiting for the 0.
 
@@ -214,7 +217,7 @@ docker run -d --name oakwood-herobrine --runtime nvidia \
 | `POST` | `/api/contribute` | `{"amount": 0..4, "challenge": optional}` (legacy alias `callout`) |
 | `POST` | `/api/next-night` | Move from the Midnight Reveal to the next night or Game Over |
 
-Level unlocking is tracked per browser in `localStorage` (only 1st-place finishes count). The JSON API itself accepts any level from 1 to 6.
+Level unlocking is tracked per browser in `localStorage` (only aced levels count: survived, 1st place, no casualties). The JSON API itself accepts any level from 1 to 6.
 
 ## Tests
 
