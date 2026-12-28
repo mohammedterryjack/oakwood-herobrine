@@ -96,11 +96,11 @@ ARCHETYPE_INFO = {
     },
     "free_rider": {
         "label": "Free-Rider",
-        "desc": "Contributes 0-1, and chips in 1 the night after losing a Challenge.",
+        "desc": "Contributes 0-1. After losing a Challenge, spikes for one night to trap a repeat Challenge, then sneaks back down.",
     },
     "bluffer": {
         "label": "Bluffer",
-        "desc": "Boasts loudly about carrying Oakwood while paying 0-1.",
+        "desc": "Boasts loudly about carrying Oakwood while paying 0-1. After losing a Challenge, spikes to 3 for one night.",
     },
     "cautious": {
         "label": "Cautious",
@@ -236,17 +236,53 @@ class BeaconGame:
     def _last_night(self):
         return self.history[-1] if self.history else None
 
+    def challenge_memory(self, vid):
+        """Challenge history for villager `vid`, read only from `self.history`.
+
+        A villager is "stung" when the player challenged them and won, and
+        "beat" the player when the player challenged them and lost (a draw
+        counts as a loss for the challenger).
+        """
+        times_challenged = 0
+        times_shamed = 0
+        for h in self.history:
+            if h.get("challenge") == vid and h.get("challenge_result"):
+                times_challenged += 1
+                if h["challenge_result"].get("won"):
+                    times_shamed += 1
+        last = self._last_night()
+        last_target = last.get("challenge") if last else None
+        last_result = last.get("challenge_result") if last else None
+        last_won = bool(last_result.get("won")) if last_result else None
+        stance = None
+        if last_target == vid and last_result:
+            stance = "stung" if last_won else "beat"
+        return {
+            "last_challenge_target": last_target,
+            "last_challenge_won": last_won,
+            "stance": stance,
+            "times_challenged": times_challenged,
+            "times_shamed": times_shamed,
+        }
+
     def _planned_base_contribution(self, vid):
-        """Deterministic contribution for villager `vid` tonight."""
+        """Deterministic contribution for villager `vid` tonight.
+
+        Adaptive post-Challenge counter-play: a villager who lost a Challenge
+        last night braces (often spiking) so a repeat Challenge draws or loses,
+        and a villager who beat the challenger reacts in character. The brace
+        lasts one night only; if nobody challenges them, they drift back.
+        """
         arch = self.archetypes[vid]
         wallet = self.wallets[vid]
         last = self._last_night()
         last_total = last["total"] if last else None
-        last_shamed = last.get("shamed") if last else None
         anyone_zero = (
             any(c == 0 for c in last["contributions"].values()) if last else False
         )
         r = self.mood[(self.night, vid)]
+        mem = self.challenge_memory(vid)
+        stance = mem["stance"]
 
         if arch == "cooperator":
             if self.wards < INITIAL_WARDS:
@@ -255,6 +291,10 @@ class BeaconGame:
                 base = 3
             else:
                 base = 3 if r < 0.7 else 2
+            if stance == "beat":
+                base = max(base, 3)
+            elif stance == "stung":
+                base = 4
         elif arch == "copycat":
             if last_total is None:
                 base = 3
@@ -268,16 +308,27 @@ class BeaconGame:
                     base = 1
                 else:
                     base = 0
+            if stance == "beat":
+                base = max(base, 3)
+            elif stance == "stung":
+                # Match tough: +1, and never below 3, capped at 4.
+                base = min(4, max(3, base + 1))
         elif arch == "free_rider":
-            if last_shamed == vid:
-                base = 1
+            if stance == "stung":
+                # Trap a repeat Challenger: 2 after the first sting, 3 once stung twice.
+                base = 3 if mem["times_shamed"] >= 2 else 2
+            elif stance == "beat":
+                # Emboldened: stays sneaky and dares you to misread them again.
+                base = 1 if r < 0.3 else 0
             elif self.night == 1:
                 base = 1 if r < 0.3 else 0
             else:
                 base = 0
         elif arch == "bluffer":
-            if last_shamed == vid:
-                base = 2
+            if stance == "stung":
+                base = 3
+            elif stance == "beat":
+                base = 0 if r < 0.3 else 1
             elif self.night == 1:
                 base = 1
             elif self.wards < INITIAL_WARDS:
@@ -293,6 +344,10 @@ class BeaconGame:
                 base = 2
             else:
                 base = 3 if r < 0.75 else 2
+            if stance == "stung":
+                base = 3
+            elif stance == "beat":
+                base = 3 if r < 0.75 else 2
         else:
             base = 1
 
@@ -302,18 +357,25 @@ class BeaconGame:
         """Strict read-only signal tag derived from hidden archetype + game state."""
         arch = self.archetypes[vid]
         last = self._last_night()
-        last_shamed = last.get("shamed") if last else None
         anyone_zero = (
             any(c == 0 for c in last["contributions"].values()) if last else False
         )
         base = self._planned_base_contribution(vid)
+        stance = self.challenge_memory(vid)["stance"]
+
+        if stance == "beat":
+            return "vindicated"
+        if stance == "stung":
+            if arch in ("free_rider", "bluffer"):
+                return "defensive_trap"
+            return "shamed"
 
         if arch == "cooperator":
             return "pledge_high" if base >= 3 else "pledge_steady"
         if arch == "copycat":
             return "pledge_high" if (self.night > 1 and base >= 3) else "conditional"
         if arch == "free_rider":
-            return "shamed" if last_shamed == vid else "dodge"
+            return "dodge"
         if arch == "bluffer":
             return "empty_boast"
         if arch == "cautious":

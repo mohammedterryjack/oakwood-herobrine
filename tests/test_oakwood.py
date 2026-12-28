@@ -219,7 +219,7 @@ class TestChallengeWager(unittest.TestCase):
         if g.phase == "reveal":
             g.advance_night()
             if g.archetypes[target] == "free_rider":
-                self.assertEqual(g.signals[target], "shamed")
+                self.assertEqual(g.signals[target], "defensive_trap")
             hist = [v for v in g.state()["villagers"] if v["id"] == target][0]["history"]
             self.assertTrue(hist[-1]["challenged"])
             self.assertTrue(hist[-1]["challenge_won"])
@@ -269,11 +269,23 @@ class TestChallengeBalanceSimulation(unittest.TestCase):
                 lc = g.history[-1]["contributions"]
                 return cap(2), max(g.villagers, key=lambda v: lc[v])
             return cap(2), rng.choice(g.villagers)
-        if name == "smart":  # reads public history; challenges last night's 0-1 giver while giving 3
-            v, lo = cls._lowest_last(g)
-            if v is not None and lo <= 1:
-                return cap(3), v
+        if name == "smart":  # adaptive: challenges a last-night 0-1 giver, but not one challenged last night
+            if not g.history:
+                return cap(2), None
+            last = g.history[-1]
+            braced = last["challenge"]
+            cands = [v for v in g.villagers if last["contributions"][v] <= 1 and v != braced]
+            if cands:
+                return cap(3), min(cands, key=lambda v: (last["contributions"][v], g.villagers.index(v)))
             return cap(2), None
+        if name == "repeat_farmer":  # locks onto the first 0-1 giver and challenges them every night, giving 3
+            lock = None
+            for h in reversed(g.history):
+                lows = [v for v in g.villagers if h["contributions"][v] <= 1]
+                if lows:
+                    lock = min(lows, key=lambda v: h["contributions"][v])
+                    break
+            return cap(3), lock
         raise ValueError(name)
 
     def _run(self, lv, name, seeds=100):
@@ -309,6 +321,124 @@ class TestChallengeBalanceSimulation(unittest.TestCase):
             self.assertGreaterEqual(s_surv, 85, f"Lv {lv}: smart Challenge play should survive")
             self.assertGreaterEqual(s_first, 65, f"Lv {lv}: smart Challenge play should usually win 1st")
             self.assertGreater(s_first, p_first)
+            if lv >= 3:
+                f_surv, f_first, _ = self._run(lv, "repeat_farmer")
+                self.assertLessEqual(f_first, s_first - 40, f"Lv {lv}: repeat-farming one villager should get trapped")
+
+
+class TestAdaptiveChallengeCounterPlay(unittest.TestCase):
+    """Villagers react to last night's Challenge instead of letting you farm them."""
+
+    def _game(self, arch, level=4):
+        for seed in range(1, 200):
+            g = G.BeaconGame(seed=seed, level=level)
+            g.start_game()
+            for v in g.villagers:
+                if g.archetypes[v] == arch:
+                    return g, v
+        self.fail(f"no {arch}")
+
+    def _night(self, g, amount, target=None):
+        if target:
+            g.set_challenge(target)
+        rec = g.submit_contribution(amount)
+        if g.phase == "reveal":
+            g.advance_night()
+        return rec
+
+    def test_stung_free_rider_spikes_then_sneaks_back_when_ignored(self):
+        g, fr = self._game("free_rider")
+        self._night(g, 2)  # night 1, no challenge
+        rec = self._night(g, 3, fr)
+        self.assertTrue(rec["challenge_result"]["won"])
+        self.assertEqual(g.challenge_memory(fr)["stance"], "stung")
+        self.assertEqual(g.challenge_memory(fr)["times_shamed"], 1)
+        self.assertEqual(g._planned_base_contribution(fr), 2, "first sting spikes to 2")
+        self.assertEqual(g.signals[fr], "defensive_trap")
+        self._night(g, 2)  # look away for a night
+        self.assertIsNone(g.challenge_memory(fr)["stance"])
+        self.assertEqual(g._planned_base_contribution(fr), 0, "sneaks back down once ignored")
+        self.assertEqual(g.signals[fr], "dodge")
+
+    def test_free_rider_stung_twice_spikes_to_three(self):
+        g, fr = self._game("free_rider")
+        self._night(g, 2)
+        self._night(g, 3, fr)          # sting 1
+        rec = self._night(g, 3, fr)    # they give 2, you give 3, sting 2
+        self.assertTrue(rec["challenge_result"]["won"])
+        self.assertEqual(g.challenge_memory(fr)["times_shamed"], 2)
+        self.assertEqual(g._planned_base_contribution(fr), 3)
+
+    def test_repeat_challenge_on_braced_free_rider_loses_the_draw(self):
+        g, fr = self._game("free_rider")
+        self._night(g, 2)
+        self._night(g, 3, fr)
+        self._night(g, 3, fr)
+        rec = self._night(g, 3, fr)    # third straight Challenge meets the spike to 3
+        cr = rec["challenge_result"]
+        self.assertEqual(cr["them"], 3)
+        self.assertTrue(cr["draw"])
+        self.assertFalse(cr["won"])
+        self.assertLess(cr["delta"], 0)
+
+    def test_free_rider_who_beats_you_stays_sneaky(self):
+        g, fr = self._game("free_rider")
+        self._night(g, 2)
+        rec = self._night(g, 0, fr)    # challenge while giving 0: you lose
+        self.assertFalse(rec["challenge_result"]["won"])
+        if g.phase == "dusk":
+            self.assertEqual(g.challenge_memory(fr)["stance"], "beat")
+            self.assertIn(g._planned_base_contribution(fr), (0, 1))
+            self.assertEqual(g.signals[fr], "vindicated")
+
+    def test_stung_bluffer_spikes_to_three_and_cocky_bluffer_drops(self):
+        g, bl = self._game("bluffer", level=3)
+        self._night(g, 2)
+        rec = self._night(g, 3, bl)
+        if rec["challenge_result"]["won"] and g.phase == "dusk":
+            self.assertEqual(g._planned_base_contribution(bl), 3)
+            self.assertEqual(g.signals[bl], "defensive_trap")
+            self._night(g, 2)
+            self.assertLessEqual(g._planned_base_contribution(bl), 1)
+
+        g, bl = self._game("bluffer", level=3)
+        self._night(g, 2)
+        rec = self._night(g, 0, bl)
+        self.assertFalse(rec["challenge_result"]["won"])
+        if g.phase == "dusk":
+            self.assertEqual(g.challenge_memory(bl)["stance"], "beat")
+            self.assertLessEqual(g._planned_base_contribution(bl), 1)
+            self.assertEqual(g.signals[bl], "vindicated")
+
+    def test_honest_villagers_step_up_after_a_challenge(self):
+        for arch in ("cautious", "copycat", "cooperator"):
+            g, vid = self._game(arch, level=6)
+            self._night(g, 2)
+            before = g._planned_base_contribution(vid)
+            # Give 4 so the Challenge wins even against a generous villager, if affordable.
+            rec = self._night(g, min(4, g.max_player_contribution()), vid)
+            if g.phase != "dusk":
+                continue
+            stance = g.challenge_memory(vid)["stance"]
+            after = g._planned_base_contribution(vid)
+            if stance == "stung":
+                if arch == "cooperator":
+                    self.assertEqual(after, min(4, g.wallets[vid]))
+                else:
+                    self.assertGreaterEqual(after, min(3, g.wallets[vid]))
+                self.assertEqual(g.signals[vid], "shamed")
+            elif stance == "beat":
+                self.assertGreaterEqual(after, min(2, g.wallets[vid]))
+                self.assertEqual(g.signals[vid], "vindicated")
+            self.assertGreaterEqual(before, 0)
+
+    def test_post_challenge_voices_exist_for_every_villager(self):
+        for vid in G.ALL_VILLAGERS:
+            for tag in ("defensive_trap", "vindicated"):
+                self.assertIn(tag, llm.SIGNAL_INSTRUCTIONS)
+                self.assertGreaterEqual(len(llm.FALLBACK_PLEDGES[vid][tag]), 2)
+                for line in llm.FALLBACK_PLEDGES[vid][tag]:
+                    self.assertEqual(llm.valid_pledge(vid, line), line)
 
 
 class TestLLMAirtightLayer(unittest.TestCase):

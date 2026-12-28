@@ -40,6 +40,8 @@ SIGNAL_INSTRUCTIONS = {
     "dodge": "Make a slippery, evasive excuse to avoid committing Emeralds tonight.",
     "nervous": "Sound spooked by freeloaders or the creeping fog; hesitate about risking Emeralds.",
     "shamed": "Grumble awkwardly after losing a Challenge last night, promising to chip in a bit.",
+    "defensive_trap": "Sound defensive and oddly generous after losing a Challenge last night, as if daring anyone to test you again.",
+    "vindicated": "Sound smug and vindicated after winning a Challenge last night, brushing off any doubt.",
 }
 
 FALLBACK_PLEDGES = {
@@ -72,6 +74,14 @@ FALLBACK_PLEDGES = {
             "Hrmm. Fine, fine—after last night's fuss, I will toss a little in.",
             "Hrmm... alright, stop staring at my ledger. I will chip in something.",
         ],
+        "defensive_trap": [
+            "Hrmm. My ledger remembers last night's Challenge—watch me give properly.",
+            "Hrmm, accuse me again if you dare; my pouch is open tonight.",
+        ],
+        "vindicated": [
+            "Hrmm. Last night's Challenge proved my ledger honest; I carry on.",
+            "Hrmm, I won that Challenge, so my word stands tonight.",
+        ],
     },
     "otto": {
         "pledge_high": [
@@ -101,6 +111,14 @@ FALLBACK_PLEDGES = {
         "shamed": [
             "Alright, alright! Stop glaring at my llama—I will toss a bit in!",
             "Fine! You caught me—I will spare a little from my trade pouch.",
+        ],
+        "defensive_trap": [
+            "You challenged me? Fine, my llama and I will show real generosity!",
+            "Try that Challenge again—my trade pouch is surprisingly full tonight!",
+        ],
+        "vindicated": [
+            "Ha! My llama and I beat that Challenge—no doubts about us!",
+            "Told you I was honest! That Challenge proved it, friend.",
         ],
     },
     "witch": {
@@ -132,6 +150,14 @@ FALLBACK_PLEDGES = {
             "Hmph! Caught by the council... fine, I will spare a small pinch.",
             "Very well, stop pointing fingers—I will toss a little into the fire.",
         ],
+        "defensive_trap": [
+            "Challenge me, will you? My brew runs generous tonight—test me again.",
+            "Last night's Challenge stung; tonight my cauldron pays handsomely.",
+        ],
+        "vindicated": [
+            "My brew told the truth—that Challenge only proved me right.",
+            "Vindicated by the Challenge; I keep my steady measure tonight.",
+        ],
     },
     "grim": {
         "pledge_high": [
@@ -161,6 +187,14 @@ FALLBACK_PLEDGES = {
         "shamed": [
             "Tch. You won that Challenge—fine, I will toss a little in tonight.",
             "Save the lecture. I will chip in something and we call it even.",
+        ],
+        "defensive_trap": [
+            "Lost that Challenge. Fine—come test me again and see what I pay.",
+            "You caught me once. Tonight I pay heavy; try me again.",
+        ],
+        "vindicated": [
+            "I beat your Challenge. Doubt me again and pay for it.",
+            "That Challenge settled nothing against me. I stay my course.",
         ],
     },
     "golem": {
@@ -192,6 +226,14 @@ FALLBACK_PLEDGES = {
             "You spoke true last night. I will add a little to the flame.",
             "Fair rebuke. My heavy hand will spare a small offering tonight.",
         ],
+        "defensive_trap": [
+            "Your Challenge struck stone. Tonight I give firmly; test me again.",
+            "I remember the Challenge. My offering is heavy tonight.",
+        ],
+        "vindicated": [
+            "The Challenge proved my loyalty. I stand firm tonight.",
+            "Stone does not bend to doubt. I won, and I hold steady.",
+        ],
     },
     "piglin": {
         "pledge_high": [
@@ -222,6 +264,14 @@ FALLBACK_PLEDGES = {
             "Grr... sharp eyes on you. Fine, I will toss a scrap in.",
             "Alright, alright, keep your axe down—I will spare a little tonight.",
         ],
+        "defensive_trap": [
+            "Grr, that Challenge cost me! Tonight my shiny pile is big—try again!",
+            "You won once. Come bargain again; I am paying heavy tonight!",
+        ],
+        "vindicated": [
+            "Hah! I won that Challenge—my treasure stays proud tonight!",
+            "Told you my bargain was fair! Challenge me again, I dare you!",
+        ],
     },
     "warden": {
         "pledge_high": [
@@ -251,6 +301,14 @@ FALLBACK_PLEDGES = {
         "shamed": [
             "Hrrr... you sensed my silence. Fine, I will drop a little in.",
             "Your Challenge echoed loud. I will spare a small tribute tonight.",
+        ],
+        "defensive_trap": [
+            "Your Challenge echoed... tonight I answer with a heavier tribute.",
+            "Listen again if you dare; my offering is deep tonight.",
+        ],
+        "vindicated": [
+            "Your Challenge faded. I heard it fail, and I remain.",
+            "The dark remembers your lost Challenge. I am unmoved.",
         ],
     },
 }
