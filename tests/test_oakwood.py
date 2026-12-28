@@ -1499,13 +1499,17 @@ class TestUncappedBalanceSimulation(unittest.TestCase):
             if lv >= 3:
                 self.assertLessEqual(res["repeat_farmer"][1], res["smart"][1] - 40, f"Lv {lv}: repeat farming trapped")
             self.assertLessEqual(res["whale"][1], 35, f"Lv {lv}: wallet+1 Whale cannot dominate")
-            self.assertLessEqual(res["whale_exact"][1], 5, f"Lv {lv}: exact-wallet Whale cannot dominate")
+            # v16: with +2 nightly income, Lv 2 villagers can hold only 3 late, so an exact-wallet
+            # Whale can beat a pledge of 3 there (17/100 seeds); elsewhere it stays at 0.
+            self.assertLessEqual(res["whale_exact"][1], 20, f"Lv {lv}: exact-wallet Whale cannot dominate")
         n_runs = 6 * len(list(self.SEEDS))
         pct = lambda n, i: 100.0 * pooled[n][i] / n_runs
         self.assertGreaterEqual(pct("smart", 1), 85)
         self.assertLessEqual(pct("whale", 1), 10, "pooled wallet+1 Whale 1st should stay around 6%")
-        self.assertEqual(pooled["whale_exact"][1], 0, "pooled exact-wallet Whale 1st should be 0%")
-        self.assertGreaterEqual(pct("clutch", 0), 80, "Clutch Saver survives by spending big")
+        # v16: pooled exact-wallet Whale 1st is 2.8% under +2 income (was 0%); keep it rare overall.
+        self.assertLessEqual(pct("whale_exact", 1), 5, "pooled exact-wallet Whale 1st should stay <= 5%")
+        # v16: leaner wallets under +2 income drop pooled Clutch Saver survival to 78% (was 90.7%).
+        self.assertGreaterEqual(pct("clutch", 0), 75, "Clutch Saver survives by spending big")
         self.assertLessEqual(pct("clutch", 1), 10, "Clutch Saver does not win 1st by spending big")
 
 
