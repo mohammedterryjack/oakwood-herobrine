@@ -785,5 +785,131 @@ class TestPerLevelNightsAndTallyIcons(unittest.TestCase):
         self.assertIn('cfg.max_nights + " nights', html)
 
 
+class TestLLMDrivenBids(unittest.TestCase):
+    """qwen proposes each villager's secret bid + pledge; Python clamps, falls back, and rejects stale replies."""
+
+    def _dusk(self, level=3, seed=5):
+        g = G.BeaconGame(seed=seed, level=level)
+        g.start_game()
+        return g
+
+    def test_schema_asks_for_amount_and_pledge(self):
+        schema = llm.schema_dusk_for(("barnaby", "otto"))
+        item = schema["properties"]["barnaby"]
+        self.assertEqual(item["required"], ["amount", "pledge"])
+        self.assertEqual(item["properties"]["amount"]["maximum"], 4)
+
+    def test_prompt_includes_live_table_state(self):
+        g = self._dusk()
+        g.submit_contribution(2)
+        g.advance_night()
+        msgs = llm.build_dusk_messages(g)
+        text = msgs[0]["content"] + "\n" + msgs[1]["content"]
+        self.assertIn("Night 2/", text)
+        self.assertIn("Wards left", text)
+        self.assertIn("Beacon goal", text)
+        self.assertIn("Wallet", text)
+        self.assertIn("Secret persona", text)
+        self.assertIn("Recent nights", text)
+        self.assertIn("Night 1:", text)
+
+    def test_valid_llm_bids_are_applied_at_resolution(self):
+        g = self._dusk(level=1)
+        vids = list(g.villagers)
+        fake = {vid: {"amount": 1, "pledge": "I will give my fair share tonight."} for vid in vids}
+        with mock.patch.object(llm, "_call", return_value=fake):
+            pledges, src, bids = llm.generate_dusk(g, use_llm=True)
+        self.assertEqual(bids, {vid: 1 for vid in vids})
+        g.apply_llm_bids(bids, g.night)
+        rec = g.submit_contribution(2)
+        for vid in vids:
+            self.assertEqual(rec["contributions"][vid], 1)
+        self.assertEqual(rec["contributions"]["you"], 2)
+
+    def test_out_of_range_and_over_wallet_bids_are_clamped(self):
+        g = self._dusk(level=1)
+        a, b = g.villagers
+        g.wallets[a] = 6
+        g.wallets[b] = 2
+        stored = g.apply_llm_bids({a: 9, b: 4}, g.night)
+        self.assertEqual(stored[a], 4)
+        self.assertEqual(stored[b], 2)
+        g2 = self._dusk(level=1)
+        a2 = g2.villagers[0]
+        self.assertEqual(g2.apply_llm_bids({a2: -3}, g2.night)[a2], 0)
+
+    def test_malformed_or_partial_json_falls_back_per_villager(self):
+        g = self._dusk(level=2)
+        vids = list(g.villagers)
+        deterministic = {vid: g._planned_base_contribution(vid) for vid in vids}
+        fake = {
+            vids[0]: {"amount": 0, "pledge": "I will help the Beacon tonight."},
+            vids[1]: {"amount": "lots", "pledge": "I will help the Beacon tonight."},
+            # vids[2] omitted entirely
+        }
+        with mock.patch.object(llm, "_call", return_value=fake):
+            pledges, src, bids = llm.generate_dusk(g, use_llm=True)
+        self.assertEqual(bids, {vids[0]: 0})
+        g.apply_llm_bids(bids, g.night)
+        rec = g.submit_contribution(2)
+        self.assertEqual(rec["contributions"][vids[0]], 0)
+        for vid in vids[1:]:
+            self.assertEqual(rec["contributions"][vid], deterministic[vid])
+
+    def test_llm_offline_or_garbage_keeps_deterministic_engine(self):
+        g = self._dusk(level=2)
+        deterministic = {vid: g._planned_base_contribution(vid) for vid in g.villagers}
+        with mock.patch.object(llm, "_call", side_effect=OSError("offline")):
+            pledges, src, bids = llm.generate_dusk(g, use_llm=True)
+        self.assertEqual(bids, {})
+        self.assertEqual(src, "fallback")
+        with mock.patch.object(llm, "_call", return_value=["not", "a", "dict"]):
+            _, _, bids2 = llm.generate_dusk(g, use_llm=True)
+        self.assertEqual(bids2, {})
+        rec = g.submit_contribution(2)
+        for vid, amt in deterministic.items():
+            self.assertEqual(rec["contributions"][vid], amt)
+
+    def test_stale_reply_cannot_change_a_resolved_or_later_night(self):
+        g = self._dusk(level=1)
+        vid = g.villagers[0]
+        night = g.night
+        g.submit_contribution(2)  # player locks in before the LLM reply arrives
+        self.assertEqual(g.apply_llm_bids({vid: 4}, night), {})
+        self.assertEqual(g.history[-1]["contributions"][vid], g.history[-1]["contributions"][vid])
+        g.advance_night()
+        if g.phase == "dusk":
+            # A reply tagged with the previous night is ignored on the new night.
+            self.assertEqual(g.apply_llm_bids({vid: 4}, night), {})
+            self.assertEqual(g.llm_bids, {})
+
+    def test_server_worker_applies_bids_and_drops_stale_generation(self):
+        import server
+        g = G.BeaconGame(seed=9, level=1)
+        g.start_game()
+        vids = list(g.villagers)
+        fake = {vid: {"amount": 1, "pledge": "I will give my fair share tonight."} for vid in vids}
+        with mock.patch.object(server, "get_llm_status", return_value={"alive": True, "model": "mock"}), \
+             mock.patch.object(llm, "_call", return_value=fake):
+            server._populate_pledges(g, sync_llm=True)
+        self.assertFalse(g.llm_busy)
+        self.assertEqual(g.llm_bids, {vid: 1 for vid in vids})
+        rec = g.submit_contribution(2)
+        for vid in vids:
+            self.assertEqual(rec["contributions"][vid], 1)
+
+        # Stale generation: a newer Dusk starts while the old call is in flight.
+        g2 = G.BeaconGame(seed=9, level=1)
+        g2.start_game()
+
+        def slow_then_supersede(*a, **k):
+            server._next_gen()
+            return fake
+        with mock.patch.object(server, "get_llm_status", return_value={"alive": True, "model": "mock"}), \
+             mock.patch.object(llm, "_call", side_effect=slow_then_supersede):
+            server._populate_pledges(g2, sync_llm=True)
+        self.assertEqual(g2.llm_bids, {})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -515,6 +515,151 @@ def build_pledge_messages(game):
     return [{"role": "system", "content": sysmsg}, {"role": "user", "content": usermsg}]
 
 
+ARCHETYPE_PLAY = {
+    "cooperator": "Cooperator: loyal to the Beacon, usually gives 2-3, more when a Ward is down.",
+    "copycat": "Conditional Cooperator: mirrors what the group gave last night.",
+    "cautious": "Cautious: gives 2-3 when things feel safe, holds back after freeloading or a cracked Ward.",
+    "bluffer": "Bluffer: boasts about carrying Oakwood but secretly gives 0-1.",
+    "free_rider": "Free-Rider: gives 0-1 and keeps the Emeralds; after losing a Challenge may give 2-3 once to bait a repeat Challenge.",
+}
+
+
+def schema_dusk_for(villagers):
+    """Strict JSON schema: each villager returns {amount, pledge} from the same response."""
+    return {
+        "type": "object",
+        "properties": {
+            vid: {
+                "type": "object",
+                "properties": {
+                    "amount": {"type": "integer", "minimum": 0, "maximum": 4},
+                    "pledge": {"type": "string"},
+                },
+                "required": ["amount", "pledge"],
+                "additionalProperties": False,
+            }
+            for vid in villagers
+        },
+        "required": list(villagers),
+        "additionalProperties": False,
+    }
+
+
+def _history_lines(game):
+    names = {G.PLAYER_ID: G.AVATAR_META[game.avatar]["name"]}
+    for vid in game.villagers:
+        names[vid] = G.VILLAGER_META[vid]["name"]
+    lines = []
+    for h in game.history[-3:]:
+        gave = ", ".join(f"{names.get(pid, pid)} {amt}" for pid, amt in h["contributions"].items())
+        ch = ""
+        if h.get("challenge") and h.get("challenge_result"):
+            cr = h["challenge_result"]
+            ch = f"; {names.get(G.PLAYER_ID)} Challenged {names.get(h['challenge'], h['challenge'])} and " + (
+                "won" if cr.get("won") else "lost"
+            )
+        outcome = "Beacon held" if h["passed"] else "Ward cracked"
+        lines.append(f"Night {h['night']}: {gave}; total {h['total']}/{h['threshold']} {outcome}{ch}")
+    return lines
+
+
+def build_dusk_messages(game):
+    """One compact batched prompt: live table state -> each villager's secret bid + spoken pledge."""
+    vids = game.villagers
+    player_name = G.AVATAR_META[game.avatar]["name"]
+    head = (
+        f"Lv {game.level} Night {game.night}/{game.max_nights}. Wards left: {game.wards}/{G.INITIAL_WARDS}. "
+        f"Beacon goal: {game.threshold} Emeralds. {player_name} (the human) has {game.wallets[G.PLAYER_ID]} Emeralds."
+    )
+    rows = []
+    for vid in vids:
+        mem = game.challenge_memory(vid)
+        arch = game.archetypes[vid]
+        stance = {"stung": "lost a Challenge last night", "beat": "won a Challenge last night"}.get(mem["stance"], "not Challenged last night")
+        rows.append(
+            f"- {vid}: {PERSONAS[vid]}. Secret persona: {ARCHETYPE_PLAY.get(arch, arch)} "
+            f"Wallet {game.wallets[vid]}. Challenged {mem['times_challenged']}x, caught {mem['times_shamed']}x; {stance}."
+        )
+    hist = _history_lines(game)
+    hist_txt = "\n".join(hist) if hist else "No nights played yet."
+    keys_txt = ", ".join(vids)
+    sysmsg = (
+        f"You play {len(vids)} council members in Oakwood, a Minecraft-style village keeping a Torch Beacon lit "
+        "against the fog. For EACH member decide tonight's secret bid and say their Dusk pledge. "
+        "The bid is an integer 0 to 4 Emeralds, never more than that member's wallet, chosen in character "
+        "from their secret persona, wallet, Wards left, the Beacon goal and the recent history. "
+        "The pledge is 1 crisp first-person sentence, max 12 words, no numbers, in that character's voice; "
+        "it may promise honestly or bluff. Never reveal the secret persona, your own name, or JSON words. "
+        f"Return a JSON object with keys: {keys_txt}. "
+        "Each value is {\"amount\": <int 0..4>, \"pledge\": \"<line>\"}."
+    )
+    usermsg = head + "\nCouncil tonight:\n" + "\n".join(rows) + "\nRecent nights:\n" + hist_txt
+    return [{"role": "system", "content": sysmsg}, {"role": "user", "content": usermsg}]
+
+
+def _coerce_amount(value):
+    """Return an int bid from an LLM value, or None if malformed."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    if isinstance(value, str) and re.fullmatch(r"\s*-?\d+\s*", value):
+        return int(value)
+    return None
+
+
+def generate_dusk(game, use_llm=True):
+    """One batched LLM call for every villager's secret bid AND spoken pledge.
+
+    Returns (pledges, source, bids). bids maps vid -> int (unclamped here; the game
+    clamps to wallet bounds) and omits villagers whose amount was missing/malformed,
+    so the game falls back to its deterministic engine for them.
+    """
+    vids = game.villagers
+    fallbacks = {
+        vid: fallback_pledge(vid, game.signals.get(vid, "pledge_steady"), game.seed, game.night)
+        for vid in vids
+    }
+    if not use_llm:
+        return fallbacks, "fallback", {}
+    try:
+        msgs = build_dusk_messages(game)
+        max_tok = min(520, 64 * len(vids) + 48)
+        parsed = _call(msgs, schema_dusk_for(vids), max_tokens=max_tok, temperature=0.6, timeout=25)
+    except Exception:
+        return fallbacks, "fallback", {}
+    if not isinstance(parsed, dict):
+        return fallbacks, "fallback", {}
+
+    pledges, bids = {}, {}
+    llm_hits = 0
+    for vid in vids:
+        entry = parsed.get(vid)
+        text = ""
+        if isinstance(entry, dict):
+            text = entry.get("pledge", "")
+            amt = _coerce_amount(entry.get("amount"))
+            if amt is not None:
+                bids[vid] = amt
+        elif isinstance(entry, str):
+            text = entry  # old pledge-only shape: keep the line, bid falls back
+        valid = valid_pledge(vid, text)
+        if valid:
+            pledges[vid] = valid
+            llm_hits += 1
+        else:
+            pledges[vid] = fallbacks[vid]
+    if llm_hits == len(vids):
+        src = "llm"
+    elif llm_hits > 0:
+        src = "mixed"
+    else:
+        src = "fallback"
+    return pledges, src, bids
+
+
 def generate_pledges(game, use_llm=True):
     """Generate all active Dusk Pledges in 1 batched LLM call, with guaranteed fallback."""
     vids = game.villagers

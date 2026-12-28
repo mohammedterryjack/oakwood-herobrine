@@ -76,10 +76,13 @@ def llm_monitor():
 
 
 def _populate_pledges(game_obj, sync_llm=False):
-    """Set instant fallback pledges, then upgrade asynchronously via local LLM if alive."""
+    """Dusk: instant fallback pledges + deterministic bids, then one batched LLM call
+    that proposes each villager's secret bid AND spoken pledge. Python stays referee."""
     fb, _ = llm.generate_pledges(game_obj, use_llm=False)
     gen = _next_gen()
     with game_obj.lock:
+        night = game_obj.night
+        game_obj.begin_dusk_bids()
         game_obj.pledges = fb
         game_obj.pledge_source = "fallback"
         alive = get_llm_status()["alive"]
@@ -90,17 +93,19 @@ def _populate_pledges(game_obj, sync_llm=False):
 
     def _worker():
         try:
-            pledges, src = llm.generate_pledges(game_obj, use_llm=True)
+            pledges, src, bids = llm.generate_dusk(game_obj, use_llm=True)
             with game_obj.lock:
-                if _current_gen() == gen and game_obj.phase == "dusk":
+                if _current_gen() == gen and game_obj.phase == "dusk" and game_obj.night == night:
                     game_obj.pledges = pledges
                     game_obj.pledge_source = src
-                    game_obj.llm_busy = False
-                    game_obj.updated_at = time.time()
+                    game_obj.apply_llm_bids(bids, night)
         except Exception:
+            pass
+        finally:
             with game_obj.lock:
                 if _current_gen() == gen:
                     game_obj.llm_busy = False
+                    game_obj.updated_at = time.time()
 
     if sync_llm:
         _worker()

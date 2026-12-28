@@ -227,6 +227,11 @@ class BeaconGame:
             self.llm_busy = False
             self.updated_at = time.time()
 
+            # LLM-proposed secret bids for the pending night (vid -> clamped amount).
+            self.llm_bids = {}
+            self.llm_bid_night = None
+            self.bid_sources = {}
+
             self._compute_signals()
 
     def set_avatar(self, avatar):
@@ -272,6 +277,43 @@ class BeaconGame:
             "times_challenged": times_challenged,
             "times_shamed": times_shamed,
         }
+
+    def begin_dusk_bids(self):
+        """Clear any LLM bids so tonight starts from the deterministic engine."""
+        with self.lock:
+            self.llm_bids = {}
+            self.llm_bid_night = None
+            self.bid_sources = {}
+
+    def apply_llm_bids(self, bids, night):
+        """Store LLM-proposed bids for `night`, clamped to 0..min(4, wallet).
+
+        Ignored unless the game is still in that night's Dusk, so a late reply can
+        never change a night that was already resolved. Returns the stored bids.
+        """
+        with self.lock:
+            if self.phase != "dusk" or night != self.night or not isinstance(bids, dict):
+                return {}
+            stored = {}
+            for vid in self.villagers:
+                if vid not in bids:
+                    continue
+                amt = bids[vid]
+                if isinstance(amt, bool) or not isinstance(amt, int):
+                    continue
+                stored[vid] = max(0, min(MAX_CONTRIBUTION, self.wallets[vid], amt))
+            self.llm_bids = stored
+            self.llm_bid_night = night
+            self.bid_sources = {
+                vid: ("llm" if vid in stored else "fallback") for vid in self.villagers
+            }
+            return dict(stored)
+
+    def _villager_amount(self, vid):
+        """Tonight's contribution for villager `vid`: the LLM bid if locked in, else deterministic."""
+        if self.llm_bid_night == self.night and vid in self.llm_bids:
+            return max(0, min(MAX_CONTRIBUTION, self.wallets[vid], self.llm_bids[vid]))
+        return self._planned_base_contribution(vid)
 
     def _planned_base_contribution(self, vid):
         """Deterministic contribution for villager `vid` tonight.
@@ -446,7 +488,7 @@ class BeaconGame:
             # 1) Everyone pays their own secret contribution into the Beacon.
             contributions = {PLAYER_ID: amount}
             for vid in self.villagers:
-                contributions[vid] = self._planned_base_contribution(vid)
+                contributions[vid] = self._villager_amount(vid)
             for pid in self.all_players:
                 self.wallets[pid] -= contributions[pid]
                 self.total_contributed[pid] += contributions[pid]

@@ -2,7 +2,7 @@
 
 # Oakwood: Keep the Beacon Lit
 
-**A social deduction game about Emeralds, liars, and one very nervous village Beacon. It runs entirely on a Jetson Orin Nano Super, with Qwen2.5-3B talking for the villagers on the GPU.**
+**A social deduction game about Emeralds, liars, and one very nervous village Beacon. It runs entirely on a Jetson Orin Nano Super, with Qwen2.5-3B playing the villagers on the GPU: it picks their secret Emerald bids and their Dusk bluffs.**
 
 Pick Steve or Alex, listen to what everyone *says* they'll give, figure out who's full of it, and try to finish every night richer than the freeloaders. Win, and the next level opens, all the way up to The Warden.
 
@@ -77,7 +77,9 @@ Could the villagers talk without an LLM? Sure. Write a few template lines per mo
 
 So the villagers are voiced by **Qwen2.5-3B-Instruct (Q4_K_M)** running locally on the **Jetson Orin Nano Super** GPU through `llama.cpp`, inside one Docker container managed by **AdmiralOS**. No cloud, no API keys, no internet needed. Every night the lines come out a bit different, in each character's own voice, and they react to what just happened, including getting caught in a Challenge or winning one.
 
-The split matters though. Python runs the whole game: every Emerald, pledge amount, Ward, Challenge payout and rank is decided by plain deterministic code. The model only gets a mood tag from Python and turns it into a sentence. It never picks a number. If it says something weird, or isn't running at all, the line is thrown out and a hand-written fallback is used instead, so a bad generation can't break the rules. Replies are checked against a JSON schema and the real numbers.
+Now the model actually plays. Every Dusk, Python hands `qwen2.5-3b` the live table in one batched GPU call: each villager's secret persona, everyone's wallet, the Wards left, the Beacon goal, Night X/Y, the last few nights of contributions, and who got Challenged or caught. The model answers with strict JSON, and for each villager it returns both a secret bid `{amount, pledge}` and the line they say out loud. So the bluff comes from the same decision as the bid: a Free-Rider can promise the moon and quietly put in 0, and you have to read it.
+
+Python stays the referee. Every bid is clamped to 0–4 and to what that villager actually has in their wallet. If `llama-server` is offline, slow, or sends junk or skips someone, that villager falls back to Python's deterministic strategy, so the game is always playable and never breaks. A late reply can't rewrite a night you already locked in. Python still settles every Ward, bonus, Challenge payout and rank.
 
 While the model is thinking, villagers show an animated `Thinking…` badge, which beats staring at "...".
 
@@ -155,7 +157,7 @@ Earlier balance tweak: when the Challenge replaced the old Call Out, it stopped 
 
 ## How it fits together
 
-AdmiralOS runs one `linux/arm64` Docker container on the Jetson. Inside it, a Python standard-library `ThreadingHTTPServer` runs the game, serves the voxel portraits, and asks the local `llama-server` (Qwen2.5-3B on CUDA) for the villagers' lines.
+AdmiralOS runs one `linux/arm64` Docker container on the Jetson. Inside it, a Python standard-library `ThreadingHTTPServer` runs the game, serves the voxel portraits, and asks the local `llama-server` (Qwen2.5-3B on CUDA) for the villagers' bids and lines.
 
 <p align="center">
   <img src="docs/architecture.svg" alt="Oakwood architecture: AdmiralOS deploys the linux/arm64 container running the Python HTTP server, local llama.cpp CUDA server, and Pillow sprite renderer, serving the Beacon Council web UI" width="880">
@@ -229,7 +231,7 @@ Standard library plus Pillow. No LLM or GPU needed.
 ├── app/
 │   ├── server.py          HTTP server, async LLM calls, sprite endpoint, /health
 │   ├── game.py            6-level Public Goods engine, Challenge wager, adaptive villager reactions
-│   ├── llm.py             Local llama-server client for pledges, reactions, and the debrief
+│   ├── llm.py             Local llama-server client for Dusk bids + pledges, reactions, and the debrief
 │   ├── sprites.py         Pixel-art fallback portraits and Herobrine silhouette
 │   └── static/            UI (Steve/Alex picker, unlockable Lv 1 to 6, Thinking…), voxel art, soundtrack and SFX
 ├── docs/
