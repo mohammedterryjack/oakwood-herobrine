@@ -30,22 +30,27 @@ VILLAGER_META = {
 
 ALL_VILLAGERS = tuple(VILLAGER_META.keys())
 
+EMERALDS_PER_BEACON = 3
+
 # Granular 6-level progression ladder (+1 AI player per level, zero repeated types).
+# Every Beacon always requires EMERALDS_PER_BEACON (3) Emeralds; higher levels add more Beacons and nights.
 LEVEL_CONFIGS = {
     1: {
         "level": 1,
         "title": "Village Gate",
         "villagers": ("barnaby", "otto"),
         "archetypes": ("cooperator", "free_rider"),
-        "threshold": 5,
-        "max_nights": 3,
+        "beacons": 2,
+        "threshold": 2 * EMERALDS_PER_BEACON,
+        "max_nights": 4,
     },
     2: {
         "level": 2,
         "title": "Potion Watch",
         "villagers": ("barnaby", "otto", "witch"),
         "archetypes": ("cooperator", "copycat", "free_rider"),
-        "threshold": 8,
+        "beacons": 3,
+        "threshold": 3 * EMERALDS_PER_BEACON,
         "max_nights": 4,
     },
     3: {
@@ -53,7 +58,8 @@ LEVEL_CONFIGS = {
         "title": "Raider Council",
         "villagers": ("barnaby", "otto", "witch", "grim"),
         "archetypes": ("cooperator", "copycat", "bluffer", "free_rider"),
-        "threshold": 9,
+        "beacons": 3,
+        "threshold": 3 * EMERALDS_PER_BEACON,
         "max_nights": 5,
     },
     4: {
@@ -61,7 +67,8 @@ LEVEL_CONFIGS = {
         "title": "Iron Bastion",
         "villagers": ("barnaby", "otto", "witch", "grim", "golem"),
         "archetypes": ("cooperator", "copycat", "cautious", "bluffer", "free_rider"),
-        "threshold": 10,
+        "beacons": 3,
+        "threshold": 3 * EMERALDS_PER_BEACON,
         "max_nights": 6,
     },
     5: {
@@ -69,7 +76,8 @@ LEVEL_CONFIGS = {
         "title": "Nether Pact",
         "villagers": ("barnaby", "otto", "witch", "grim", "golem", "piglin"),
         "archetypes": ("cooperator", "copycat", "copycat", "cautious", "bluffer", "free_rider"),
-        "threshold": 12,
+        "beacons": 4,
+        "threshold": 4 * EMERALDS_PER_BEACON,
         "max_nights": 7,
     },
     6: {
@@ -77,7 +85,8 @@ LEVEL_CONFIGS = {
         "title": "Deep Dark",
         "villagers": ("barnaby", "otto", "witch", "grim", "golem", "piglin", "warden"),
         "archetypes": ("cooperator", "cooperator", "copycat", "copycat", "cautious", "bluffer", "free_rider"),
-        "threshold": 15,
+        "beacons": 5,
+        "threshold": 5 * EMERALDS_PER_BEACON,
         "max_nights": 8,
     },
 }
@@ -159,6 +168,8 @@ def level_catalog():
             "level": lv,
             "title": cfg["title"],
             "players": 1 + len(cfg["villagers"]),
+            "beacons": cfg["beacons"],
+            "emeralds_per_beacon": EMERALDS_PER_BEACON,
             "threshold": cfg["threshold"],
             "max_nights": cfg["max_nights"],
             "villagers": [
@@ -189,8 +200,10 @@ class BeaconGame:
             self.level_title = cfg["title"]
             self.villagers = cfg["villagers"]
             self.all_players = (PLAYER_ID,) + self.villagers
-            self.base_threshold = cfg["threshold"]
-            self.threshold = cfg["threshold"]
+            self.base_beacons = cfg["beacons"]
+            self.beacons = cfg["beacons"]
+            self.base_threshold = self.base_beacons * EMERALDS_PER_BEACON
+            self.threshold = self.beacons * EMERALDS_PER_BEACON
             self.max_nights = cfg["max_nights"]
             # Herobrine's massacre: villagers taken when the first Ward cracks.
             self.alive = {vid: True for vid in self.villagers}
@@ -247,10 +260,15 @@ class BeaconGame:
     def alive_player_ids(self):
         return (PLAYER_ID,) + self.alive_villagers
 
+    @property
+    def broken_beacons(self):
+        return max(0, self.base_beacons - self.beacons)
+
     def _massacre(self):
         """Ward 1 cracked: Herobrine takes half the living AI villagers at random (seeded).
 
-        The player is never taken. The Beacon goal then scales down to the survivors.
+        The player is never taken. Active Beacons scale down in whole Beacons (each 3 Emeralds)
+        so at least one Beacon shatters visibly whenever the level starts with >1 Beacon.
         """
         alive = list(self.alive_villagers)
         k = max(1, len(alive) // 2)
@@ -263,7 +281,11 @@ class BeaconGame:
             self.casualties.append(vid)
         starting = len(self.all_players)
         survivors = len(self.alive_player_ids())
-        self.threshold = max(2, int(round(self.base_threshold * survivors / float(starting))))
+        new_beacons = max(1, int(round(self.base_beacons * survivors / float(starting))))
+        if self.base_beacons > 1 and new_beacons >= self.base_beacons:
+            new_beacons = self.base_beacons - 1
+        self.beacons = new_beacons
+        self.threshold = self.beacons * EMERALDS_PER_BEACON
         if self.pending_challenge in victims:
             self.pending_challenge = None
         return victims
@@ -583,6 +605,8 @@ class BeaconGame:
                 ward_cracked = True
             killed_this_night = []
             threshold_before = self.threshold
+            beacons_before = self.beacons
+            broken_beacons_before = self.broken_beacons
             if ward_cracked and wards_before == INITIAL_WARDS and self.wards == 1:
                 killed_this_night = self._massacre()
 
@@ -594,6 +618,13 @@ class BeaconGame:
                 "shamed": shamed,
                 "total": total,
                 "threshold": threshold_before,
+                "beacons": beacons_before,
+                "beacons_before": beacons_before,
+                "beacons_after": self.beacons,
+                "base_beacons": self.base_beacons,
+                "broken_beacons": self.broken_beacons,
+                "broken_beacons_before": broken_beacons_before,
+                "emeralds_per_beacon": EMERALDS_PER_BEACON,
                 "passed": passed,
                 "bonus": bonus,
                 "ward_cracked": ward_cracked,
@@ -786,6 +817,10 @@ class BeaconGame:
                 "max_nights": self.max_nights,
                 "wards": self.wards,
                 "max_wards": INITIAL_WARDS,
+                "emeralds_per_beacon": EMERALDS_PER_BEACON,
+                "base_beacons": self.base_beacons,
+                "beacons": self.beacons,
+                "broken_beacons": self.broken_beacons,
                 "threshold": self.threshold,
                 "base_threshold": self.base_threshold,
                 "casualties": list(self.casualties),

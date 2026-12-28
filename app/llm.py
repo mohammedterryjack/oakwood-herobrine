@@ -473,10 +473,13 @@ def build_pledge_messages(game):
     """Build 1 compact batched prompt for all active villagers' Dusk Pledges."""
     last = game.history[-1] if game.history else None
     vids = getattr(game, "alive_villagers", game.villagers)
+    beacons = getattr(game, "beacons", max(1, game.threshold // G.EMERALDS_PER_BEACON))
+    broken = getattr(game, "broken_beacons", 0)
+    broken_txt = f" ({broken} Beacon{'s' if broken != 1 else ''} shattered when the Ward cracked.)" if broken else ""
     if last is None:
         context = (
             f"Lv {game.level} Night 1/{game.max_nights}. Wards: {game.wards}/{G.INITIAL_WARDS}. "
-            f"Everyone starts with 3 Emeralds. Beacon needs {game.threshold}."
+            f"Everyone starts with 3 Emeralds. {beacons} Beacons × {G.EMERALDS_PER_BEACON} = {game.threshold} Emeralds needed."
         )
     else:
         player_name = G.AVATAR_META[game.avatar]["name"]
@@ -493,7 +496,8 @@ def build_pledge_messages(game):
         )
         context = (
             f"Lv {game.level} Night {game.night}/{game.max_nights}. Wards: {game.wards}/{G.INITIAL_WARDS}. "
-            f"Last night total: {last['total']}/{game.threshold}.{ward_txt}{zero_txt}"
+            f"Active Beacons: {beacons} × {G.EMERALDS_PER_BEACON} = {game.threshold} Emeralds.{broken_txt} "
+            f"Last night total: {last['total']}/{last['threshold']}.{ward_txt}{zero_txt}"
         )
 
     lines = []
@@ -568,9 +572,13 @@ def build_dusk_messages(game):
     """One compact batched prompt: live table state -> each villager's secret bid + spoken pledge."""
     vids = getattr(game, "alive_villagers", game.villagers)
     player_name = G.AVATAR_META[game.avatar]["name"]
+    beacons = getattr(game, "beacons", max(1, game.threshold // G.EMERALDS_PER_BEACON))
+    broken = getattr(game, "broken_beacons", 0)
+    broken_note = f" ({broken} shattered)" if broken else ""
     head = (
         f"Lv {game.level} Night {game.night}/{game.max_nights}. Wards left: {game.wards}/{G.INITIAL_WARDS}. "
-        f"Beacon goal: {game.threshold} Emeralds. {player_name} (the human) has {game.wallets[G.PLAYER_ID]} Emeralds."
+        f"Active Beacons: {beacons} × {G.EMERALDS_PER_BEACON} = {game.threshold} Emeralds{broken_note}. "
+        f"{player_name} (the human) has {game.wallets[G.PLAYER_ID]} Emeralds."
     )
     rows = []
     for vid in vids:
@@ -976,11 +984,14 @@ def generate_reveal_reaction(game, record, use_llm=True):
         return fb
 
     speaker = fb["speaker"]
+    b_before = record.get("beacons_before", getattr(game, "beacons", 1))
+    b_broken = max(0, b_before - record.get("beacons_after", b_before))
     if record["passed"]:
-        outcome = "The Beacon HELD tonight and Herobrine's fog retreated."
+        outcome = f"All {b_before} Beacons HELD tonight and Herobrine's fog retreated."
         mood = "React with relief or pride."
     else:
-        outcome = "The Beacon FAILED tonight and a Beacon Ward cracked."
+        shatter = f" and {b_broken} Beacon{'s' if b_broken != 1 else ''} shattered" if b_broken else ""
+        outcome = f"The Beacons FAILED tonight, a Ward cracked{shatter}."
         mood = "React with worry or anger. Do not celebrate."
     sysmsg = (
         f"You are {PERSONAS[speaker]} in Oakwood. Write ONLY a short 6-12 word emotional "

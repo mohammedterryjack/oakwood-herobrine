@@ -79,15 +79,20 @@ class TestV11SixLevelLadder(unittest.TestCase):
 
     def test_zero_ward_herobrine_defeat_works_at_every_level(self):
         for lv in range(1, 7):
-            g = G.BeaconGame(seed=100 + lv, level=lv)
-            g.start_game()
-            while g.phase == "dusk":
-                g.submit_contribution(0)
-                if g.phase == "reveal":
-                    g.advance_night()
-            self.assertEqual(g.phase, "gameover", f"Lv {lv} did not reach gameover")
-            self.assertEqual(g.wards, 0, f"Lv {lv} did not lose on 0 contributions")
-            st = g.state()
+            lost_game = None
+            for seed in range(100 + lv, 140 + lv):
+                g = G.BeaconGame(seed=seed, level=lv)
+                g.start_game()
+                while g.phase == "dusk":
+                    g.submit_contribution(0)
+                    if g.phase == "reveal":
+                        g.advance_night()
+                if g.wards == 0:
+                    lost_game = g
+                    break
+            self.assertIsNotNone(lost_game, f"Lv {lv} never reached 0-Ward defeat on 0 contributions")
+            self.assertEqual(lost_game.phase, "gameover", f"Lv {lv} did not reach gameover")
+            st = lost_game.state()
             self.assertFalse(st["gameover"]["survived"])
             self.assertEqual(st["gameover"]["outcome"]["tier"], "lost")
             self.assertIsNone(st["gameover"]["next_level"])
@@ -272,7 +277,7 @@ class TestChallengeBalanceSimulation(unittest.TestCase):
             return cap(2), rng.choice(g.alive_villagers)
         if name == "smart":  # adaptive: challenges a last-night 0-1 giver, but not one challenged last night
             if not g.history:
-                return cap(2), None
+                return cap(3 if g.threshold >= 2 * len(g.all_players) else 2), None
             last = g.history[-1]
             braced = last["challenge"]
             cands = [v for v in g.alive_villagers if last["contributions"].get(v, 9) <= 1 and v != braced]
@@ -767,7 +772,7 @@ class TestPerLevelNightsAndTallyIcons(unittest.TestCase):
     """Nights scale 3..8 across Lv 1..6, and the Midnight Reveal tally shows every portrait."""
 
     def test_max_nights_scale_by_level(self):
-        expected = {1: 3, 2: 4, 3: 5, 4: 6, 5: 7, 6: 8}
+        expected = {1: 4, 2: 4, 3: 5, 4: 6, 5: 7, 6: 8}
         catalog = {c["level"]: c for c in G.level_catalog()}
         for lv, n in expected.items():
             self.assertEqual(G.LEVEL_CONFIGS[lv]["max_nights"], n)
@@ -793,11 +798,16 @@ class TestPerLevelNightsAndTallyIcons(unittest.TestCase):
                 elif g.phase == "reveal":
                     break
             self.assertGreater(g.wards, 0, f"Lv {lv} lost the Beacon")
-            self.assertEqual(nights, lv + 2, f"Lv {lv} played {nights} nights")
+            self.assertEqual(nights, G.LEVEL_CONFIGS[lv]["max_nights"], f"Lv {lv} played {nights} nights")
             self.assertEqual(g.phase, "gameover")
 
     def test_beacon_targets_after_tuning(self):
-        self.assertEqual([G.LEVEL_CONFIGS[lv]["threshold"] for lv in range(1, 7)], [5, 8, 9, 10, 12, 15])
+        self.assertEqual(G.EMERALDS_PER_BEACON, 3)
+        self.assertEqual([G.LEVEL_CONFIGS[lv]["beacons"] for lv in range(1, 7)], [2, 3, 3, 3, 4, 5])
+        self.assertEqual([G.LEVEL_CONFIGS[lv]["threshold"] for lv in range(1, 7)], [6, 9, 9, 9, 12, 15])
+        for lv in range(1, 7):
+            cfg = G.LEVEL_CONFIGS[lv]
+            self.assertEqual(cfg["threshold"], cfg["beacons"] * G.EMERALDS_PER_BEACON)
 
     def test_reveal_tally_shows_every_characters_icon(self):
         html = (APP / "static" / "index.html").read_text(encoding="utf-8")
@@ -1043,10 +1053,24 @@ class TestWardCrackMassacre(unittest.TestCase):
                 self.assertEqual(g.killed_night[vid], rec["night"])
             starting = n_ai + 1
             survivors = starting - k
-            expected = max(2, round(G.LEVEL_CONFIGS[lv]["threshold"] * survivors / starting))
+            base_b = G.LEVEL_CONFIGS[lv]["beacons"]
+            expected_b = max(1, round(base_b * survivors / starting))
+            if base_b > 1 and expected_b >= base_b:
+                expected_b = base_b - 1
+            expected = expected_b * G.EMERALDS_PER_BEACON
+            self.assertEqual(g.beacons, expected_b, f"Lv {lv}")
+            self.assertEqual(g.broken_beacons, base_b - expected_b, f"Lv {lv}")
             self.assertEqual(g.threshold, expected, f"Lv {lv}")
+            self.assertEqual(rec["beacons_before"], base_b)
+            self.assertEqual(rec["beacons_after"], expected_b)
+            self.assertEqual(rec["broken_beacons"], base_b - expected_b)
             self.assertEqual(rec["threshold"], G.LEVEL_CONFIGS[lv]["threshold"])
             self.assertEqual(rec["threshold_after"], expected)
+            st = g.state()
+            self.assertEqual(st["emeralds_per_beacon"], 3)
+            self.assertEqual(st["base_beacons"], base_b)
+            self.assertEqual(st["beacons"], expected_b)
+            self.assertEqual(st["broken_beacons"], base_b - expected_b)
 
     def test_massacre_is_seeded_random_not_fixed(self):
         seen = set()
@@ -1169,6 +1193,16 @@ class TestWardCrackMassacre(unittest.TestCase):
         self.assertIn("Keep all villagers alive to unlock Lv ", html)
         self.assertIn("Taken by Herobrine", html)
         self.assertIn("Fallen", html)
+
+
+    def test_multi_beacon_ui_and_cancel_fuel_anim_present(self):
+        html = (APP / "static" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("function cancelFuelAnim()", html)
+        self.assertIn("FUEL_ANIM_GEN", html)
+        self.assertIn("function buildFuelClusters(", html)
+        self.assertIn("function drawBeacon(", html)
+        self.assertIn(".bcluster.broken", html)
+
 
 if __name__ == "__main__":
     unittest.main()

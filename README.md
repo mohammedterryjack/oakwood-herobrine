@@ -27,7 +27,7 @@ Pick Steve or Alex, listen to what everyone *says* they'll give, figure out who'
 
 Midnight fog is rolling into Oakwood, and Herobrine is out there in the trees waiting for the lights to go out. The only thing keeping him back is the village Torch Beacon, and the Beacon only burns if people feed it Emeralds.
 
-Night after night, the Beacon Council meets: 3 nights on Lv 1, one more night for each level up, all the way to 8 nights on Lv 6. You sit down as **Steve** or **Alex**. Everyone secretly puts in 0 to 4 Emeralds. Everyone also makes a little pledge first, and that's where the fun starts, because plenty of them are lying through their teeth.
+Night after night, the Beacon Council meets: 4 nights on Lv 1–2, then one more night per level up to 8 nights on Lv 6. Every Beacon always needs **3 Emeralds**, and higher levels add more Beacons to keep lit. You sit down as **Steve** or **Alex**. Everyone secretly puts in 0 to 4 Emeralds. Everyone also makes a little pledge first, and that's where the fun starts, because plenty of them are lying through their teeth.
 
 You want two things at once, and they fight each other:
 
@@ -51,8 +51,8 @@ And here's the new twist: **villagers remember**. Catch a Free-Rider once and th
 
 1. **Listen at Dusk.** Each villager makes a short pledge in their own voice. Otto the Wandering Trader fusses over his llama, Grim the Pillager barely hides his contempt, The Warden whispers. Read the tone, then secretly **pledge 0 to 4 Emeralds**.
 2. **Challenge someone, if you dare.** Think someone's freeloading? Tap **Challenge** on one villager before you submit. It's optional and free. Only you can start a Challenge.
-3. **Midnight Reveal.** Every pledge flips over and any Challenge gets settled. If the council hit the Beacon goal, everyone shares a **1.5× bonus**. If not, **one of the two Wards cracks**. The first crack also brings Herobrine's massacre: half the AI villagers are taken at random, the Reveal shows who (💀 Taken by Herobrine), and the goal for the remaining nights scales down: `max(2, round(goal × survivors ÷ starting players))`.
-   The banner shows the Beacon between two Ward crystals and an Emerald fuel gauge: at Dusk your chosen pledge lights up, and at the Reveal the council's Emeralds fill it up to the goal.
+3. **Midnight Reveal.** Every pledge flips over and any Challenge gets settled. If the council hit the Beacon goal, everyone shares a **1.5× bonus**. If not, **one of the two Wards cracks**. The first crack also brings Herobrine's massacre: half the AI villagers are taken at random, the Reveal shows who (💀 Taken by Herobrine), and the village loses Beacons proportionally (in whole 3-Emerald Beacons, so at least one Beacon shatters visibly when starting with >1 Beacon).
+   The banner shows every individual Beacon between two Ward crystals, plus a segmented 3-Emerald Beacon fuel gauge underneath: at Dusk your chosen pledge previews across the clusters, and at the Reveal the council's Emeralds ignite each Beacon one by one.
 4. **Dawn or disaster.** Make it through every night of the level with at least one Ward standing and you survive. To **unlock the next level you must ace it**: survive, finish **1st**, and keep **every villager alive** (no Ward cracked). Survive in 1st after a massacre and you still win the run, but the next level stays locked. Lose both Wards and Herobrine wins.
 
 ## Steve, Alex, and six levels to unlock
@@ -63,14 +63,14 @@ Only **Lv 1** is open when you start. **Ace a level (survive, finish 1st, and lo
 
 Each level adds one new face to the council and one more night to survive. The hidden roles get shuffled across the cast every run, so you can't just memorise who's the rat, and they're revealed at the end.
 
-| Level | Council | Players | Nights | Beacon goal | Who's new | Unlocked by |
+| Level | Council | Players | Nights | Beacons (× 3 💎) | Who's new | Unlocked by |
 |---|---|---:|---:|---:|---|---|
-| **Lv 1** · Village Gate | You + Barnaby, Otto | 3 | 3 | 5+ | **Barnaby** (Villager) and **Otto** (Wandering Trader, llama included) | Open from the start |
-| **Lv 2** · Potion Watch | + Vesper | 4 | 4 | 8+ | **Vesper** (Witch) | Ace Lv 1 |
-| **Lv 3** · Raider Council | + Grim | 5 | 5 | 9+ | **Grim** (Pillager) | Ace Lv 2 |
-| **Lv 4** · Iron Bastion | + Bouldor | 6 | 6 | 10+ | **Bouldor** (Iron Golem) | Ace Lv 3 |
-| **Lv 5** · Nether Pact | + Bram | 7 | 7 | 12+ | **Bram** (Piglin) | Ace Lv 4 |
-| **Lv 6** · Deep Dark | + The Warden | 8 | 8 | 15+ | **The Warden** | Ace Lv 5 |
+| **Lv 1** · Village Gate | You + Barnaby, Otto | 3 | 4 | 2 Beacons (6 💎) | **Barnaby** (Villager) and **Otto** (Wandering Trader, llama included) | Open from the start |
+| **Lv 2** · Potion Watch | + Vesper | 4 | 4 | 3 Beacons (9 💎) | **Vesper** (Witch) | Ace Lv 1 |
+| **Lv 3** · Raider Council | + Grim | 5 | 5 | 3 Beacons (9 💎) | **Grim** (Pillager) | Ace Lv 2 |
+| **Lv 4** · Iron Bastion | + Bouldor | 6 | 6 | 3 Beacons (9 💎) | **Bouldor** (Iron Golem) | Ace Lv 3 |
+| **Lv 5** · Nether Pact | + Bram | 7 | 7 | 4 Beacons (12 💎) | **Bram** (Piglin) | Ace Lv 4 |
+| **Lv 6** · Deep Dark | + The Warden | 8 | 8 | 5 Beacons (15 💎) | **The Warden** | Ace Lv 5 |
 
 ## Why a local LLM makes this better
 
@@ -117,16 +117,16 @@ Measured on the Jetson Orin Nano Super running `ghcr.io/mohammedterryjack/oakwoo
 
 Each strategy played 100 seeded games on every level. The smart and repeat-farmer strategies only look at public history (what everyone actually gave on earlier nights). They never see hidden roles. Each cell is the share of games that reached Dawn and the share that finished **1st**.
 
-| Level · nights (goal) | Hoarder: give 0 | Passive: give 3, never Challenge | Repeat farmer: lock onto one freeloader and Challenge them every night, give 3 | Smart: Challenge a recent 0 or 1 giver, but not one you Challenged last night, give 3; on the final night, call out a caught villager who baited with 2 |
+| Level · nights (Beacons) | Hoarder: give 0 | Passive: give 3, never Challenge | Repeat farmer: lock onto one freeloader every night, give 3 | Smart: Challenge a recent 0 or 1 giver, back off 1 night after a catch; call out final-night bait |
 |---|---|---|---|---|
-| **Lv 1** · 3 nights (5+) | 0% survive | 100% survive · 0% 1st | 100% survive · 100% 1st | **100% survive · 100% 1st** |
-| **Lv 2** · 4 nights (8+) | 0% survive | 100% survive · 0% 1st | 100% survive · 24% 1st | **100% survive · 100% 1st** |
-| **Lv 3** · 5 nights (9+) | 0% survive | 100% survive · 0% 1st | 100% survive · 16% 1st | **100% survive · 100% 1st** |
-| **Lv 4** · 6 nights (10+) | 0% survive | 65% survive · 0% 1st | 100% survive · 26% 1st | **100% survive · 95% 1st** |
-| **Lv 5** · 7 nights (12+) | 0% survive | 74% survive · 0% 1st | 100% survive · 27% 1st | **100% survive · 78% 1st** |
-| **Lv 6** · 8 nights (15+) | 0% survive | 100% survive · 0% 1st | 100% survive · 5% 1st | **100% survive · 75% 1st** |
+| **Lv 1** · 4 nights (2 × 3 = 6) | 45% survive · 0% Ace | 100% survive · 0% 1st | 100% survive · 35% 1st | **100% survive · 100% Ace** |
+| **Lv 2** · 4 nights (3 × 3 = 9) | 0% survive | 100% survive · 0% 1st | 100% survive · 24% 1st | **100% survive · 100% Ace** |
+| **Lv 3** · 5 nights (3 × 3 = 9) | 0% survive | 97% survive · 0% 1st | 100% survive · 16% 1st | **95% survive · 94% Ace** |
+| **Lv 4** · 6 nights (3 × 3 = 9) | 0% survive | 100% survive · 0% 1st | 100% survive · 27% 1st | **100% survive · 95% Ace** |
+| **Lv 5** · 7 nights (4 × 3 = 12) | 0% survive | 85% survive · 0% 1st | 100% survive · 27% 1st | **100% survive · 78% Ace** |
+| **Lv 6** · 8 nights (5 × 3 = 15) | 17% survive · 0% Ace | 96% survive · 0% 1st | 100% survive · 4% 1st | **100% survive · 75% Ace** |
 
-These simulations use the built-in deterministic villagers, not the live LLM bids. With the Ward-1 massacre, a hoarder can sometimes be carried to Dawn by the survivors (45% on Lv 1, 17% on Lv 6), but villagers died, so those runs are never aced. Smart play aces Lv 1 to 6 in 100%, 100%, 94%, 86%, 78% and 75% of games.
+These simulations use the built-in deterministic villagers, not the live LLM bids. Reckless Challenges finish 1st in **0%** of games on every level. With the Ward-1 massacre, a hoarder can sometimes be carried to Dawn by the survivors (45% on Lv 1, 17% on Lv 6), but villagers died, so those runs are never aced. Smart play aces Lv 1 to 6 in 100%, 100%, 94%, 95%, 78% and 75% of games.
 
 Hoarding almost always ends with Herobrine winning. Playing nice and never challenging usually keeps the Beacon alive, but the freeloaders finish ahead of you. From Lv 3 on, hammering the same freeloader every night walks into their trap and never takes first place. The old habit of always challenging whoever gave 0 or 1 last night does the same thing, and drops to 17 to 22% first place on Lv 3 to 6. Backing off for a night after a catch, or switching to the other freeloader, is what wins now.
 
