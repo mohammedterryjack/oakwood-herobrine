@@ -39,7 +39,7 @@ SIGNAL_INSTRUCTIONS = {
     "empty_boast": "Boast loudly and overconfidently that you will carry the whole Beacon yourself.",
     "dodge": "Make a slippery, evasive excuse to avoid committing Emeralds tonight.",
     "nervous": "Sound spooked by freeloaders or the creeping fog; hesitate about risking Emeralds.",
-    "shamed": "Grumble awkwardly after being called out last night, promising to chip in a bit.",
+    "shamed": "Grumble awkwardly after losing a Challenge last night, promising to chip in a bit.",
 }
 
 FALLBACK_PLEDGES = {
@@ -159,7 +159,7 @@ FALLBACK_PLEDGES = {
             "The Wards are shaky and someone is coasting. I am holding back.",
         ],
         "shamed": [
-            "Tch. You called my hand—fine, I will toss a little in tonight.",
+            "Tch. You won that Challenge—fine, I will toss a little in tonight.",
             "Save the lecture. I will chip in something and we call it even.",
         ],
     },
@@ -250,7 +250,7 @@ FALLBACK_PLEDGES = {
         ],
         "shamed": [
             "Hrrr... you sensed my silence. Fine, I will drop a little in.",
-            "Your call echoed loud. I will spare a small tribute tonight.",
+            "Your Challenge echoed loud. I will spare a small tribute tonight.",
         ],
     },
 }
@@ -622,10 +622,11 @@ def fallback_debrief(game):
     profile = game.strategy_profile()
     rank = game.player_rank()
     contrib = game.total_contributed[G.PLAYER_ID]
-    callouts = len(game.player_callouts)
+    challenges = len(game.player_challenges)
+    won = sum(1 for c in game.player_challenges if c["won"])
     wallet = game.wallets[G.PLAYER_ID]
     if game.wards == 0:
-        text = f"Lv {game.level} {profile['title']}: {contrib} given, {callouts} Call Outs, and the Wards fell."
+        text = f"Lv {game.level} {profile['title']}: {contrib} given, won {won} of {challenges} Challenges, and the Wards fell."
     else:
         text = f"Lv {game.level} {profile['title']}: #{rank}/{len(game.all_players)} with {wallet} Emeralds, {contrib} given."
     return {"text": clip(text, MAX_DEBRIEF_CHARS), "source": "fallback"}
@@ -638,7 +639,8 @@ def debrief_facts(game):
         "nights_survived": nights_survived,
         "nights_played": len(game.history),
         "total_given": game.total_contributed[G.PLAYER_ID],
-        "callouts": len(game.player_callouts),
+        "challenges": len(game.player_challenges),
+        "challenges_won": sum(1 for c in game.player_challenges if c["won"]),
         "rank": game.player_rank(),
         "total_players": len(game.all_players),
         "final_wallet": game.wallets[G.PLAYER_ID],
@@ -659,7 +661,8 @@ def valid_debrief(text, game):
         facts["nights_played"],
         G.MAX_NIGHTS,
         facts["total_given"],
-        facts["callouts"],
+        facts["challenges"],
+        facts["challenges_won"],
         facts["rank"],
         facts["total_players"],
         facts["final_wallet"],
@@ -696,7 +699,8 @@ def generate_debrief(game, use_llm=True):
         f"nights_survived: {facts['nights_survived']}\n"
         f"nights_played: {facts['nights_played']}\n"
         f"total_given: {facts['total_given']}\n"
-        f"callouts: {facts['callouts']}\n"
+        f"challenges: {facts['challenges']}\n"
+        f"challenges_won: {facts['challenges_won']}\n"
         f"rank: {facts['rank']} of {facts['total_players']}\n"
         f"final_wallet: {facts['final_wallet']}\n"
         f"wards: {facts['wards']}\n"

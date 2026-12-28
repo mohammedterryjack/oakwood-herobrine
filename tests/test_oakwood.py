@@ -1,5 +1,6 @@
-"""Comprehensive unit + HTTP + balance tests for Oakwood v11 (6-level ladder + Steve/Alex)."""
+"""Comprehensive unit + HTTP + balance tests for Oakwood v11 (6-level ladder, Steve/Alex, Challenge wager)."""
 import json
+import random
 import sys
 import threading
 import unittest
@@ -97,14 +98,14 @@ class TestV11SixLevelLadder(unittest.TestCase):
             g.start_game()
             while g.phase == "dusk":
                 target = None
-                if g.history and g.wallets[G.PLAYER_ID] >= G.CALLOUT_COST:
+                if g.history:
                     last_c = g.history[-1]["contributions"]
                     lowest = min(g.villagers, key=lambda v: last_c[v])
                     if last_c[lowest] <= 1:
                         target = lowest
                 if target:
-                    g.set_callout(target)
-                amt = min(2, g.max_player_contribution())
+                    g.set_challenge(target)
+                amt = min(3 if target else 2, g.max_player_contribution())
                 g.submit_contribution(amt)
                 if g.phase == "reveal":
                     g.advance_night()
@@ -116,20 +117,198 @@ class TestV11SixLevelLadder(unittest.TestCase):
             expected_next = lv + 1 if lv < 6 else None
             self.assertEqual(st["gameover"]["next_level"], expected_next)
 
-    def test_callout_mechanics_and_freerider_punishment(self):
+
+class TestChallengeWager(unittest.TestCase):
+    def _game_with_target(self, want_low):
+        """Lv 4 game; return (game, villager) whose planned contribution is low (<=1) or high (>=2)."""
+        for seed in range(1, 60):
+            g = G.BeaconGame(seed=seed, level=4)
+            g.start_game()
+            for v in g.villagers:
+                base = g._planned_base_contribution(v)
+                if (want_low and base <= 1) or (not want_low and base >= 3):
+                    return g, v, base
+        self.fail("no suitable target found")
+
+    def test_challenge_is_free_to_declare(self):
         g = G.BeaconGame(seed=42, level=4)
         g.start_game()
-        fr = [v for v, a in g.archetypes.items() if a == "free_rider"][0]
-        g.set_callout(fr)
-        self.assertEqual(g.pending_callout, fr)
-        self.assertEqual(g.max_player_contribution(), G.INITIAL_EMERALDS - G.CALLOUT_COST)
-        rec = g.submit_contribution(2)
-        self.assertEqual(rec["callout"], fr)
-        self.assertEqual(rec["punished"], fr)
-        self.assertGreaterEqual(rec["callout_gain"], 2)
-        # Archetypes stay hidden during dusk/reveal and are revealed only at gameover
+        before = g.wallets[G.PLAYER_ID]
+        g.set_challenge("barnaby")
+        self.assertEqual(g.pending_challenge, "barnaby")
+        self.assertEqual(g.max_player_contribution(), min(G.MAX_CONTRIBUTION, before))
+        st = g.state()
+        self.assertEqual(st["challenge_cost"], 0)
+        self.assertEqual(st["player"]["pending_challenge"], "barnaby")
+        self.assertTrue(st["player"]["can_challenge"])
+        # Toggling the same target clears it
+        g.set_challenge("barnaby")
+        self.assertIsNone(g.pending_challenge)
+        with self.assertRaises(ValueError):
+            g.set_challenge("you")
+
+    def test_challenge_win_pays_challengers_contribution_from_target(self):
+        g, target, base = self._game_with_target(want_low=True)
+        you = base + 1
+        g.set_challenge(target)
+        wallets_before = dict(g.wallets)
+        rec = g.submit_contribution(you)
+        cr = rec["challenge_result"]
+        self.assertEqual(rec["challenge"], target)
+        self.assertEqual(rec["contributions"][target], base, "Challenge must not change Beacon contributions")
+        self.assertEqual(rec["total"], sum(rec["contributions"].values()))
+        self.assertTrue(cr["won"])
+        self.assertFalse(cr["draw"])
+        self.assertEqual((cr["you"], cr["them"]), (you, base))
+        bonus = rec["bonus"] if rec["passed"] else 0
+        expected_paid = min(you, wallets_before[target] - base)
+        self.assertEqual(cr["amount"], expected_paid)
+        self.assertEqual(cr["delta"], expected_paid)
+        self.assertEqual(g.wallets[G.PLAYER_ID], wallets_before[G.PLAYER_ID] - you + expected_paid + bonus)
+        self.assertEqual(g.wallets[target], wallets_before[target] - base - expected_paid + bonus)
+        self.assertEqual(rec["shamed"], target)
+        self.assertTrue(all(w >= 0 for w in g.wallets.values()))
+
+    def test_challenge_draw_means_challenger_loses(self):
+        g, target, base = self._game_with_target(want_low=False)
+        # Make the draw explicit: give exactly what the target gives.
+        g.set_challenge(target)
+        wallets_before = dict(g.wallets)
+        rec = g.submit_contribution(base)
+        cr = rec["challenge_result"]
+        self.assertEqual(cr["you"], cr["them"])
+        self.assertTrue(cr["draw"])
+        self.assertFalse(cr["won"])
+        bonus = rec["bonus"] if rec["passed"] else 0
+        expected_paid = min(base, wallets_before[G.PLAYER_ID] - base)
+        self.assertEqual(cr["amount"], expected_paid)
+        self.assertEqual(cr["delta"], -expected_paid)
+        self.assertEqual(g.wallets[G.PLAYER_ID], wallets_before[G.PLAYER_ID] - base - expected_paid + bonus)
+        self.assertEqual(g.wallets[target], wallets_before[target] - base + expected_paid + bonus)
+        self.assertIsNone(rec["shamed"])
+
+    def test_challenge_loss_when_target_gave_more(self):
+        g, target, base = self._game_with_target(want_low=False)
+        g.set_challenge(target)
+        rec = g.submit_contribution(0)
+        cr = rec["challenge_result"]
+        self.assertGreater(cr["them"], cr["you"])
+        self.assertFalse(cr["won"])
+        self.assertFalse(cr["draw"])
+        self.assertEqual(cr["amount"], min(cr["them"], G.INITIAL_EMERALDS))
+        self.assertLess(cr["delta"], 0)
+
+    def test_challenge_payout_never_makes_a_wallet_negative(self):
+        for lv in range(1, 7):
+            for seed in range(1, 30):
+                g = G.BeaconGame(seed=seed, level=lv)
+                g.start_game()
+                i = 0
+                while g.phase == "dusk":
+                    g.set_challenge(g.villagers[i % len(g.villagers)])
+                    i += 1
+                    g.submit_contribution(g.max_player_contribution() if i % 2 else 0)
+                    self.assertTrue(all(w >= 0 for w in g.wallets.values()), (lv, seed, g.wallets))
+                    if g.phase == "reveal":
+                        g.advance_night()
+
+    def test_losing_target_is_shamed_next_night_only_if_challenger_won(self):
+        g, target, base = self._game_with_target(want_low=True)
+        g.set_challenge(target)
+        rec = g.submit_contribution(base + 2)
+        if g.phase == "reveal":
+            g.advance_night()
+            if g.archetypes[target] == "free_rider":
+                self.assertEqual(g.signals[target], "shamed")
+            hist = [v for v in g.state()["villagers"] if v["id"] == target][0]["history"]
+            self.assertTrue(hist[-1]["challenged"])
+            self.assertTrue(hist[-1]["challenge_won"])
+
+    def test_ai_villagers_never_initiate_challenges(self):
+        g = G.BeaconGame(seed=5, level=6)
+        g.start_game()
+        while g.phase == "dusk":
+            rec = g.submit_contribution(2)
+            self.assertIsNone(rec["challenge"])
+            self.assertIsNone(rec["challenge_result"])
+            if g.phase == "reveal":
+                g.advance_night()
+        self.assertEqual(g.player_challenges, [])
+        self.assertEqual(g.state()["gameover"]["challenges_used"], 0)
+
+    def test_archetypes_stay_hidden_until_gameover(self):
+        g = G.BeaconGame(seed=42, level=4)
+        g.start_game()
+        g.set_challenge("otto")
+        g.submit_contribution(3)
         self.assertNotIn("archetype", g.state()["villagers"][0])
         self.assertNotIn("signals", g.state()["last_night"])
+
+
+class TestChallengeBalanceSimulation(unittest.TestCase):
+    """100-seed public-info simulation per level: hoarding loses, passive play survives but
+    finishes behind freeloaders, reckless Challenges are punished, smart Challenges win."""
+
+    @staticmethod
+    def _lowest_last(g):
+        if not g.history:
+            return None, None
+        lc = g.history[-1]["contributions"]
+        v = min(g.villagers, key=lambda v: lc[v])
+        return v, lc[v]
+
+    @classmethod
+    def _policy(cls, name, g, rng):
+        cap = lambda a: max(0, min(a, g.max_player_contribution()))
+        if name == "hoarder":
+            return 0, None
+        if name == "passive":
+            return cap(3), None
+        if name == "reckless":  # challenges last night's most generous villager while giving 2
+            if g.history:
+                lc = g.history[-1]["contributions"]
+                return cap(2), max(g.villagers, key=lambda v: lc[v])
+            return cap(2), rng.choice(g.villagers)
+        if name == "smart":  # reads public history; challenges last night's 0-1 giver while giving 3
+            v, lo = cls._lowest_last(g)
+            if v is not None and lo <= 1:
+                return cap(3), v
+            return cap(2), None
+        raise ValueError(name)
+
+    def _run(self, lv, name, seeds=100):
+        rng = random.Random(7)
+        surv = first = 0
+        ranks = []
+        for seed in range(1000, 1000 + seeds):
+            g = G.BeaconGame(seed=seed, level=lv)
+            g.start_game()
+            while g.phase == "dusk":
+                a, t = self._policy(name, g, rng)
+                if t:
+                    g.set_challenge(t)
+                g.submit_contribution(a)
+                if g.phase == "reveal":
+                    g.advance_night()
+            if g.wards > 0:
+                surv += 1
+                ranks.append(g.player_rank())
+                first += g.player_rank() == 1
+        return surv, first, ranks
+
+    def test_balance_across_all_six_levels(self):
+        for lv in range(1, 7):
+            h_surv, _, _ = self._run(lv, "hoarder")
+            self.assertEqual(h_surv, 0, f"Lv {lv}: hoarding should always end in a 0-Ward defeat")
+            p_surv, p_first, p_ranks = self._run(lv, "passive")
+            self.assertGreaterEqual(p_surv, 60, f"Lv {lv}: passive contribution should usually survive")
+            self.assertEqual(p_first, 0, f"Lv {lv}: passive play should not win 1st (freeloaders coast ahead)")
+            r_surv, r_first, _ = self._run(lv, "reckless")
+            self.assertEqual(r_first, 0, f"Lv {lv}: reckless Challenges should not win 1st")
+            s_surv, s_first, _ = self._run(lv, "smart")
+            self.assertGreaterEqual(s_surv, 85, f"Lv {lv}: smart Challenge play should survive")
+            self.assertGreaterEqual(s_first, 65, f"Lv {lv}: smart Challenge play should usually win 1st")
+            self.assertGreater(s_first, p_first)
 
 
 class TestLLMAirtightLayer(unittest.TestCase):
@@ -305,6 +484,43 @@ class TestHTTPServerAPI(unittest.TestCase):
         self.assertIn("if (nextLv && isLevelUnlocked(nextLv)) startFreshGame(nextLv);", html)
         self.assertGreaterEqual(html.count("if (!isLevelUnlocked(lv)) lv = highestUnlocked();"), 2)
 
+
+    def test_challenge_endpoints_and_legacy_callout_alias(self):
+        code, raw, _ = self._req("/api/new-game", {"seed": 42, "level": 4, "start": True})
+        self.assertEqual(code, 200)
+        code, raw, _ = self._req("/api/challenge", {"target": "otto"})
+        self.assertEqual(code, 200)
+        st = json.loads(raw)
+        self.assertEqual(st["player"]["pending_challenge"], "otto")
+        self.assertEqual(st["player"]["max_contribution"], 3, "Challenge is free, so it never limits the pledge")
+        code, raw, _ = self._req("/api/challenge", {"target": "otto"})
+        self.assertIsNone(json.loads(raw)["player"]["pending_challenge"])
+        # Legacy alias still works for older clients
+        code, raw, _ = self._req("/api/callout", {"target": "barnaby"})
+        self.assertEqual(code, 200)
+        self.assertEqual(json.loads(raw)["player"]["pending_challenge"], "barnaby")
+        code, _, _ = self._req("/api/challenge", {"target": 5})
+        self.assertEqual(code, 400)
+        code, _, _ = self._req("/api/challenge", {"target": "herobrine"})
+        self.assertEqual(code, 400)
+        code, raw, _ = self._req("/api/contribute", {"amount": 3})
+        self.assertEqual(code, 200)
+        rec = json.loads(raw)["last_night"]
+        self.assertEqual(rec["challenge"], "barnaby")
+        self.assertIn(rec["challenge_result"]["won"], (True, False))
+        self.assertNotIn("callout", rec)
+
+    def test_index_html_uses_challenge_wording(self):
+        code, raw, _ = self._req("/")
+        html = raw.decode("utf-8")
+        self.assertIn("Challenge", html)
+        self.assertIn('id="challengeResult"', html)
+        self.assertIn("Challenge WON vs", html)
+        self.assertIn("Challenge LOST vs", html)
+        self.assertIn('" draw"', html)
+        self.assertNotIn("Call Out", html)
+        self.assertNotIn("Called Out", html)
+        self.assertNotIn("(-1", html)
 
 if __name__ == "__main__":
     unittest.main()

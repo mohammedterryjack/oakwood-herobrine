@@ -447,12 +447,12 @@ class Handler(BaseHTTPRequestHandler):
             _populate_pledges(GAME)
             return self.send(200, json.dumps(self._enriched_state()))
 
-        if path == "/api/callout":
+        if path in ("/api/challenge", "/api/callout"):
             target = d.get("target")
             if target is not None and not isinstance(target, str):
                 return self.send(400, json.dumps({"error": "target must be a string or null"}))
             try:
-                GAME.set_callout(target)
+                GAME.set_challenge(target)
             except ValueError as e:
                 return self.send(400, json.dumps({"error": str(e)}))
             return self.send(200, json.dumps(self._enriched_state()))
@@ -462,9 +462,13 @@ class Handler(BaseHTTPRequestHandler):
                 amount = _require_int(d, "amount")
             except ValueError as e:
                 return self.send(400, json.dumps({"error": str(e)}))
+            challenge = d.get("challenge") if "challenge" in d else None
             callout = d.get("callout") if "callout" in d else None
+            for val in (challenge, callout):
+                if val is not None and val is not False and not isinstance(val, str):
+                    return self.send(400, json.dumps({"error": "challenge must be a string or null"}))
             try:
-                record = GAME.submit_contribution(amount, callout=callout)
+                record = GAME.submit_contribution(amount, challenge=challenge, callout=callout)
             except ValueError as e:
                 return self.send(400, json.dumps({"error": str(e)}))
             _populate_reveal_and_maybe_debrief(GAME, record)

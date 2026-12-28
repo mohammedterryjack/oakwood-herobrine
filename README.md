@@ -12,11 +12,11 @@
 
 <p>
   <a href="https://github.com/mohammedterryjack/oakwood-herobrine/releases/download/v1.0.0-bakeoff/oakwood-herobrine-demo.mp4">
-    <img src="docs/demo.gif" alt="Oakwood gameplay preview: Steve or Alex picker with Lv 1 open and Lv 2–6 locked, a 0-Ward Herobrine defeat, a Call Out, the Dawn victory that unlocks Lv 2, and the Lv 6 Warden council" width="800">
+    <img src="docs/demo.gif" alt="Oakwood gameplay preview: Steve or Alex picker with Lv 1 open and Lv 2–6 locked, a 0-Ward Herobrine defeat, a Challenge win and a draw loss, the Dawn victory that unlocks Lv 2, and the Lv 6 Warden council" width="800">
   </a>
 </p>
 
-**[▶ Watch the full 86 s HD gameplay demo (1280×720 MP4 with sound)](https://github.com/mohammedterryjack/oakwood-herobrine/releases/download/v1.0.0-bakeoff/oakwood-herobrine-demo.mp4)** · [Release v1.0.0-bakeoff](https://github.com/mohammedterryjack/oakwood-herobrine/releases/tag/v1.0.0-bakeoff)
+**[▶ Watch the full 92 s HD gameplay demo (1280×720 MP4 with sound)](https://github.com/mohammedterryjack/oakwood-herobrine/releases/download/v1.0.0-bakeoff/oakwood-herobrine-demo.mp4)** · [Release v1.0.0-bakeoff](https://github.com/mohammedterryjack/oakwood-herobrine/releases/tag/v1.0.0-bakeoff)
 
 </div>
 
@@ -32,7 +32,7 @@
 |---|---|
 | 🔥 | **Keep the Beacon lit** for all 5 nights. If both Beacon Wards crack, Herobrine wins and everyone loses. |
 | 💎 | **Finish #1** with the most Emeralds to earn the title *Master of Oakwood*. |
-| 🕵️ | **Catch free-riders** with a costly Call Out — without going broke doing it. |
+| ⚔️ | **Challenge free-riders** with a free wager — but only when you gave strictly more than them. |
 | 🔓 | **Climb the ladder**: beat a level to unlock the next, from Lv 1 up to Lv 6. |
 
 ---
@@ -41,7 +41,7 @@
 
 - 🕯️ **Save the Beacon together.** This is a **Public Goods / Free-Rider** game: if the council's combined pledge misses the Beacon goal, a Ward cracks — and at **0 Wards, Herobrine claims Oakwood and everyone loses**.
 - 🪙 **But generosity gets exploited.** Dump all your Emeralds every night and the hidden **Free-Riders** and **Bluffers** coast to Dawn with fuller pockets than you, while **Copycats** mirror whoever drags the group down.
-- ⚖️ **Punishment cuts both ways.** A **Call Out** costs you **1 💎** and forces a suspect to pay **+2** to the Beacon; if they really were freeloading (planned 0–1), they also lose that night's bonus — but calling out a loyal villager just costs you the Emerald.
+- ⚖️ **The Challenge is a wager, and it cuts both ways.** Challenging is **free**, but it stakes your Emeralds against theirs. If you gave **strictly more** than the villager you challenged, they pay you the amount **you** gave. If they gave more **or you tied**, you pay them the amount **they** gave. So a Challenge only pays off when you were generous *and* read the freeloader right.
 - 🏆 **Winning means juggling three things:** keep the Beacon alive, read each villager's pledges against what they actually paid, and still finish with the most Emeralds by Dawn.
 
 ---
@@ -49,8 +49,8 @@
 ## How to Play
 
 1. **Dusk pledges.** Each night the villagers make a short first-person pledge. Read their tone, then secretly **pledge 0–4 💎**.
-2. **Call Out (−1 💎).** Suspect a freeloader? Call them out to force them to pay **+2** tonight. If they really planned 0 or 1, they are caught and lose their share of the Beacon bonus.
-3. **Midnight Reveal.** Every pledge is flipped open. If the council reached the Beacon goal, everyone shares a **1.5× bonus**. If not, **1 of 2 Wards cracks**.
+2. **Challenge (free, optional).** Suspect a freeloader? Tap **⚔️ Challenge** on one villager before you submit. Only you can start a Challenge; villagers never challenge anyone.
+3. **Midnight Reveal.** Every pledge is flipped open, and any Challenge is settled (see Rules in Detail). If the council reached the Beacon goal, everyone shares a **1.5× bonus**. If not, **1 of 2 Wards cracks**.
 4. **Dawn or defeat.** Survive all 5 nights with at least 1 Ward → **Dawn victory**, and the next level unlocks. Lose both Wards → **0-Ward defeat**, and Herobrine claims Oakwood.
 
 ---
@@ -66,7 +66,7 @@
 | **Lv 1** · Village Gate | You + Barnaby, Otto | 3 | 5+ | **Barnaby** (Villager) & **Otto** (Wandering Trader with llama) | Open from the start |
 | **Lv 2** · Potion Watch | + Vesper | 4 | 8+ | **Vesper** (Witch) | Beat Lv 1 |
 | **Lv 3** · Raider Council | + Grim | 5 | 9+ | **Grim** (Pillager) | Beat Lv 2 |
-| **Lv 4** · Iron Bastion | + Bouldor | 6 | 11+ | **Bouldor** (Iron Golem) | Beat Lv 3 |
+| **Lv 4** · Iron Bastion | + Bouldor | 6 | 10+ | **Bouldor** (Iron Golem) | Beat Lv 3 |
 | **Lv 5** · Nether Pact | + Bram | 7 | 14+ | **Bram** (Piglin) | Beat Lv 4 |
 | **Lv 6** · Deep Dark | + The Warden | 8 | 17+ | **The Warden** | Beat Lv 5 |
 
@@ -80,8 +80,8 @@ Everything runs **100% locally** on the **Jetson Orin Nano Super** GPU. There is
 - **Controlled Dusk pledges.** Python picks a signal tag for each villager from its hidden role and last night's tally. **One batched LLM call** then voices every villager's pledge.
 - **Midnight reactions & strategy debrief.** The LLM reacts in one line to the revealed numbers and writes a short end-of-game debrief. Every reply is checked against a strict JSON schema and the real numbers, with instant hand-written fallbacks.
 - **Animated Thinking… indicator.** While the local model is responding, waiting villagers show an animated `Thinking…` badge.
-- **Full sound.** A spooky dusk loop crossfades to a fog loop when a Ward cracks. Event stings and SFX cover pledges, Call Outs, caught or missed free-riders, the Beacon holding, Ward cracks, the Herobrine defeat, and victory. If an audio file can't play, Web Audio fallbacks kick in, and the mute toggle is remembered.
-- **Game theory you can see.** A 1,000-seed simulation shows that pure free-riding always loses, always paying the most never wins, and reading public history to call out free-riders wins most often (table below).
+- **Full sound.** A spooky dusk loop crossfades to a fog loop when a Ward cracks. Event stings and SFX cover pledges, Challenges, Challenge wins and losses, the Beacon holding, Ward cracks, the Herobrine defeat, and victory. If an audio file can't play, Web Audio fallbacks kick in, and the mute toggle is remembered.
+- **Game theory you can see.** A 1,000-seed simulation shows that pure free-riding always loses, always paying the most never wins, and reading public history to Challenge free-riders while giving more than them wins most often (tables below).
 
 ### Live Jetson Orin Nano CUDA Benchmarks
 
@@ -103,24 +103,31 @@ Measured on the Jetson Orin Nano Super running `ghcr.io/mohammedterryjack/oakwoo
 3. **Hidden roles** (shuffled every run):
    - **Cooperator:** reliably gives 2–3 (4 in a crisis).
    - **Copycat:** mirrors last night's group average.
-   - **Free-Rider:** pays 0–1 unless called out or shamed.
+   - **Free-Rider:** pays 0–1, and chips in 1 the night after losing a Challenge.
    - **Bluffer:** boasts loudly while paying 0–1.
    - **Cautious:** pays 2–3 when safe, hoards after a 0 or a cracked Ward.
-4. **Call Out:** costs 1 💎 and forces the target to pay +2 (up to 4 and their wallet). A caught freeloader (planned 0–1) forfeits that night's bonus.
+4. **Challenge:** free to declare, and only you can declare one (at most one villager per night). It is settled at the Midnight Reveal, after everyone has paid their pledge into the Beacon:
+   - **You gave strictly more:** you **win**. They pay you the amount **you** gave, from their wallet.
+   - **They gave more, or it is a draw:** you **lose**. You pay them the amount **they** gave, from your wallet.
+   - Payouts are capped at the loser's remaining wallet, so nobody goes below 0 💎. A Challenge never changes what anyone put into the Beacon.
 5. **Ranking:** survivors are ranked by final Emeralds. **1st = Master of Oakwood.**
 
-### 1,000-Seed Public-Info Strategy Simulation (Lv 4 · 6 players · Beacon 11+)
+### 100-Seed Strategy Simulation per Level (player-only Challenge)
 
-The smart policy reads **only public history** (past contributions, Wards, wallets, night) and never sees hidden roles.
+Each strategy plays 100 seeded games on every level. The smart policy reads **only public history** (last night's contributions) and never sees hidden roles. Each cell shows the share of games that reached Dawn and the share that finished **1st**.
 
-| Player strategy | Survival | 1st place | Top 3 | Avg final 💎 |
-|---|---:|---:|---:|---:|
-| Always free-ride (0) | 0.0% | 0.0% | 0.0% | 6.00 |
-| Parasitic free-rider (2 on N1, then 0) | 0.0% | 0.0% | 0.0% | 9.32 |
-| Late betrayer (2 on N1–N3, then 0) | 0.0% | 0.0% | 0.0% | 7.07 |
-| Always martyr (3–4) | 100.0% | 0.0% | 0.0% | 9.42 |
-| Call-Out spammer (random target, pay 1) | 31.9% | 3.7% | 30.7% | 9.68 |
-| **Smart public-info cooperator + targeted Call Out** | **100.0%** | **70.6%** | **89.4%** | **16.95** |
+| Level (Beacon goal) | Hoarder: give 0 | Passive: give 3, no Challenge | Reckless: Challenge last night's top giver, give 2 | Smart: Challenge last night's 0–1 giver, give 3 |
+|---|---|---|---|---|
+| **Lv 1** (5+) | 0% survive · 100% Herobrine | 100% survive · 0% 1st · always #2 | 100% survive · 0% 1st · always #3 | **100% survive · 100% 1st** |
+| **Lv 2** (8+) | 0% survive · 100% Herobrine | 100% survive · 0% 1st · always #2 | 100% survive · 0% 1st · always #4 | **100% survive · 100% 1st** |
+| **Lv 3** (9+) | 0% survive · 100% Herobrine | 100% survive · 0% 1st · #3–4 | 0% survive · 100% Herobrine | **100% survive · 100% 1st** |
+| **Lv 4** (10+) | 0% survive · 100% Herobrine | 78% survive · 0% 1st · #5–6 | 2% survive · 0% 1st | **100% survive · 87% 1st** |
+| **Lv 5** (14+) | 0% survive · 100% Herobrine | 64% survive · 0% 1st · always #4 | 0% survive · 100% Herobrine | **91% survive · 74% 1st** |
+| **Lv 6** (17+) | 0% survive · 100% Herobrine | 100% survive · 0% 1st · always #4 | 82% survive · 0% 1st · mostly #8 | **100% survive · 87% 1st** |
+
+Hoarding always lets Herobrine win. Passive giving usually keeps the Beacon lit, but the Free-Rider (and on later levels the Bluffer) coasts ahead of you. Challenging carelessly, or tying, drains your wallet. Reading the pledges and past contributions, then challenging a freeloader while giving strictly more, is what wins.
+
+**Balance tweak:** because a Challenge no longer adds a forced +2 to the Beacon, the **Lv 4 goal moved from 11 to 10**. At 11, passive giving never survived and smart play survived only 22% of games. The other goals are unchanged.
 
 ---
 
@@ -137,6 +144,14 @@ The smart policy reads **only public history** (past contributions, Wards, walle
 | Lv 6 Council — 8 players, including The Warden | Phone View (390×844) |
 |---|---|
 | ![Lv 6 council with Barnaby, Otto, Vesper, Grim, Bouldor, Bram and The Warden](docs/screenshots/5_lv6_council.png) | <img src="docs/screenshots/6_phone_view.png" alt="Phone title screen with Steve and Alex picker and locked Lv 2 to Lv 6" width="260"> |
+
+| Challenge at Dusk — free to declare | Challenge WON — 3 vs 0 · +3 💎 |
+|---|---|
+| ![Lv 1 Dusk with Barnaby challenged](docs/screenshots/7_challenge_dusk.png) | ![Midnight Reveal showing Challenge WON vs Barnaby 3 vs 0 plus 3 Emeralds](docs/screenshots/8_challenge_won.png) |
+
+| Challenge LOST on a draw — 3 vs 3 · −3 💎 | |
+|---|---|
+| ![Midnight Reveal showing Challenge LOST vs Otto on a 3 vs 3 draw, minus 3 Emeralds](docs/screenshots/9_challenge_draw_lost.png) | |
 
 ---
 
@@ -200,8 +215,8 @@ docker run -d --name oakwood-herobrine --runtime nvidia \
 | `POST` | `/api/new-game` (alias `/api/reset`) | `{"seed": 42, "start": true, "level": 1, "avatar": "steve"}` |
 | `POST` | `/api/config` | Set `level` (1–6) and/or `avatar` (`steve` or `alex`) on the title screen |
 | `POST` | `/api/start` | Move from the title screen into Night 1 Dusk |
-| `POST` | `/api/callout` | `{"target": "barnaby"}` or `{"target": null}` |
-| `POST` | `/api/contribute` | `{"amount": 0..4, "callout": optional}` (strict JSON int validation) |
+| `POST` | `/api/challenge` (legacy alias `/api/callout`) | `{"target": "barnaby"}` or `{"target": null}` to toggle tonight's Challenge |
+| `POST` | `/api/contribute` | `{"amount": 0..4, "challenge": optional}` (legacy alias `callout`; strict JSON int validation) |
 | `POST` | `/api/next-night` | Move from the Midnight Reveal to the next night or Game Over |
 
 Level unlocking is tracked per browser in `localStorage`; the JSON API itself accepts any level from 1 to 6.
@@ -233,7 +248,7 @@ Uses only Python's standard library plus Pillow (no running LLM or GPU required)
 ├── scripts/
 │   └── entrypoint.sh      Starts llama-server and app/server.py
 ├── tests/
-│   └── test_oakwood.py    Unit, LLM validator, HTTP API, UI, and 1,000-seed public-info simulation tests
+│   └── test_oakwood.py    Unit, Challenge wager, LLM validator, HTTP API, UI, and 100-seed per-level simulation tests
 ├── Dockerfile.jetson      Jetson Orin Nano CUDA Docker build for AdmiralOS
 └── LICENSE                MIT
 `~

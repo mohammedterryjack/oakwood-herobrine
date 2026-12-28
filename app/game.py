@@ -58,7 +58,7 @@ LEVEL_CONFIGS = {
         "title": "Iron Bastion",
         "villagers": ("barnaby", "otto", "witch", "grim", "golem"),
         "archetypes": ("cooperator", "copycat", "cautious", "bluffer", "free_rider"),
-        "threshold": 11,
+        "threshold": 10,
     },
     5: {
         "level": 5,
@@ -96,7 +96,7 @@ ARCHETYPE_INFO = {
     },
     "free_rider": {
         "label": "Free-Rider",
-        "desc": "Contributes 0-1 unless Called Out tonight or shamed last night.",
+        "desc": "Contributes 0-1, and chips in 1 the night after losing a Challenge.",
     },
     "bluffer": {
         "label": "Bluffer",
@@ -113,11 +113,10 @@ INITIAL_EMERALDS = 3
 NIGHTLY_INCOME = 3
 MAX_CONTRIBUTION = 4
 INITIAL_WARDS = 2
-CALLOUT_COST = 1
-CALLOUT_BOOST = 2
-# Fehr & Gachter (2000) altruistic punishment: a Called Out villager whose
-# own planned contribution was at most this much is a caught freeloader.
-FREERIDER_BASE_MAX = 1
+# Challenge wager (v11.1): free to declare, player-only.
+# At the Midnight Reveal, after contributions are paid into the Beacon:
+#   you > them  -> you win:  target pays you min(you, target wallet)
+#   you <= them -> you lose (a draw counts as a loss): you pay target min(them, your wallet)
 
 
 def normalize_level(level):
@@ -207,9 +206,9 @@ class BeaconGame:
             self.phase = "title"  # "title" | "dusk" | "reveal" | "gameover"
             self.wallets = {pid: INITIAL_EMERALDS for pid in self.all_players}
             self.history = []
-            self.pending_callout = None
+            self.pending_challenge = None
             self.total_contributed = {pid: 0 for pid in self.all_players}
-            self.player_callouts = []
+            self.player_challenges = []
 
             # LLM-populated read-only text (always has instant deterministic fallback)
             self.signals = {}
@@ -238,12 +237,12 @@ class BeaconGame:
         return self.history[-1] if self.history else None
 
     def _planned_base_contribution(self, vid):
-        """Deterministic base contribution for villager `vid` before any Call Out tonight."""
+        """Deterministic contribution for villager `vid` tonight."""
         arch = self.archetypes[vid]
         wallet = self.wallets[vid]
         last = self._last_night()
         last_total = last["total"] if last else None
-        last_callout = last["callout"] if last else None
+        last_shamed = last.get("shamed") if last else None
         anyone_zero = (
             any(c == 0 for c in last["contributions"].values()) if last else False
         )
@@ -270,14 +269,14 @@ class BeaconGame:
                 else:
                     base = 0
         elif arch == "free_rider":
-            if last_callout == vid:
+            if last_shamed == vid:
                 base = 1
             elif self.night == 1:
                 base = 1 if r < 0.3 else 0
             else:
                 base = 0
         elif arch == "bluffer":
-            if last_callout == vid:
+            if last_shamed == vid:
                 base = 2
             elif self.night == 1:
                 base = 1
@@ -303,7 +302,7 @@ class BeaconGame:
         """Strict read-only signal tag derived from hidden archetype + game state."""
         arch = self.archetypes[vid]
         last = self._last_night()
-        last_callout = last["callout"] if last else None
+        last_shamed = last.get("shamed") if last else None
         anyone_zero = (
             any(c == 0 for c in last["contributions"].values()) if last else False
         )
@@ -314,7 +313,7 @@ class BeaconGame:
         if arch == "copycat":
             return "pledge_high" if (self.night > 1 and base >= 3) else "conditional"
         if arch == "free_rider":
-            return "shamed" if last_callout == vid else "dodge"
+            return "shamed" if last_shamed == vid else "dodge"
         if arch == "bluffer":
             return "empty_boast"
         if arch == "cautious":
@@ -326,99 +325,105 @@ class BeaconGame:
     def _compute_signals(self):
         self.signals = {vid: self._signal_tag_for(vid) for vid in self.villagers}
 
-    def set_callout(self, target):
-        """Toggle or clear tonight's Call Out target before contributing."""
+    def set_challenge(self, target):
+        """Toggle or clear tonight's Challenge target before contributing (free to declare)."""
         with self.lock:
             if self.phase != "dusk":
-                raise ValueError("can only Call Out during dusk")
+                raise ValueError("can only Challenge during dusk")
             if target is None or target == "":
-                self.pending_callout = None
+                self.pending_challenge = None
                 self.updated_at = time.time()
                 return None
             if target not in self.villagers:
                 raise ValueError(f"unknown villager: {target}")
-            if self.pending_callout == target:
-                self.pending_callout = None
+            if self.pending_challenge == target:
+                self.pending_challenge = None
                 self.updated_at = time.time()
                 return None
-            if self.wallets[PLAYER_ID] < CALLOUT_COST:
-                raise ValueError("not enough Emeralds to Call Out")
-            self.pending_callout = target
+            self.pending_challenge = target
             self.updated_at = time.time()
-            return self.pending_callout
+            return self.pending_challenge
+
+    # Backward-compatible alias for older clients.
+    set_callout = set_challenge
 
     def max_player_contribution(self):
-        cost = CALLOUT_COST if self.pending_callout else 0
-        avail = max(0, self.wallets[PLAYER_ID] - cost)
-        return min(MAX_CONTRIBUTION, avail)
+        return min(MAX_CONTRIBUTION, max(0, self.wallets[PLAYER_ID]))
 
-    def submit_contribution(self, amount, callout=None):
-        """Lock in player's secret contribution (and optional Call Out) for tonight."""
+    def submit_contribution(self, amount, challenge=None, callout=None):
+        """Lock in player's secret contribution (and optional Challenge) for tonight."""
         with self.lock:
             if self.phase != "dusk":
                 raise ValueError("not accepting contributions in phase " + self.phase)
             if not isinstance(amount, int) or isinstance(amount, bool):
                 raise ValueError("amount must be an integer")
 
-            if callout is not None:
-                if callout == "" or callout is False:
-                    self.pending_callout = None
-                elif callout in self.villagers:
-                    self.pending_callout = callout
+            if challenge is None and callout is not None:
+                challenge = callout  # backward-compatible alias
+            if challenge is not None:
+                if challenge == "" or challenge is False:
+                    self.pending_challenge = None
+                elif challenge in self.villagers:
+                    self.pending_challenge = challenge
                 else:
-                    raise ValueError(f"unknown villager: {callout}")
+                    raise ValueError(f"unknown villager: {challenge}")
 
-            target = self.pending_callout
-            callout_spent = CALLOUT_COST if target else 0
-            if callout_spent > self.wallets[PLAYER_ID]:
-                raise ValueError("not enough Emeralds for Call Out")
-
-            avail = self.wallets[PLAYER_ID] - callout_spent
+            target = self.pending_challenge
+            avail = self.wallets[PLAYER_ID]
             if amount < 0 or amount > MAX_CONTRIBUTION or amount > avail:
                 raise ValueError(f"amount must be between 0 and {min(MAX_CONTRIBUTION, avail)}")
 
+            # 1) Everyone pays their own secret contribution into the Beacon.
             contributions = {PLAYER_ID: amount}
-            callout_gain = 0
-            base_of_target = None
             for vid in self.villagers:
-                base = self._planned_base_contribution(vid)
-                if vid == target:
-                    base_of_target = base
-                    forced = min(MAX_CONTRIBUTION, self.wallets[vid], base + CALLOUT_BOOST)
-                    callout_gain = forced - base
-                    contributions[vid] = forced
-                else:
-                    contributions[vid] = base
-
-            self.wallets[PLAYER_ID] -= callout_spent
+                contributions[vid] = self._planned_base_contribution(vid)
             for pid in self.all_players:
                 self.wallets[pid] -= contributions[pid]
                 self.total_contributed[pid] += contributions[pid]
 
+            # 2) Resolve the Challenge wager on the revealed contributions.
+            challenge_info = None
+            shamed = None
             if target:
-                self.player_callouts.append({
+                you = contributions[PLAYER_ID]
+                them = contributions[target]
+                if you > them:
+                    won = True
+                    paid = min(you, self.wallets[target])
+                    self.wallets[target] -= paid
+                    self.wallets[PLAYER_ID] += paid
+                    delta = paid
+                    shamed = target
+                else:
+                    won = False
+                    paid = min(them, self.wallets[PLAYER_ID])
+                    self.wallets[PLAYER_ID] -= paid
+                    self.wallets[target] += paid
+                    delta = -paid
+                challenge_info = {
+                    "target": target,
+                    "you": you,
+                    "them": them,
+                    "won": won,
+                    "draw": you == them,
+                    "amount": paid,
+                    "delta": delta,
+                }
+                self.player_challenges.append({
                     "night": self.night,
                     "target": target,
                     "archetype": self.archetypes[target],
-                    "gain": callout_gain,
+                    "won": won,
+                    "delta": delta,
                 })
 
+            # 3) Beacon outcome and bonus split.
             total = sum(contributions.values())
             passed = total >= self.threshold
             bonus = compute_bonus(total, self.threshold, len(self.all_players))
             ward_cracked = False
-
-            # Caught freeloader: Called Out tonight AND their own planned base was <= 1.
-            # They still pay the forced +2, but forfeit tonight's Beacon bonus split.
-            # Calling Out an honest contributor (base >= 2) only costs the caller 1 Emerald.
-            punished = None
-            if target and base_of_target is not None and base_of_target <= FREERIDER_BASE_MAX:
-                punished = target
-
             if passed:
                 for pid in self.all_players:
-                    if pid == punished:
-                        continue
                     self.wallets[pid] += bonus
             else:
                 self.wards = max(0, self.wards - 1)
@@ -427,10 +432,9 @@ class BeaconGame:
             record = {
                 "night": self.night,
                 "contributions": contributions,
-                "callout": target,
-                "callout_gain": callout_gain,
-                "punished": punished,
-                "bonus_forfeited": bonus if (punished and passed) else 0,
+                "challenge": target,
+                "challenge_result": challenge_info,
+                "shamed": shamed,
                 "total": total,
                 "threshold": self.threshold,
                 "passed": passed,
@@ -441,7 +445,7 @@ class BeaconGame:
                 "signals": dict(self.signals),
             }
             self.history.append(record)
-            self.pending_callout = None
+            self.pending_challenge = None
             self.reveal_reaction = {"speaker": "", "text": "", "source": "fallback"}
 
             if self.wards == 0:
@@ -465,7 +469,7 @@ class BeaconGame:
             for pid in self.all_players:
                 self.wallets[pid] += NIGHTLY_INCOME
             self.phase = "dusk"
-            self.pending_callout = None
+            self.pending_challenge = None
             self._compute_signals()
             self.updated_at = time.time()
             return self.phase
@@ -519,15 +523,21 @@ class BeaconGame:
         """Deterministic Game Theory Strategy Profile for the player."""
         nights_played = max(1, len(self.history))
         avg_contrib = self.total_contributed[PLAYER_ID] / float(nights_played)
-        callouts_used = len(self.player_callouts)
-        effective_callouts = sum(1 for c in self.player_callouts if c["gain"] >= 2)
+        challenges_used = len(self.player_challenges)
+        challenges_won = sum(1 for c in self.player_challenges if c["won"])
         survived = self.wards > 0
 
-        if callouts_used >= 2 and effective_callouts >= 2 and survived:
+        if challenges_won >= 2 and survived:
             return {
-                "id": "altruistic_enforcer",
-                "title": "Altruistic Enforcer",
-                "summary": "Used costly punishment to police free-riders and keep Oakwood's Beacon lit.",
+                "id": "sharp_challenger",
+                "title": "Sharp Challenger",
+                "summary": "Read the freeloaders right and won Challenge wagers while keeping the Beacon lit.",
+            }
+        if challenges_used >= 2 and challenges_won == 0 and avg_contrib < 2.8:
+            return {
+                "id": "reckless_challenger",
+                "title": "Reckless Challenger",
+                "summary": "Picked Challenge fights you could not win and paid the wager to loyal villagers.",
             }
         if avg_contrib >= 2.8:
             return {
@@ -564,7 +574,8 @@ class BeaconGame:
             {
                 "night": h["night"],
                 "amount": h["contributions"][vid],
-                "called_out": h["callout"] == vid,
+                "challenged": h["challenge"] == vid,
+                "challenge_won": (h["challenge"] == vid and bool(h["challenge_result"] and h["challenge_result"]["won"])),
             }
             for h in self.history
         ]
@@ -581,7 +592,7 @@ class BeaconGame:
                     "role": meta["role"],
                     "wallet": self.wallets[vid],
                     "pledge": self.pledges.get(vid, ""),
-                    "called_out": self.pending_callout == vid,
+                    "challenged": self.pending_challenge == vid,
                     "history": self.villager_history(vid),
                 }
                 if reveal_archetypes:
@@ -610,16 +621,15 @@ class BeaconGame:
                 "max_wards": INITIAL_WARDS,
                 "threshold": self.threshold,
                 "nightly_income": NIGHTLY_INCOME,
-                "callout_cost": CALLOUT_COST,
-                "callout_boost": CALLOUT_BOOST,
+                "challenge_cost": 0,
                 "player": {
                     "avatar": self.avatar,
                     "name": AVATAR_META[self.avatar]["name"],
                     "wallet": self.wallets[PLAYER_ID],
                     "max_contribution": self.max_player_contribution(),
                     "total_contributed": self.total_contributed[PLAYER_ID],
-                    "pending_callout": self.pending_callout,
-                    "can_callout": self.wallets[PLAYER_ID] >= CALLOUT_COST,
+                    "pending_challenge": self.pending_challenge,
+                    "can_challenge": True,
                 },
                 "villagers": villagers,
                 "last_night": last_night,
@@ -637,7 +647,9 @@ class BeaconGame:
                     "next_level": self.level + 1 if (self.wards > 0 and self.level < MAX_LEVEL) else None,
                     "leaderboard": self.leaderboard(),
                     "strategy_profile": self.strategy_profile(),
-                    "callouts_used": len(self.player_callouts),
+                    "challenges_used": len(self.player_challenges),
+                    "challenges_won": sum(1 for c in self.player_challenges if c["won"]),
+                    "challenge_net": sum(c["delta"] for c in self.player_challenges),
                     "debrief": self.debrief,
                 }
             return out

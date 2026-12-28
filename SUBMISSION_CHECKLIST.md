@@ -20,6 +20,6 @@ Official rules: https://admrl.co/holiday-pi-bake-off
 
 ## 2. Local code and live Jetson CUDA verification
 
-- [x] Deterministic Public Goods / Free-Rider engine (Beacon threshold 11, Fehr–Gächter Call Out punishment with caught-freeloader bonus forfeit, 1,000-seed public-info simulation passing).
+- [x] Deterministic Public Goods / Free-Rider engine with the free, player-only Challenge wager (strictly more wins; a draw or less loses; payouts capped at the loser's wallet), verified with a 100-seed simulation on each of Lv 1–6.
 - [x] Automated test suite: `python3 -m unittest discover -s tests -p 'test_*.py'` (18/18 passing).
 - [x] Live AdmiralOS CUDA playthrough on v8: **5/5** batched Dusk Pledges `source=llm` (avg 3.14 s), **5/5** Midnight Reactions `source=llm` (avg 0.68 s), live End-of-Game Strategy Debrief `source=llm` with 0 hallucinated numbers, `/favicon.ico` 204, strict integer validation returning 400 on `"2"` / booleans.

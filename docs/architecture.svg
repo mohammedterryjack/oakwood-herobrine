@@ -42,7 +42,7 @@
   <text x="605" y="142" text-anchor="middle" fill="#fbbf24" font-family="ui-sans-serif, sans-serif" font-size="13" font-weight="700">Deterministic engine</text>
   <text x="605" y="162" text-anchor="middle" fill="#f0d48a" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">app/game.py</text>
   <text x="605" y="184" text-anchor="middle" fill="#c9d1d9" font-family="ui-sans-serif, sans-serif" font-size="11">Public Goods, 6-level ladder</text>
-  <text x="605" y="202" text-anchor="middle" fill="#c9d1d9" font-family="ui-sans-serif, sans-serif" font-size="11">Fehr-Gachter Call Out</text>
+  <text x="605" y="202" text-anchor="middle" fill="#c9d1d9" font-family="ui-sans-serif, sans-serif" font-size="11">Challenge wager</text>
   <text x="605" y="220" text-anchor="middle" fill="#c9d1d9" font-family="ui-sans-serif, sans-serif" font-size="11">Hidden archetypes + signal tags</text>
   <text x="605" y="246" text-anchor="middle" fill="#8b949e" font-family="ui-sans-serif, sans-serif" font-size="10.5">Owns every Emerald and Ward</text>
 
@@ -65,7 +65,7 @@
   <text x="865" y="150" text-anchor="middle" fill="#7ee787" font-family="ui-sans-serif, sans-serif" font-size="13.5" font-weight="700">Beacon Council UI</text>
   <text x="865" y="172" text-anchor="middle" fill="#c9d1d9" font-family="ui-sans-serif, sans-serif" font-size="11.5">Phone + desktop browser</text>
   <text x="865" y="192" text-anchor="middle" fill="#8b949e" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">http://jetson:8091</text>
-  <text x="865" y="210" text-anchor="middle" fill="#8b949e" font-family="ui-sans-serif, sans-serif" font-size="10.5">Pledges, tally, Call Out</text>
+  <text x="865" y="210" text-anchor="middle" fill="#8b949e" font-family="ui-sans-serif, sans-serif" font-size="10.5">Pledges, tally, Challenge</text>
 
   <rect x="772" y="262" width="186" height="100" rx="10" fill="#211c2e" stroke="#bc8cff" stroke-width="1.6"/>
   <text x="865" y="292" text-anchor="middle" fill="#d2a8ff" font-family="ui-sans-serif, sans-serif" font-size="13" font-weight="700">llama.cpp CUDA</text>

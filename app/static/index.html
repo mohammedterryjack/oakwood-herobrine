@@ -159,6 +159,11 @@
   .tally-cell.zero { border-color: rgba(248,113,113,0.5); }
   .tally-cell .amt { font-weight: 900; font-size: 15px; flex-shrink: 0; }
   .tally-cell .tag { font-size: 10.5px; color: var(--gold); }
+  .challenge-result { margin: -2px 0 10px; padding: 8px 11px; border-radius: 10px; font-size: 13.5px; font-weight: 800;
+    text-align: center; border: 1.5px solid var(--border); background: var(--panel-2); }
+  .challenge-result.won { color: #d1fae5; border-color: rgba(52,211,153,0.6); background: rgba(16,185,129,0.14); }
+  .challenge-result.lost { color: #fecaca; border-color: rgba(248,113,113,0.55); background: rgba(248,113,113,0.12); }
+  .challenge-result.hidden { display: none; }
   .reaction-box { display: flex; align-items: center; gap: 10px; background: var(--panel-2); border-left: 4px solid var(--gold);
     border-radius: 10px; padding: 8px 10px; margin-bottom: 12px; }
   .reaction-box .portrait { width: 44px; height: 44px; grid-row: auto; }
@@ -250,7 +255,7 @@
     <ul id="rulesBox" class="rules hidden">
       <li><b>Beacon holds</b> → everyone splits a 1.5× 💎 bonus</li>
       <li><b>Beacon falls short</b> → 1 Ward cracks (2 cracks = Herobrine wins)</li>
-      <li><b>Call Out -1 💎</b> → forces +2 · caught freeloader loses the bonus</li>
+      <li><b>⚔️ Challenge (free)</b> → give strictly more than them to win their 💎 · draw or less = you pay</li>
       <li><b>Hidden roles</b> shuffle randomly every run · most 💎 wins</li>
     </ul>
     <button id="startBtn" class="primary-btn">Start Lv 1</button>
@@ -262,7 +267,7 @@
       <p class="ctl-label">Pledge 0–4 💎</p>
       <div id="picker" class="picker"></div>
       <div class="callout-row">
-        <label class="ctl-label" for="calloutSelect" style="margin:0;white-space:nowrap;">Call Out (-1 💎)</label>
+        <label class="ctl-label" for="calloutSelect" style="margin:0;white-space:nowrap;">⚔️ Challenge</label>
         <select id="calloutSelect"><option value="">None</option></select>
       </div>
       <button id="submitBtn" class="primary-btn">Submit</button>
@@ -275,6 +280,7 @@
       <div id="revealTotal" class="n"></div>
     </div>
     <div id="tallyGrid" class="tally-grid"></div>
+    <div id="challengeResult" class="challenge-result hidden" aria-live="polite"></div>
     <div class="reaction-box">
       <img id="reactorImg" class="portrait" alt="" />
       <div>
@@ -300,6 +306,7 @@
       <thead><tr><th>#</th><th>Player</th><th>Type</th><th>💎</th></tr></thead>
       <tbody id="lbBody"></tbody>
     </table>
+    <div id="goChallengeResult" class="challenge-result hidden"></div>
     <p id="goDebriefText" class="debrief-line"></p>
     <p id="unlockCallout" class="unlock-callout hidden" aria-live="polite"></p>
     <div class="go-actions">
@@ -314,6 +321,7 @@
 const AVATAR_KEY = "oakwood_avatar";
 const CLEARED_KEY = "oakwood_cleared_levels";
 let STATE = null;
+let LAST_GO_CHALLENGE_KEY = null;
 let SELECTED_AMT = 2;
 let SELECTED_AVATAR = "steve";
 let CLEARED_LEVELS = new Set();
@@ -564,7 +572,7 @@ const AUDIO = (() => {
     noise(c, { f: 2600, q: 3, dur: 0.045, gain: 0.16 });
     tone(c, { type: "square", f: 1500, f2: 900, dur: 0.04, gain: 0.05 });
   });
-  // Select/clear Call Out target: sharp accusation bell/ping
+  // Select/clear Challenge target: sharp accusation bell/ping
   function sfxPing(on) {
     synth(on ? "callout_select" : "callout_clear", (c) => {
       const f = on ? 1760 : 1175;
@@ -578,11 +586,11 @@ const AUDIO = (() => {
     tone(c, { type: "sine", f: 120, f2: 42, dur: 0.32, gain: 0.32 });
     noise(c, { filter: "lowpass", f: 500, dur: 0.09, gain: 0.18 });
   });
-  // Call Out caught a freeloader: bright emerald coin chime
+  // Challenge won: bright emerald coin chime
   const sfxCaught = synth("callout_caught", (c) => {
     [1318.5, 1760, 2093, 2637].forEach((f, i) => tone(c, { type: "triangle", f, at: i * 0.07, dur: 0.28, gain: 0.1 }));
   });
-  // Call Out missed: hollow wooden thunk
+  // Challenge lost (including a draw): hollow wooden thunk
   const sfxMissed = synth("callout_missed", (c) => {
     tone(c, { type: "triangle", f: 210, f2: 120, dur: 0.2, gain: 0.22, lp: 700 });
     noise(c, { filter: "lowpass", f: 900, dur: 0.08, gain: 0.12 });
@@ -766,13 +774,12 @@ function renderDusk(st) {
   const grid = $("villagersGrid"); grid.innerHTML = "";
   for (const v of st.villagers) {
     const card = document.createElement("div");
-    card.className = "vcard" + (v.called_out ? " called" : "");
+    card.className = "vcard" + (v.challenged ? " called" : "");
     card.dataset.vid = v.id;
     const histHtml = v.history.map(h => {
       const cls = h.amount === 0 ? "zero" : (h.amount >= 3 ? "high" : "");
-      return '<span class="hbadge ' + cls + (h.called_out ? " co" : "") + '">' + h.amount + (h.called_out ? "!" : "") + "</span>";
+      return '<span class="hbadge ' + cls + (h.challenged ? " co" : "") + '"' + (h.challenged ? ' title="' + (h.challenge_won ? "Challenge won" : "Challenge lost") + '"' : "") + '>' + h.amount + (h.challenged ? "⚔" : "") + "</span>";
     }).join("");
-    const canCall = st.player.can_callout || v.called_out;
     const quoteHtml = st.llm_busy
       ? thinkingHtml()
       : "\u201C" + esc(v.pledge || "Ready for tonight.") + "\u201D";
@@ -782,19 +789,18 @@ function renderDusk(st) {
       '<span class="wallet-chip">\uD83D\uDC8E ' + v.wallet + "</span>" +
       '<div class="quote">' + quoteHtml + "</div>" +
       '<div class="vfoot"><div class="hist-row">' + histHtml + "</div>" +
-      '<button class="callout-btn ' + (v.called_out ? "active" : "") + '" ' + (canCall ? "" : "disabled") + ">" + (v.called_out ? "Called Out \u2715" : "Call Out") + "</button></div>";
+      '<button class="callout-btn ' + (v.challenged ? "active" : "") + '" aria-pressed="' + (v.challenged ? "true" : "false") + '">' + (v.challenged ? "Challenged \u2715" : "\u2694\uFE0F Challenge") + "</button></div>";
     card.querySelector(".callout-btn").addEventListener("click", () => {
       AUDIO.unlock(STATE);
-      AUDIO.sfxPing(!v.called_out);
-      api("/api/callout", { target: v.called_out ? null : v.id });
+      AUDIO.sfxPing(!v.challenged);
+      api("/api/challenge", { target: v.challenged ? null : v.id });
     });
     grid.appendChild(card);
   }
   const sel = $("calloutSelect");
-  const targetId = st.player.pending_callout || "";
+  const targetId = st.player.pending_challenge || "";
   sel.innerHTML = '<option value="">None</option>' + st.villagers.map(v => '<option value="' + esc(v.id) + '">' + esc(v.name) + "</option>").join("");
   sel.value = targetId;
-  sel.disabled = !st.player.can_callout && !targetId;
 
   const picker = $("picker"); picker.innerHTML = "";
   for (let amt = 0; amt <= 4; amt++) {
@@ -827,9 +833,9 @@ function renderReveal(st) {
       void banner.offsetWidth;
       banner.classList.add("ward-crack-fx");
     }
-    if (rec.callout) {
-      const caught = rec.punished === rec.callout;
-      setTimeout(() => caught ? AUDIO.sfxCaught() : AUDIO.sfxMissed(), lost ? 200 : 900);
+    const cr = rec.challenge_result;
+    if (cr) {
+      setTimeout(() => cr.won ? AUDIO.sfxCaught() : AUDIO.sfxMissed(), lost ? 200 : 900);
     }
   }
   $("revealTitle").textContent = rec.passed ? "Beacon Held" : (st.wards === 0 ? "Beacon Out" : "Ward Cracked");
@@ -844,10 +850,23 @@ function renderReveal(st) {
     const cell = document.createElement("div");
     cell.className = "tally-cell" + (amt === 0 ? " zero" : "");
     let tag = "";
-    if (rec.callout === pid) tag = rec.punished === pid ? ' <span class="tag">caught</span>' : ' <span class="tag">called</span>';
+    if (rec.challenge === pid) tag = rec.challenge_result && rec.challenge_result.won ? ' <span class="tag">lost ⚔</span>' : ' <span class="tag">⚔</span>';
     const avImg = pid === "you" ? '<img class="mini-av" src="/img/' + esc(pAv) + '.webp" alt="" />' : "";
     cell.innerHTML = '<span class="who">' + avImg + esc(names[pid] || pid) + tag + '</span><span class="amt" style="color:' + (amt === 0 ? "var(--danger)" : "var(--emerald)") + '">' + amt + "</span>";
     grid.appendChild(cell);
+  }
+  const crEl = $("challengeResult");
+  const cr = rec.challenge_result;
+  if (cr) {
+    const tName = names[cr.target] || cr.target;
+    const vs = cr.you + " vs " + cr.them + (cr.draw ? " draw" : "");
+    crEl.textContent = cr.won
+      ? "\u2694\uFE0F Challenge WON vs " + tName + " (" + vs + ") \u00B7 +" + cr.amount + " \uD83D\uDC8E"
+      : "\u2694\uFE0F Challenge LOST vs " + tName + " (" + vs + ") \u00B7 -" + cr.amount + " \uD83D\uDC8E";
+    crEl.className = "challenge-result " + (cr.won ? "won" : "lost");
+  } else {
+    crEl.textContent = "";
+    crEl.className = "challenge-result hidden";
   }
   const react = st.reveal_reaction || {};
   const sp = react.speaker || (st.villagers[0] && st.villagers[0].id) || "barnaby";
@@ -888,6 +907,25 @@ function renderGameOver(st) {
   $("goRank").textContent = go.survived
     ? ("#" + go.rank + "/" + totalP + " \u00B7 \uD83D\uDC8E " + st.player.wallet)
     : ("Lv " + st.level + " \u00B7 Night " + st.night);
+
+  // A 0-Ward defeat jumps straight past the Midnight Reveal, so show that night's Challenge result here.
+  const goCr = $("goChallengeResult");
+  const lastCr = st.last_night && st.last_night.challenge_result;
+  if (!go.survived && lastCr) {
+    const tName = ((st.villagers.find(v => v.id === lastCr.target) || {}).name) || lastCr.target;
+    const vs = lastCr.you + " vs " + lastCr.them + (lastCr.draw ? " draw" : "");
+    goCr.textContent = lastCr.won
+      ? "\u2694\uFE0F Challenge WON vs " + tName + " (" + vs + ") \u00B7 +" + lastCr.amount + " \uD83D\uDC8E"
+      : "\u2694\uFE0F Challenge LOST vs " + tName + " (" + vs + ") \u00B7 -" + lastCr.amount + " \uD83D\uDC8E";
+    goCr.className = "challenge-result " + (lastCr.won ? "won" : "lost");
+    if (goKey !== LAST_GO_CHALLENGE_KEY) {
+      LAST_GO_CHALLENGE_KEY = goKey;
+      setTimeout(() => lastCr.won ? AUDIO.sfxCaught() : AUDIO.sfxMissed(), 900);
+    }
+  } else {
+    goCr.textContent = "";
+    goCr.className = "challenge-result hidden";
+  }
 
   const deb = go.debrief || {};
   const debBusy = !!st.llm_busy && deb.source !== "llm";
@@ -1014,7 +1052,7 @@ $("calloutSelect").addEventListener("change", (e) => {
   AUDIO.unlock(STATE);
   const v = e.target.value || null;
   AUDIO.sfxPing(!!v);
-  api("/api/callout", { target: v });
+  api("/api/challenge", { target: v });
 });
 $("startBtn").addEventListener("click", () => {
   LAST_REVEAL_KEY = null; LAST_GAMEOVER_KEY = null;
