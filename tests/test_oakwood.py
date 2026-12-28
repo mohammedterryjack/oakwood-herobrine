@@ -2240,3 +2240,128 @@ class TestLv7ChickenHTTP(TestHTTPServerAPI.__bases__[0]):
         code, raw, _ = self._req("/api/new-game", {"seed": 21, "level": 3, "start": True})
         code, _, _ = self._req("/api/lock-zero", {})
         self.assertEqual(code, 400, "Lock 0 only on Lv 7")
+
+
+class TestV22JetsonLLMSpeedups(unittest.TestCase):
+    """v22: prompt caching in every llama-server request, entrypoint flags, Lv 7 cosmetics."""
+
+    def _capture_call(self, fn, *args):
+        sent = []
+
+        class _Resp:
+            status = 200
+            def read(self):
+                return json.dumps({"choices": [{"message": {"content": "{}"}}]}).encode()
+            def __enter__(self):
+                return self
+            def __exit__(self, *a):
+                return False
+
+        def fake_urlopen(req, timeout=None):
+            sent.append(json.loads(req.data.decode()))
+            return _Resp()
+
+        with mock.patch.object(llm.urllib.request, "urlopen", side_effect=fake_urlopen):
+            try:
+                fn(*args)
+            except Exception:
+                pass
+        return sent
+
+    def test_every_llm_request_asks_for_prompt_caching(self):
+        g = G.BeaconGame(seed=5, level=3)
+        g.start_game()
+        calls = []
+        calls += self._capture_call(llm.generate_dusk, g)
+        calls += self._capture_call(llm.generate_pledges, g)
+        rec = g.submit_contribution(2)
+        calls += self._capture_call(llm.generate_reveal_reaction, g, rec)
+        calls += self._capture_call(llm.generate_debrief, g)
+        self.assertGreaterEqual(len(calls), 4)
+        for body in calls:
+            self.assertIs(body.get("cache_prompt"), True)
+
+    def test_pledge_system_prompt_is_stable_across_nights(self):
+        g = G.BeaconGame(seed=9, level=2)
+        g.start_game()
+        first = llm.build_pledge_messages(g)[0]["content"]
+        g.submit_contribution(3)
+        if g.phase == "reveal":
+            g.advance_night()
+        self.assertEqual(g.phase, "dusk")
+        self.assertGreater(g.night, 1)
+        self.assertEqual(llm.build_pledge_messages(g)[0]["content"], first)
+        dusk_sys = llm.build_dusk_messages(g)[0]["content"]
+        self.assertNotIn("Night", dusk_sys)
+
+    def _entrypoint_args(self, env):
+        import os
+        import subprocess
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            fake = Path(d) / "llama-server"
+            fake.write_text("#!/bin/sh\nprintf '%s\\n' \"$*\" > \"" + d + "/args.txt\"\nsleep 1\n")
+            fake.chmod(0o755)
+            full = dict(os.environ)
+            for k in ("DRAFT_MODEL_PATH", "LLAMA_FLASH_ATTN", "LLAMA_KV_Q8", "LLM_CTX", "LLAMA_NGL"):
+                full.pop(k, None)
+            full.update(env)
+            full["PATH"] = d + os.pathsep + full.get("PATH", "")
+            full["START_LLAMA"] = "1"
+            full["LLAMA_URL"] = "http://127.0.0.1:18092"
+            proc = subprocess.Popen(["sh", str(ROOT / "scripts" / "entrypoint.sh")], env=full,
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            out = Path(d) / "args.txt"
+            for _ in range(50):
+                if out.exists() and out.read_text().strip():
+                    break
+                import time
+                time.sleep(0.1)
+            proc.terminate()
+            proc.wait(timeout=10)
+            return out.read_text().strip() if out.exists() else ""
+
+    def test_entrypoint_shell_syntax(self):
+        import subprocess
+        r = subprocess.run(["sh", "-n", str(ROOT / "scripts" / "entrypoint.sh")], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_entrypoint_cpu_defaults_unchanged_without_jetson_env(self):
+        args = self._entrypoint_args({})
+        self.assertIn("-c 4096", args)
+        for flag in ("-fa", "-md", "-ctk", "--spec-draft-n-max", "--draft-max"):
+            self.assertNotIn(flag, args.split())
+
+    def test_entrypoint_jetson_speedup_flags(self):
+        import tempfile
+        with tempfile.NamedTemporaryFile(suffix=".gguf") as draft:
+            args = self._entrypoint_args({
+                "LLAMA_FLASH_ATTN": "1", "LLM_CTX": "2048", "LLAMA_NGL": "99",
+                "DRAFT_MODEL_PATH": draft.name,
+            }).split()
+        self.assertEqual(args[args.index("-c") + 1], "2048")
+        self.assertEqual(args[args.index("-fa") + 1], "on")
+        self.assertEqual(args[args.index("-ctk") + 1], "q8_0")
+        self.assertEqual(args[args.index("-ctv") + 1], "q8_0")
+        self.assertIn("-md", args)
+        self.assertEqual(args[args.index("-ngld") + 1], "99")
+        self.assertEqual(args[args.index("--spec-draft-n-max") + 1], "6")
+        self.assertNotIn("--draft-max", args)
+
+    def test_entrypoint_skips_missing_draft_model(self):
+        args = self._entrypoint_args({"LLAMA_FLASH_ATTN": "1", "DRAFT_MODEL_PATH": "/nonexistent/draft.gguf"}).split()
+        self.assertNotIn("-md", args)
+        self.assertIn("-fa", args)
+
+    def test_jetson_dockerfile_sets_speedup_env_and_draft_model(self):
+        df = (ROOT / "Dockerfile.jetson").read_text(encoding="utf-8")
+        self.assertIn("qwen2.5-0.5b-instruct-q4_k_m.gguf", df)
+        self.assertIn("DRAFT_MODEL_PATH=/app/models/llm/qwen2.5-0.5b-instruct-q4_k_m.gguf", df)
+        self.assertIn("LLAMA_FLASH_ATTN=1", df)
+
+    def test_lv7_cosmetics(self):
+        html = (ROOT / "app" / "static" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("Warden Locked 0", html)
+        self.assertIn("ch.warden_locked_tonight) { btn.textContent", html)
+        self.assertIn("The Brink \\u00B7 1v1 Chicken", html)
+        self.assertIn("Both Crashed", html)

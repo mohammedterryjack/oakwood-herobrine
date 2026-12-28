@@ -1296,6 +1296,10 @@ function render(st) {
   AUDIO.syncForState(st);
   if (st.phase !== "reveal") { BEACON_VIEW.wards = st.wards; BEACON_VIEW.flicker = false; $("beaconCanvas").classList.toggle("snuffed", st.wards === 0); }
   renderFuel(st);
+  // Top banner subtitle: Lv 7 is 1v1 Chicken, so say so during play (also after a mid-game reload).
+  if (st.phase !== "title" && isChicken(st)) {
+    $("objectiveText").textContent = "The Brink \u00B7 1v1 Chicken \u2014 survive with more \uD83D\uDC8E.";
+  }
   if (st.phase === "title") renderTitle(st);
   if (st.phase === "dusk") renderDusk(st);
   if (st.phase === "reveal") renderReveal(st);
@@ -1329,6 +1333,7 @@ function renderChickenDusk(st) {
   btn.classList.toggle("on", !!ch.player_locked_tonight);
   if (ch.player_locked_tonight) { btn.textContent = "\uD83D\uDD25 Locked 0"; btn.disabled = true; }
   else if (ch.player_lock_used) { btn.textContent = "\uD83D\uDD25 Lock 0 \u00B7 Used"; btn.disabled = true; }
+  else if (ch.warden_locked_tonight) { btn.textContent = "\uD83D\uDD25 Warden Locked 0"; btn.disabled = true; }
   else { btn.textContent = "\uD83D\uDD25 Lock 0 (1 left)"; btn.disabled = !ch.can_lock_zero; }
   btn.title = ch.warden_locked_tonight ? "The Warden already locked 0 tonight"
     : (!ch.can_lock_zero && !ch.player_lock_used ? "The Warden has fewer than 3 Emeralds" : "Commit to 0 Emeralds tonight (once per match)");
@@ -1839,7 +1844,7 @@ function renderGameOver(st) {
   const totalP = go.total_players || go.leaderboard.length;
   $("goRank").textContent = go.survived
     ? ("#" + go.rank + "/" + totalP + " \u00B7 \uD83D\uDC8E " + st.player.wallet)
-    : ("Lv " + st.level + " \u00B7 Night " + st.night);
+    : (isChicken(st) ? "\uD83D\uDCA5 Both Crashed \u00B7 Night " + st.night : "Lv " + st.level + " \u00B7 Night " + st.night);
 
   // A 0-Ward defeat jumps straight past the Midnight Reveal, so show that night's Challenge result here.
   const goCr = $("goChallengeResult");
@@ -1881,7 +1886,7 @@ function renderGameOver(st) {
     if (row.alive === false) tr.className = (tr.className ? tr.className + " " : "") + "fallen";
     const av = row.avatar || row.id;
     tr.innerHTML =
-      "<td>#" + row.rank + "</td>" +
+      "<td>" + (isChicken(st) && !go.survived ? "\uD83D\uDCA5" : "#" + row.rank) + "</td>" +
       '<td><span class="lb-player"><img class="mini-av" src="/img/' + esc(av) + '.webp' + IMG_V + '" alt="" />' + esc(row.name) +
       (row.alive === false ? '<span class="fallen-badge">\uD83D\uDC80 Fallen</span>' : "") + "</span></td>" +
       '<td><span class="arch-tag">' + esc(row.is_player ? "You" : row.archetype_label) + "</span></td>" +

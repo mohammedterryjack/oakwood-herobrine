@@ -390,6 +390,9 @@ def _call(messages, schema, max_tokens=220, temperature=0.5, timeout=25):
         "messages": messages,
         "temperature": temperature,
         "max_tokens": max_tokens,
+        # v22: reuse the KV cache of the shared prompt prefix from the previous request
+        # (llama-server also defaults this to true; sent explicitly).
+        "cache_prompt": True,
         "response_format": {
             "type": "json_schema",
             "json_schema": {"name": "oakwood", "strict": True, "schema": schema},
@@ -509,14 +512,14 @@ def build_pledge_messages(game):
     keys_txt = ", ".join(vids)
     sysmsg = (
         f"You write short in-character Dusk Pledges for {len(vids)} council members in Oakwood, "
-        f"a Minecraft-style village keeping a Torch Beacon lit ({game.threshold} Emeralds) against the fog. "
+        "a Minecraft-style village keeping a Torch Beacon lit against the fog. "
         f"Return a JSON object with keys: {keys_txt}. "
         "Each value MUST be 1 crisp sentence, max 12 words, no numbers, "
         "matching that character's assigned attitude and voice. "
         "Always speak in FIRST PERSON ('I', 'my', 'we'). Never write your own name or third-person narration. "
         "No ALL-CAPS shouting."
     )
-    usermsg = context + "\nCouncil tonight:\n" + "\n".join(lines)
+    usermsg = f"Beacon goal tonight: {game.threshold} Emeralds. " + context + "\nCouncil tonight:\n" + "\n".join(lines)
     return [{"role": "system", "content": sysmsg}, {"role": "user", "content": usermsg}]
 
 

@@ -1,7 +1,8 @@
 #!/bin/sh
 # Starts the local llama.cpp server (Qwen2.5 Instruct), then the Tiny Town game server.
 # Defaults keep the original Pi/CPU behaviour (1.5B model, CPU only, llama on 127.0.0.1).
-# The Jetson CUDA image (Dockerfile.jetson) sets MODEL_PATH=...3b..., LLAMA_NGL=99, LLAMA_HOST=0.0.0.0.
+# The Jetson CUDA image (Dockerfile.jetson) sets MODEL_PATH=...3b..., LLAMA_NGL=99, LLAMA_HOST=0.0.0.0,
+# plus v22 LLM_CTX=2048, LLAMA_FLASH_ATTN=1 and DRAFT_MODEL_PATH=...0.5b... (speculative decoding).
 set -eu
 export LLAMA_URL="${LLAMA_URL:-http://127.0.0.1:8092}"
 LLAMA_PORT="${LLAMA_URL##*:}"
@@ -25,10 +26,27 @@ if [ "${START_LLAMA:-1}" = "1" ]; then
   if [ -n "${LLAMA_NGL:-}" ]; then
     NGL_ARGS="-ngl ${LLAMA_NGL}"
   fi
-  echo "Starting llama-server model=${MODEL_PATH} ngl=${LLAMA_NGL:-0} host=${LLAMA_HOST:-127.0.0.1} port=${LLAMA_PORT}"
+  # v22 speedups (llama.cpp b13584 syntax, verified against common/arg.cpp):
+  #   -fa on                 Flash Attention takes a value: on|off|auto (a bare -fa would swallow the next arg)
+  #   -ctk q8_0 -ctv q8_0    quantized KV cache; a quantized V cache needs Flash Attention, so tie it to -fa on
+  #   -md / -ngld / --spec-draft-n-max   draft-model speculative decoding
+  #                          (--draft-max was removed in b13584 and aborts startup, so it is not used)
+  EXTRA_ARGS=""
+  if [ "${LLAMA_FLASH_ATTN:-0}" = "1" ]; then
+    EXTRA_ARGS="$EXTRA_ARGS -fa on"
+    if [ "${LLAMA_KV_Q8:-1}" = "1" ]; then
+      EXTRA_ARGS="$EXTRA_ARGS -ctk q8_0 -ctv q8_0"
+    fi
+  fi
+  DRAFT_INFO="none"
+  if [ -n "${DRAFT_MODEL_PATH:-}" ] && [ -f "$DRAFT_MODEL_PATH" ]; then
+    EXTRA_ARGS="$EXTRA_ARGS -md $DRAFT_MODEL_PATH -ngld ${LLAMA_NGLD:-99} --spec-draft-n-max ${LLAMA_DRAFT_MAX:-6}"
+    DRAFT_INFO="$DRAFT_MODEL_PATH"
+  fi
+  echo "Starting llama-server model=${MODEL_PATH} ngl=${LLAMA_NGL:-0} ctx=${LLM_CTX:-4096} draft=${DRAFT_INFO} extra=${EXTRA_ARGS:-none} host=${LLAMA_HOST:-127.0.0.1} port=${LLAMA_PORT}"
   # shellcheck disable=SC2086
   llama-server -m "$MODEL_PATH" --host "${LLAMA_HOST:-127.0.0.1}" --port "$LLAMA_PORT" \
-    -c "${LLM_CTX:-4096}" -t "${LLAMA_THREADS:-4}" $NGL_ARGS --no-ui &
+    -c "${LLM_CTX:-4096}" -t "${LLAMA_THREADS:-4}" $NGL_ARGS $EXTRA_ARGS --no-ui &
   LLAMA_PID=$!
 fi
 
