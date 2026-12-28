@@ -41,7 +41,7 @@
   <rect x="490" y="116" width="230" height="150" rx="10" fill="#1b2430" stroke="#f0b429" stroke-width="1.6"/>
   <text x="605" y="142" text-anchor="middle" fill="#fbbf24" font-family="ui-sans-serif, sans-serif" font-size="13" font-weight="700">Deterministic engine</text>
   <text x="605" y="162" text-anchor="middle" fill="#f0d48a" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">app/game.py</text>
-  <text x="605" y="184" text-anchor="middle" fill="#c9d1d9" font-family="ui-sans-serif, sans-serif" font-size="11">Public Goods, threshold 11</text>
+  <text x="605" y="184" text-anchor="middle" fill="#c9d1d9" font-family="ui-sans-serif, sans-serif" font-size="11">Public Goods, 6-level ladder</text>
   <text x="605" y="202" text-anchor="middle" fill="#c9d1d9" font-family="ui-sans-serif, sans-serif" font-size="11">Fehr-Gachter Call Out</text>
   <text x="605" y="220" text-anchor="middle" fill="#c9d1d9" font-family="ui-sans-serif, sans-serif" font-size="11">Hidden archetypes + signal tags</text>
   <text x="605" y="246" text-anchor="middle" fill="#8b949e" font-family="ui-sans-serif, sans-serif" font-size="10.5">Owns every Emerald and Ward</text>

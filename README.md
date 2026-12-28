@@ -2,7 +2,8 @@
 
 # Oakwood: Keep the Beacon Lit
 
-**A 5-night Public Goods & Free-Rider game-theory puzzle on a Jetson Orin Nano Super, with live villager Dusk Pledges, Midnight Reactions, and Strategy Debriefs voiced by local Qwen2.5-3B on CUDA.**
+**A 6-level, 5-night Public Goods & Free-Rider game-theory puzzle that runs entirely on a Jetson Orin Nano Super.**
+**Play as Steve or Alex, read live villager pledges voiced by local Qwen2.5-3B on CUDA, catch the free-riders, and unlock your way from a 3-player council up to The Warden.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![AdmiralOS · Jetson Orin Nano](https://img.shields.io/badge/AdmiralOS-Jetson%20Orin%20Nano-76B900?logo=nvidia&logoColor=white)](https://docs.admrl.co/core-concepts/jetson-orin-cuda/)
@@ -11,105 +12,137 @@
 
 <p>
   <a href="https://github.com/mohammedterryjack/oakwood-herobrine/releases/download/v1.0.0-bakeoff/oakwood-herobrine-demo.mp4">
-    <img src="docs/demo.gif" alt="Oakwood: Keep the Beacon Lit — animated gameplay preview showing Title, Dusk Pledges & Call Out, Midnight Reveal, and Master of Oakwood victory" width="800">
+    <img src="docs/demo.gif" alt="Oakwood gameplay preview: Steve or Alex picker with Lv 1 open and Lv 2–6 locked, a 0-Ward Herobrine defeat, a Call Out, the Dawn victory that unlocks Lv 2, and the Lv 6 Warden council" width="800">
   </a>
 </p>
 
-**[▶ Watch the full 66 s HD gameplay demo (1280×720 MP4)](https://github.com/mohammedterryjack/oakwood-herobrine/releases/download/v1.0.0-bakeoff/oakwood-herobrine-demo.mp4)** · [Release `v1.0.0-bakeoff`](https://github.com/mohammedterryjack/oakwood-herobrine/releases/tag/v1.0.0-bakeoff)
+**[▶ Watch the full 86 s HD gameplay demo (1280×720 MP4 with sound)](https://github.com/mohammedterryjack/oakwood-herobrine/releases/download/v1.0.0-bakeoff/oakwood-herobrine-demo.mp4)** · [Release v1.0.0-bakeoff](https://github.com/mohammedterryjack/oakwood-herobrine/releases/tag/v1.0.0-bakeoff)
 
 </div>
 
+---
+
 ## Story & Objective
 
-**The Story.** Midnight fog is closing in on the blocky frontier village of **Oakwood**, and the legend of **Herobrine** is watching from the treeline. Only the village's central **Torch Beacon** keeps the fog—and Herobrine—at bay. Each dusk for **5 nights**, you and 5 villagers (**Barnaby, Steve, Alex, Grim, and Otto**) meet at the **Beacon Council** to secretly pitch in Emeralds to keep the fire burning. Every villager claims they'll do their part—but behind closed doors, some are free-riding, bluffing, or waiting to see who blinks first.
+**Story.** Midnight fog is closing in on the blocky frontier village of **Oakwood**, and **Herobrine** is watching from the treeline. Only the village **Torch Beacon** keeps the fog — and Herobrine — away. You play as **Steve** or **Alex** at the **Beacon Council**. For **5 nights**, everyone secretly pitches in Emeralds to keep the fire burning. Every villager *says* they'll do their part, but some are free-riding, bluffing, or waiting to see who blinks first.
 
-**The Objective.**
+**Objective.**
 
-1. **Keep the Beacon lit:** Survive all **5 nights** without letting both **Beacon Wards** crack. If 0 Wards remain, the Beacon goes out and **Herobrine claims Oakwood**—everyone loses.
-2. **Finish #1:** Outplay the council to end with the **most Emeralds** and earn the title ***Master of Oakwood***.
-3. **Catch the free-riders:** Use a costly **Call Out (-1 💎)** to force a villager to pay **+2** tonight; if they were planning 0 or 1, they are a caught freeloader and lose their share of tonight's Beacon bonus. But don't go broke playing the town's martyr—paying the most doesn't win if someone else banks more.
-
----
-
-## What it is
-
-Herobrine's fog closes in on Oakwood every midnight. To keep the village safe, you and **5 villagers** (**Barnaby, Steve, Alex, Grim, and Otto**) must fund **Oakwood's Torch Beacon** across **5 nights**.
-
-Under the hood is a 100% deterministic **Public Goods / Free-Rider** game-theory engine in Python, paired with an **airtight local LLM layer** (**Qwen2.5-3B-Instruct Q4_K_M** on Jetson CUDA via `llama.cpp`):
-
-- **Zero mechanical coupling:** Python computes every Emerald, contribution, signal tag, Ward crack, and rank deterministically. The LLM can never break the math or hallucinate game state.
-- **Controlled Signal Generator (Dusk Pledges):** Before each night's secret vote, Python assigns each villager a strict signal tag from their hidden archetype + last night's tally, and one fast batched LLM call voices all 5 first-person pledges. You read their tone and compare their words against their past-night tally.
-- **Live Midnight Reactions & Strategy Debrief:** When the secret contributions flip open, the LLM voices a sharp 1-line reaction to the exact numbers, and writes a grounded game-theory debrief at the end of the run. Every call has strict JSON schema + number validation and instant deterministic fallbacks.
-- **Custom Dark-Fantasy Voxel Art & Dynamic Spooky Soundtrack:** Hand-tuned WebP voxel portraits for all 5 villagers, a Torch Beacon hero banner, and a Herobrine 0-Ward defeat reveal—paired with custom crossfading ambient loops (`dusk_loop` → `fog_loop` when a Ward cracks), event stings, zero-latency Web Audio micro-SFX, and a persistent HUD mute toggle.
-
-Built for the [Holiday Pi Bake Off](https://admrl.co/holiday-pi-bake-off) and deployed as a Docker container on **NVIDIA Jetson Orin Nano Super** with **AdmiralOS**.
+| | Goal |
+|---|---|
+| 🔥 | **Keep the Beacon lit** for all 5 nights. If both Beacon Wards crack, Herobrine wins and everyone loses. |
+| 💎 | **Finish #1** with the most Emeralds to earn the title *Master of Oakwood*. |
+| 🕵️ | **Catch free-riders** with a costly Call Out — without going broke doing it. |
+| 🔓 | **Climb the ladder**: beat a level to unlock the next, from Lv 1 up to Lv 6. |
 
 ---
 
-## Live Jetson Orin Nano CUDA Benchmarks (v8)
+## The Core Dilemma
 
-Verified live on the Jetson Orin Nano Super running `ghcr.io/mohammedterryjack/oakwood-herobrine:jetson` (`qwen2.5-3b-instruct-q4_k_m.gguf` on CUDA via AdmiralOS) across a full 5-night playthrough:
+- 🕯️ **Save the Beacon together.** This is a **Public Goods / Free-Rider** game: if the council's combined pledge misses the Beacon goal, a Ward cracks — and at **0 Wards, Herobrine claims Oakwood and everyone loses**.
+- 🪙 **But generosity gets exploited.** Dump all your Emeralds every night and the hidden **Free-Riders** and **Bluffers** coast to Dawn with fuller pockets than you, while **Copycats** mirror whoever drags the group down.
+- ⚖️ **Punishment cuts both ways.** A **Call Out** costs you **1 💎** and forces a suspect to pay **+2** to the Beacon; if they really were freeloading (planned 0–1), they also lose that night's bonus — but calling out a loyal villager just costs you the Emerald.
+- 🏆 **Winning means juggling three things:** keep the Beacon alive, read each villager's pledges against what they actually paid, and still finish with the most Emeralds by Dawn.
 
-| Endpoint / Stage | Live Result | Latency (Jetson CUDA) |
+---
+
+## How to Play
+
+1. **Dusk pledges.** Each night the villagers make a short first-person pledge. Read their tone, then secretly **pledge 0–4 💎**.
+2. **Call Out (−1 💎).** Suspect a freeloader? Call them out to force them to pay **+2** tonight. If they really planned 0 or 1, they are caught and lose their share of the Beacon bonus.
+3. **Midnight Reveal.** Every pledge is flipped open. If the council reached the Beacon goal, everyone shares a **1.5× bonus**. If not, **1 of 2 Wards cracks**.
+4. **Dawn or defeat.** Survive all 5 nights with at least 1 Ward → **Dawn victory**, and the next level unlocks. Lose both Wards → **0-Ward defeat**, and Herobrine claims Oakwood.
+
+---
+
+## Choose Steve or Alex & Climb the Unlockable Ladder
+
+- **Avatar:** pick **Steve** or **Alex** on the title screen. Your choice is remembered between runs.
+- **Unlocking:** only **Lv 1** is open at first. **Beating Lv N unlocks Lv N+1.** Locked levels show a 🔒 and can't be started; beaten levels get a ✓ and can be replayed. Progress is saved in your browser.
+- **Difficulty:** each level adds one new AI character, and no character type repeats. Hidden roles are shuffled across the cast every run and revealed at the end.
+
+| Level | Council | Players | Beacon goal | New challenger | Unlocked by |
+|---|---|---:|---:|---|---|
+| **Lv 1** · Village Gate | You + Barnaby, Otto | 3 | 5+ | **Barnaby** (Villager) & **Otto** (Wandering Trader with llama) | Open from the start |
+| **Lv 2** · Potion Watch | + Vesper | 4 | 8+ | **Vesper** (Witch) | Beat Lv 1 |
+| **Lv 3** · Raider Council | + Grim | 5 | 9+ | **Grim** (Pillager) | Beat Lv 2 |
+| **Lv 4** · Iron Bastion | + Bouldor | 6 | 11+ | **Bouldor** (Iron Golem) | Beat Lv 3 |
+| **Lv 5** · Nether Pact | + Bram | 7 | 14+ | **Bram** (Piglin) | Beat Lv 4 |
+| **Lv 6** · Deep Dark | + The Warden | 8 | 17+ | **The Warden** | Beat Lv 5 |
+
+---
+
+## Why It's Interesting: Local Edge AI on the Jetson
+
+Everything runs **100% locally** on the **Jetson Orin Nano Super** GPU. There is no cloud API: **Qwen2.5-3B-Instruct Q4_K_M** runs on CUDA through `llama.cpp` inside one Docker container managed by **AdmiralOS**.
+
+- **Airtight split between game and LLM.** A deterministic Python engine owns every Emerald, contribution, Ward, and rank. The LLM only *voices* the villagers, so it can never change or hallucinate the game math.
+- **Controlled Dusk pledges.** Python picks a signal tag for each villager from its hidden role and last night's tally. **One batched LLM call** then voices every villager's pledge.
+- **Midnight reactions & strategy debrief.** The LLM reacts in one line to the revealed numbers and writes a short end-of-game debrief. Every reply is checked against a strict JSON schema and the real numbers, with instant hand-written fallbacks.
+- **Animated Thinking… indicator.** While the local model is responding, waiting villagers show an animated `Thinking…` badge.
+- **Full sound.** A spooky dusk loop crossfades to a fog loop when a Ward cracks. Event stings and SFX cover pledges, Call Outs, caught or missed free-riders, the Beacon holding, Ward cracks, the Herobrine defeat, and victory. If an audio file can't play, Web Audio fallbacks kick in, and the mute toggle is remembered.
+- **Game theory you can see.** A 1,000-seed simulation shows that pure free-riding always loses, always paying the most never wins, and reading public history to call out free-riders wins most often (table below).
+
+### Live Jetson Orin Nano CUDA Benchmarks
+
+Measured on the Jetson Orin Nano Super running `ghcr.io/mohammedterryjack/oakwood-herobrine:jetson` through AdmiralOS, over a full 5-night playthrough on the 6-player council:
+
+| Stage | Live result | Latency (Jetson CUDA) |
 |---|---|---|
 | `GET /health` | `ok: true, llm: true` | instant |
-| Batched Dusk Pledges (5 villagers / night) | **5/5 nights `source=llm`** (25/25 crisp first-person lines) | **2.77–3.39 s** (avg **3.14 s**) |
-| Midnight Reveal Reactions | **5/5 nights `source=llm`** (0 hallucinated numbers) | **0.62–0.77 s** (avg **0.68 s**) |
-| End-of-Game Strategy Debrief | **`source=llm`** (all 6 game stats matched exactly) | **< 2 s** |
+| Batched Dusk Pledges | 5/5 nights `source=llm` | 2.77–3.39 s (avg 3.14 s) |
+| Midnight Reveal reactions | 5/5 nights `source=llm`, 0 wrong numbers | 0.62–0.77 s (avg 0.68 s) |
+| End-of-game Strategy Debrief | `source=llm`, all stats matched | < 2 s |
 
 ---
 
-## Rules & Game Theory
+## Rules in Detail
 
-1. **Income & Secret Contributions:** Everyone starts Night 1 with **3 Emeralds** and receives **+3 Emeralds** each subsequent night. Each night, all 6 players secretly contribute **0–4 Emeralds** to the Beacon.
-2. **Threshold = 11 Emeralds:**
-   - **Total >= 11:** The Beacon stays bright, Herobrine's fog retreats, and the pot pays a **1.5× public-goods return** split evenly across all 6 players (`floor(total * 1.5 / 6) = total // 4`).
-   - **Total < 11:** No bonus payout, and **1 of 2 Beacon Wards cracks** (darkening town and bringing Herobrine's glowing white eyes closer). At **0 Wards**, Herobrine claims Oakwood and **everyone loses immediately**.
-3. **5 Hidden Villager Archetypes** (shuffled 1-to-1 each game, revealed at the end):
-   - **Cooperator:** Loyal to the Beacon; reliably gives 2–3 Emeralds (4 in a crisis).
-   - **Conditional Cooperator (Copycat):** Starts hopeful, then mirrors last night's group average.
-   - **Free-Rider:** Pays 0–1 unless Called Out tonight or shamed last night.
-   - **Bluffer:** Boasts loudly (`empty_boast`) while paying 0–1.
-   - **Cautious:** Pays 2–3 when Oakwood feels safe, but hoards if anyone paid 0 last night or a Ward cracked.
-4. **Call Out (-1 Emerald, Fehr–Gächter Punishment):** Before locking in your contribution, you may optionally spend **1 Emerald** to **Call Out** one villager, forcing them to pay **+2 Emeralds** tonight (capped at 4 and their wallet). If their own planned share was **0 or 1** (a caught freeloader), they **forfeit tonight's Beacon bonus**. Calling Out an honest contributor (planned 2+) only costs you the 1 Emerald.
-5. **Win Condition:** Survive all 5 nights with at least 1 Ward intact and rank against the 5 villagers by final Emeralds (**1st = Master of Oakwood**, **2nd–3rd = Beacon Keeper**, **4th–6th = Survivor**).
+1. **Income:** everyone starts with **3 💎** and gets **+3 💎** each new night. Each night every player secretly pledges **0–4 💎**.
+2. **Beacon goal:** the goal depends on the level (see the ladder). If the total meets it, the pot pays a **1.5×** bonus split evenly. If not, **1 Ward cracks**; at **0 Wards** everyone loses.
+3. **Hidden roles** (shuffled every run):
+   - **Cooperator:** reliably gives 2–3 (4 in a crisis).
+   - **Copycat:** mirrors last night's group average.
+   - **Free-Rider:** pays 0–1 unless called out or shamed.
+   - **Bluffer:** boasts loudly while paying 0–1.
+   - **Cautious:** pays 2–3 when safe, hoards after a 0 or a cracked Ward.
+4. **Call Out:** costs 1 💎 and forces the target to pay +2 (up to 4 and their wallet). A caught freeloader (planned 0–1) forfeits that night's bonus.
+5. **Ranking:** survivors are ranked by final Emeralds. **1st = Master of Oakwood.**
 
-### 1,000-Seed Public-Info Strategy Simulation
+### 1,000-Seed Public-Info Strategy Simulation (Lv 4 · 6 players · Beacon 11+)
 
-Verified in `tests/test_oakwood.py` across 1,000 deterministic seeds. The smart policy reads **only public history** (past contributions, wards, wallets, and night). It never reads hidden signal tags or archetypes.
+The smart policy reads **only public history** (past contributions, Wards, wallets, night) and never sees hidden roles.
 
-| Player Strategy | Survival Rate | 1st Place (Gold) | Top 3 (Gold/Silver) | Avg Final Emeralds |
+| Player strategy | Survival | 1st place | Top 3 | Avg final 💎 |
 |---|---:|---:|---:|---:|
-| **Always Free-Ride (0)** | 0.0% (0/1000) | 0.0% | 0.0% | 6.00 |
-| **Parasitic Free-Rider (2 on N1, then 0)** | 0.0% (0/1000) | 0.0% | 0.0% | 9.32 |
-| **Late Betrayer (2 on N1–N3, then 0)** | 0.0% (0/1000) | 0.0% | 0.0% | 7.07 |
-| **Always Martyr (3–4)** | 100.0% (1000/1000) | 0.0% | 0.0% | 9.42 |
-| **Call-Out Spammer (random target + pay 1)** | 31.9% (319/1000) | 3.7% | 30.7% | 9.68 |
-| **Smart Public-Info Cooperator + Targeted Call Out** | **100.0% (1000/1000)** | **70.6%** | **89.4%** | **16.95** |
-
-Pure free-riding collapses the Beacon. Martyrdom saves Oakwood but finishes near the bottom. Blind Call Out spam is mediocre. Watching who paid 0 or 1, then Calling Out the richest of those villagers, both saves the Beacon and finishes 1st.
+| Always free-ride (0) | 0.0% | 0.0% | 0.0% | 6.00 |
+| Parasitic free-rider (2 on N1, then 0) | 0.0% | 0.0% | 0.0% | 9.32 |
+| Late betrayer (2 on N1–N3, then 0) | 0.0% | 0.0% | 0.0% | 7.07 |
+| Always martyr (3–4) | 100.0% | 0.0% | 0.0% | 9.42 |
+| Call-Out spammer (random target, pay 1) | 31.9% | 3.7% | 30.7% | 9.68 |
+| **Smart public-info cooperator + targeted Call Out** | **100.0%** | **70.6%** | **89.4%** | **16.95** |
 
 ---
 
 ## Screenshots
 
-| Title Screen — The Beacon Council | Night 2 Dusk — Spotting & Calling Out a Freeloader |
+| Title — Steve or Alex · Lv 1 open, Lv 2–6 locked 🔒 | Lv 1 Council — Barnaby & Otto |
 |---|---|
-| ![Title Screen](docs/screenshots/1_title.png) | ![Dusk Council](docs/screenshots/2_dusk_council.png) |
+| ![Title screen with Steve and Alex picker, Lv 1 unlocked and Lv 2 to Lv 6 locked](docs/screenshots/1_title.png) | ![Lv 1 council with Barnaby the Villager and Otto the Wandering Trader](docs/screenshots/2_lv1_council.png) |
 
-| Night 2 Midnight Reveal — Forced +2 & Bonus Forfeited | End-of-Game — Master of Oakwood & Archetype Reveal |
+| 0-Ward Defeat — Herobrine Wins | Dawn Victory — Lv 2 Unlocked! · Next: Lv 2 → |
 |---|---|
-| ![Midnight Reveal](docs/screenshots/3_midnight_reveal.png) | ![Ending Win](docs/screenshots/4_ending_win.png) |
+| ![Herobrine defeat banner after both Beacon Wards crack](docs/screenshots/3_herobrine_loss.png) | ![Dawn victory on Lv 1 showing Lv 2 Unlocked and the Next: Lv 2 button](docs/screenshots/4_dawn_victory.png) |
 
-| Mobile Phone View (390×844) | Live Deployment on AdmiralOS (Jetson Orin Nano) |
+| Lv 6 Council — 8 players, including The Warden | Phone View (390×844) |
 |---|---|
-| <img src="docs/screenshots/5_phone_view.png" alt="Mobile view" width="260"> | ![AdmiralOS Running](docs/screenshots/6_admiral_running.png) |
+| ![Lv 6 council with Barnaby, Otto, Vesper, Grim, Bouldor, Bram and The Warden](docs/screenshots/5_lv6_council.png) | <img src="docs/screenshots/6_phone_view.png" alt="Phone title screen with Steve and Alex picker and locked Lv 2 to Lv 6" width="260"> |
 
 ---
 
 ## Architecture
 
-AdmiralOS runs one `linux/arm64` Docker container on the Jetson Orin Nano. Inside it, Python's stdlib `ThreadingHTTPServer` owns the Public Goods engine, renders pixel-art villager portraits from `app/sprites.py` with Pillow, and calls the local `llama-server` (Qwen2.5-3B-Instruct on CUDA) for read-only voice lines.
+AdmiralOS runs one `linux/arm64` Docker container on the Jetson Orin Nano. Inside it, Python's stdlib `ThreadingHTTPServer` owns the Public Goods engine, serves the voxel portraits, and calls the local `llama-server` (Qwen2.5-3B-Instruct on CUDA) for read-only voice lines.
 
 <p align="center">
   <img src="docs/architecture.svg" alt="Oakwood architecture: AdmiralOS deploys the linux/arm64 container running the Python HTTP server, local llama.cpp CUDA server, and Pillow sprite renderer, serving the Beacon Council web UI" width="880">
@@ -117,23 +150,39 @@ AdmiralOS runs one `linux/arm64` Docker container on the Jetson Orin Nano. Insid
 
 ---
 
-## Deploy on AdmiralOS (Docker on Jetson)
+## Replicate on Jetson with AdmiralOS (Docker)
 
-The public `linux/arm64` CUDA Docker image already contains `llama-server` (SM 8.7), Qwen2.5-3B-Instruct Q4_K_M, and the game server:
+The public `linux/arm64` CUDA image already contains `llama-server` (SM 8.7), Qwen2.5-3B-Instruct Q4_K_M, and the game server:
 
-```
+`~
 ghcr.io/mohammedterryjack/oakwood-herobrine:jetson
-```
+`~
+
+**1. Create the workload in AdmiralOS** with these settings:
 
 | Field | Value | Why |
 |---|---|---|
 | Image | `ghcr.io/mohammedterryjack/oakwood-herobrine:jetson` | Public `linux/arm64` CUDA image |
 | Desired state | `RUNNING` | Start the game after rollout |
-| Device isolation (`isolateDevices`) | `false` | Required so AdmiralOS injects the Jetson CUDA driver |
+| Device isolation (`isolateDevices`) | `false` | Lets AdmiralOS inject the Jetson CUDA driver |
 | Published ports | `8091` / `tcp` | Beacon Council UI and JSON API |
-| Command | empty | Uses `scripts/entrypoint.sh` to start `llama-server` + `app/server.py` |
+| Command | empty | `scripts/entrypoint.sh` starts `llama-server` + `app/server.py` |
 
-Open `http://<jetson-ip>:8091` from any phone or computer on the same network. Do not publish port `8092` (internal `llama-server`).
+**2. Check health:**
+
+`~bash
+curl http://<jetson-ip>:8091/health
+# {"ok": true, "llm": true, ...}
+`~
+
+**3. Play:** open `http://<jetson-ip>:8091` from any phone or computer on the same network. Do not publish port `8092` (internal `llama-server`).
+
+**Or run it with Docker directly on the Jetson:**
+
+`~bash
+docker run -d --name oakwood-herobrine --runtime nvidia \
+  -p 8091:8091 ghcr.io/mohammedterryjack/oakwood-herobrine:jetson
+`~
 
 ---
 
@@ -143,46 +192,51 @@ Open `http://<jetson-ip>:8091` from any phone or computer on the same network. D
 |---|---|---|
 | `GET`, `HEAD` | `/` | Beacon Council web UI (phone & desktop friendly) |
 | `GET` | `/favicon.ico` | Returns `204 No Content` |
-| `GET` | `/sprite/<name>.png?scale=1..6&emotion=...` | Crisp pixel-art villager & Herobrine portraits |
+| `GET` | `/img/<name>.webp` | Voxel portraits, banner, and Herobrine defeat art |
+| `GET` | `/audio/<name>.mp3` | Soundtrack loops and event stings |
+| `GET` | `/sprite/<name>.png?scale=1..6&emotion=...` | Pixel-art fallback portraits |
 | `GET` | `/api/state` | Full game state, pledges, tally, and LLM status |
 | `GET` | `/health` | Health JSON: `ok`, `llm`, `model`, `uptime_s` |
-| `POST` | `/api/new-game` (alias `/api/reset`) | `{"seed": 42, "start": true}` |
-| `POST` | `/api/start` | Transition from title screen into Night 1 Dusk |
-| `POST` | `/api/callout` | `{"target": "barnaby" | null}` |
+| `POST` | `/api/new-game` (alias `/api/reset`) | `{"seed": 42, "start": true, "level": 1, "avatar": "steve"}` |
+| `POST` | `/api/config` | Set `level` (1–6) and/or `avatar` (`steve` or `alex`) on the title screen |
+| `POST` | `/api/start` | Move from the title screen into Night 1 Dusk |
+| `POST` | `/api/callout` | `{"target": "barnaby"}` or `{"target": null}` |
 | `POST` | `/api/contribute` | `{"amount": 0..4, "callout": optional}` (strict JSON int validation) |
-| `POST` | `/api/next-night` | Advance from Midnight Reveal to next night or Game Over |
+| `POST` | `/api/next-night` | Move from the Midnight Reveal to the next night or Game Over |
+
+Level unlocking is tracked per browser in `localStorage`; the JSON API itself accepts any level from 1 to 6.
 
 ---
 
 ## Tests
 
-```bash
+`~bash
 python3 -m unittest discover -s tests -p 'test_*.py' -v
-```
+`~
 
 Uses only Python's standard library plus Pillow (no running LLM or GPU required).
 
 ## Project structure
 
-```
+`~
 .
 ├── app/
 │   ├── server.py          Stdlib HTTP server, async LLM upgrade, sprite endpoint, /health
-│   ├── game.py            Deterministic Public Goods / Free-Rider engine & strategy profiles
+│   ├── game.py            Deterministic 6-level Public Goods / Free-Rider engine & strategy profiles
 │   ├── llm.py             Airtight local llama-server client (signals, reactions, debrief)
-│   ├── sprites.py         Hand-crafted pixel-art villager portraits & Herobrine silhouette
-│   └── static/index.html  Beacon Council UI + animated pixel-art Torch Beacon/Fog canvas
+│   ├── sprites.py         Pixel-art fallback portraits & Herobrine silhouette
+│   └── static/            Minimalist UI (Steve/Alex picker, unlockable Lv 1–6 ladder, Thinking…), voxel art, soundtrack & SFX
 ├── docs/
 │   ├── architecture.svg   Container & runtime architecture diagram
-│   ├── demo.gif           16 s animated gameplay preview
-│   └── screenshots/       Title, Dusk Council, Midnight Reveal, Victory, Mobile, AdmiralOS
+│   ├── demo.gif           Animated gameplay preview
+│   └── screenshots/       Title & unlock ladder, Lv 1 council, Herobrine defeat, Dawn unlock, Lv 6 Warden, phone
 ├── scripts/
 │   └── entrypoint.sh      Starts llama-server and app/server.py
 ├── tests/
-│   └── test_oakwood.py    Unit, LLM validator, HTTP API, and 1,000-seed public-info simulation tests
+│   └── test_oakwood.py    Unit, LLM validator, HTTP API, UI, and 1,000-seed public-info simulation tests
 ├── Dockerfile.jetson      Jetson Orin Nano CUDA Docker build for AdmiralOS
 └── LICENSE                MIT
-```
+`~
 
 ## License
 

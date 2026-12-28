@@ -73,6 +73,9 @@
   .lv-pill.selected { border-color: var(--gold); background: rgba(251,191,36,0.15); color: var(--gold); }
   .lv-pill.cleared { border-color: rgba(52,211,153,0.45); color: #a7f3d0; }
   .lv-pill.cleared.selected { border-color: var(--gold); color: var(--gold); }
+  .lv-pill.locked, .lv-pill.locked:disabled { cursor: not-allowed; opacity: 0.48; color: #64748b;
+    border-style: dashed; background: rgba(15,20,30,0.6); filter: grayscale(0.6); }
+  .lv-pill .lock { font-size: 10.5px; margin-left: 3px; }
 
   .level-preview { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px;
     font-size: 12.5px; color: var(--muted); margin: 0 0 12px; }
@@ -139,6 +142,9 @@
   .secondary-btn { width: 100%; min-height: 44px; padding: 10px 14px; border-radius: 12px; border: 1.5px solid var(--border);
     cursor: pointer; background: var(--panel-2); color: var(--text); font-size: 14.5px; font-weight: 800; }
   .go-actions { display: grid; gap: 8px; margin-bottom: 10px; }
+  .unlock-callout { margin: 0 0 10px; text-align: center; font-size: 15px; font-weight: 900; color: var(--gold);
+    letter-spacing: 0.02em; }
+  .unlock-callout.hidden { display: none; }
 
   /* Reveal + game over */
   .reveal-banner { border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -295,6 +301,7 @@
       <tbody id="lbBody"></tbody>
     </table>
     <p id="goDebriefText" class="debrief-line"></p>
+    <p id="unlockCallout" class="unlock-callout hidden" aria-live="polite"></p>
     <div class="go-actions">
       <button id="nextLevelBtn" class="primary-btn hidden">Next: Lv 2 →</button>
       <button id="playAgainBtn" class="primary-btn">Play Again</button>
@@ -332,6 +339,16 @@ function markCleared(lv) {
     CLEARED_LEVELS.add(lv);
     try { localStorage.setItem(CLEARED_KEY, JSON.stringify(Array.from(CLEARED_LEVELS).sort())); } catch (_) {}
   }
+}
+// Progressive unlocking: Lv 1 is always open; beating Lv N opens Lv N+1.
+// Frontier = highest cleared level + 1 (capped at Lv 6), so cleared levels stay replayable.
+function highestUnlocked() {
+  let maxCleared = 0;
+  CLEARED_LEVELS.forEach((n) => { if (n > maxCleared) maxCleared = n; });
+  return Math.min(6, maxCleared + 1);
+}
+function isLevelUnlocked(lv) {
+  return Number.isInteger(lv) && lv >= 1 && lv <= highestUnlocked();
 }
 
 const $ = (id) => document.getElementById(id);
@@ -663,16 +680,33 @@ function renderLevelPills(container, st, onPick) {
     const b = document.createElement("button");
     b.type = "button";
     const cleared = CLEARED_LEVELS.has(cfg.level);
-    b.className = "lv-pill" + (cfg.level === st.level ? " selected" : "") + (cleared ? " cleared" : "");
+    const locked = cfg.level > highestUnlocked();
+    b.className = "lv-pill" + (cfg.level === st.level && !locked ? " selected" : "") + (cleared ? " cleared" : "") + (locked ? " locked" : "");
     b.dataset.level = String(cfg.level);
-    b.textContent = "Lv " + cfg.level + (cleared ? " \u2713" : "");
-    b.title = "Lv " + cfg.level + ": " + cfg.title + " (" + cfg.players + " players, Beacon " + cfg.threshold + "+)";
-    b.addEventListener("click", () => onPick(cfg.level));
+    if (locked) {
+      b.innerHTML = "Lv " + cfg.level + '<span class="lock" aria-hidden="true">\uD83D\uDD12</span>';
+      b.disabled = true;
+      b.setAttribute("aria-disabled", "true");
+      b.title = "Beat Lv " + (cfg.level - 1) + " to unlock";
+    } else {
+      b.textContent = "Lv " + cfg.level + (cleared ? " \u2713" : "");
+      b.title = "Lv " + cfg.level + ": " + cfg.title + " (" + cfg.players + " players, Beacon " + cfg.threshold + "+)";
+      b.addEventListener("click", () => { if (isLevelUnlocked(cfg.level)) onPick(cfg.level); });
+    }
     container.appendChild(b);
   }
 }
 
+let LEVEL_SYNC_PENDING = false;
 function renderTitle(st) {
+  // The shared server may still point at a level this browser has not unlocked: fall back to the frontier.
+  if (!isLevelUnlocked(st.level)) {
+    if (!LEVEL_SYNC_PENDING) {
+      LEVEL_SYNC_PENDING = true;
+      api("/api/config", { level: highestUnlocked(), avatar: SELECTED_AVATAR }).finally(() => { LEVEL_SYNC_PENDING = false; });
+    }
+    return;
+  }
   const av = (st.player && st.player.avatar) || SELECTED_AVATAR;
   document.querySelectorAll("#avatarPicker .avatar-opt").forEach((btn) => {
     btn.classList.toggle("selected", btn.dataset.avatar === av);
@@ -872,6 +906,15 @@ function renderGameOver(st) {
     tbody.appendChild(tr);
   }
 
+  const unlockEl = $("unlockCallout");
+  if (go.survived && go.next_level && isLevelUnlocked(go.next_level)) {
+    unlockEl.textContent = "Lv " + go.next_level + " Unlocked!";
+    unlockEl.classList.remove("hidden");
+  } else {
+    unlockEl.textContent = "";
+    unlockEl.classList.add("hidden");
+  }
+
   const nextBtn = $("nextLevelBtn");
   const playBtn = $("playAgainBtn");
   if (go.survived && go.next_level) {
@@ -978,12 +1021,15 @@ $("startBtn").addEventListener("click", () => {
   AUDIO.unlock(STATE);
   AUDIO.sfxTorch();
   AUDIO.setAmbience("dusk", 900);
-  api("/api/start", { level: STATE ? STATE.level : 1, avatar: SELECTED_AVATAR });
+  let lv = STATE ? STATE.level : 1;
+  if (!isLevelUnlocked(lv)) lv = highestUnlocked();
+  api("/api/start", { level: lv, avatar: SELECTED_AVATAR });
 });
 $("submitBtn").addEventListener("click", () => { AUDIO.unlock(STATE); AUDIO.sfxSubmit(); api("/api/contribute", { amount: SELECTED_AMT }); });
 $("nextNightBtn").addEventListener("click", () => { AUDIO.unlock(STATE); api("/api/next-night", {}); });
 function startFreshGame(level) {
-  const lv = typeof level === "number" ? level : (STATE ? STATE.level : 1);
+  let lv = typeof level === "number" ? level : (STATE ? STATE.level : 1);
+  if (!isLevelUnlocked(lv)) lv = highestUnlocked();
   SELECTED_AMT = 2; LAST_REVEAL_KEY = null; LAST_GAMEOVER_KEY = null;
   AUDIO.stopSting(); AUDIO.unlock(STATE); AUDIO.sfxTorch(); AUDIO.setAmbience("dusk", 900);
   $("rulesBox").classList.add("hidden"); $("rulesToggle").setAttribute("aria-expanded", "false");
@@ -991,7 +1037,7 @@ function startFreshGame(level) {
 }
 $("nextLevelBtn").addEventListener("click", () => {
   const nextLv = STATE && STATE.gameover && STATE.gameover.next_level;
-  if (nextLv) startFreshGame(nextLv);
+  if (nextLv && isLevelUnlocked(nextLv)) startFreshGame(nextLv);
 });
 $("playAgainBtn").addEventListener("click", () => startFreshGame());
 $("resetBtn").addEventListener("click", () => startFreshGame());

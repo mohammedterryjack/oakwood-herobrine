@@ -286,6 +286,25 @@ class TestHTTPServerAPI(unittest.TestCase):
         self.assertIn("oakwood_avatar", html)
         self.assertIn("oakwood_cleared_levels", html)
 
+    def test_index_html_enforces_progressive_level_unlocking(self):
+        code, raw, _ = self._req("/")
+        self.assertEqual(code, 200)
+        html = raw.decode("utf-8")
+        # Frontier is derived from cleared levels: Lv 1 open, beating Lv N opens Lv N+1.
+        self.assertIn("function highestUnlocked()", html)
+        self.assertIn("Math.min(6, maxCleared + 1)", html)
+        self.assertIn("function isLevelUnlocked(lv)", html)
+        # Locked pills are disabled, marked for assistive tech, and show the lock hint.
+        self.assertIn('b.disabled = true;', html)
+        self.assertIn('b.setAttribute("aria-disabled", "true")', html)
+        self.assertIn("to unlock", html)
+        self.assertIn(".lv-pill.locked", html)
+        # Victory callout + guards so a locked level can never be launched from the UI.
+        self.assertIn('id="unlockCallout"', html)
+        self.assertIn("Unlocked!", html)
+        self.assertIn("if (nextLv && isLevelUnlocked(nextLv)) startFreshGame(nextLv);", html)
+        self.assertGreaterEqual(html.count("if (!isLevelUnlocked(lv)) lv = highestUnlocked();"), 2)
+
 
 if __name__ == "__main__":
     unittest.main()
