@@ -120,7 +120,7 @@ class TestV11SixLevelLadder(unittest.TestCase):
             st = g.state()
             self.assertTrue(st["gameover"]["survived"])
             self.assertEqual(st["gameover"]["total_players"], lv + 2)
-            expected_next = lv + 1 if lv < 6 else None
+            expected_next = lv + 1 if lv < G.MAX_LEVEL else None
             self.assertEqual(st["gameover"]["next_level"], expected_next)
 
 
@@ -598,7 +598,10 @@ class TestHTTPServerAPI(unittest.TestCase):
         self.assertEqual(len(st["villagers"]), 7)
 
         # Invalid level / avatar rejected with 400
-        code, _, _ = self._req("/api/config", {"level": 7})
+        code, raw, _ = self._req("/api/config", {"level": 7})
+        self.assertEqual(code, 200, "v21: Lv 7 boss is a valid level")
+        self.assertEqual(json.loads(raw)["level"], 7)
+        code, _, _ = self._req("/api/config", {"level": 8})
         self.assertEqual(code, 400)
         code, _, _ = self._req("/api/config", {"avatar": "creeper"})
         self.assertEqual(code, 400)
@@ -636,7 +639,7 @@ class TestHTTPServerAPI(unittest.TestCase):
         html = raw.decode("utf-8")
         # Frontier is derived from 1st-place finishes: Lv 1 open, 1st place on Lv N opens Lv N+1.
         self.assertIn("function highestUnlocked()", html)
-        self.assertIn("Math.min(6, maxCleared + 1)", html)
+        self.assertIn("Math.min(7, maxCleared + 1)", html)
         self.assertIn("function isLevelUnlocked(lv)", html)
         # Locked pills are disabled, marked for assistive tech, and show the lock hint.
         self.assertIn('b.disabled = true;', html)
@@ -1860,3 +1863,380 @@ class TestAiChallengeDuelLock(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestLv7ChickenBoss(unittest.TestCase):
+    """v21: Lv 7 \"The Brink\" - 1v1 Game of Chicken boss vs The Warden."""
+
+    @staticmethod
+    def _lv7(seed=1):
+        g = G.BeaconGame(seed=seed, level=7)
+        g.start_game()
+        return g
+
+    def test_lv7_setup(self):
+        self.assertEqual(G.MAX_LEVEL, 7)
+        self.assertEqual(G.normalize_level(7), 7)
+        with self.assertRaises(ValueError):
+            G.normalize_level(8)
+        g = self._lv7(3)
+        self.assertEqual(g.villagers, ("warden",))
+        self.assertEqual(len(g.all_players), 2)
+        self.assertEqual(g.level_title, "The Brink")
+        self.assertEqual(g.max_nights, 5)
+        self.assertEqual(g.wards, 1)
+        self.assertEqual(g.max_wards, 1)
+        self.assertEqual(g.threshold, 3)
+        self.assertEqual(g.beacons, 1)
+        self.assertEqual(g.wallets, {"you": 3, "warden": 3})
+        self.assertEqual(G.NIGHTLY_INCOME, 2)
+        self.assertEqual(G.INITIAL_EMERALDS, 3)
+        st = g.state()
+        self.assertEqual(st["max_level"], 7)
+        self.assertEqual(st["max_wards"], 1)
+        self.assertFalse(st["player"]["can_challenge"])
+        self.assertFalse(st["challenges_enabled"])
+        cat = {c["level"]: c for c in st["levels"]}
+        self.assertTrue(cat[7]["boss"])
+        self.assertEqual(cat[7]["wards"], 1)
+        # Standard Beacon bonus for 2 players: (total * 3) // 4.
+        g.submit_contribution(2)
+        rec = g.history[-1]
+        if rec["passed"]:
+            self.assertEqual(rec["bonus"], (rec["total"] * 3) // 4)
+
+    def test_lv6_still_unlocks_into_lv7(self):
+        g = G.BeaconGame(seed=5, level=6)
+        self.assertEqual(g.max_wards, 2)
+        self.assertFalse(g.chicken)
+
+    def test_one_miss_crashes_both(self):
+        for seed in range(1, 30):
+            g = self._lv7(seed)
+            if g.chicken_lock == "warden":
+                continue
+            g.submit_contribution(0)
+            if g.history[-1]["total"] < 3:
+                self.assertEqual(g.wards, 0)
+                self.assertEqual(g.phase, "gameover")
+                st = g.state()
+                self.assertFalse(st["gameover"]["survived"])
+                self.assertFalse(st["gameover"]["aced"])
+                self.assertEqual(st["casualties"], [])
+                return
+        self.fail("no crash observed")
+
+    def test_challenges_rejected_on_lv7(self):
+        g = self._lv7(2)
+        with self.assertRaises(ValueError):
+            g.set_challenge("warden")
+        with self.assertRaises(ValueError):
+            g.submit_contribution(2, challenge="warden")
+        with self.assertRaises(ValueError):
+            g.submit_contribution(2, callout="warden")
+        self.assertEqual(g.phase, "dusk")
+        rec = g.submit_contribution(2, challenge=None)
+        self.assertIsNone(rec["challenge"])
+        self.assertIsNone(rec["ai_challenge"])
+
+    def test_strict_tie_is_not_first_place(self):
+        g = self._lv7(4)
+        g.wallets = {"you": 9, "warden": 9}
+        g.total_contributed = {"you": 5, "warden": 5}
+        self.assertEqual(g.player_rank(), 2)
+        g.wallets["you"] = 10
+        self.assertEqual(g.player_rank(), 1)
+        # Lv 1-6 keep the player-favoured tie break.
+        g1 = G.BeaconGame(seed=7, level=1)
+        for pid in g1.all_players:
+            g1.wallets[pid] = 5
+            g1.total_contributed[pid] = 3
+        self.assertEqual(g1.player_rank(), 1)
+
+    def test_player_lock_zero_forces_zero_and_warden_pays_three(self):
+        g = self._lv7(11)
+        self.assertTrue(g.state()["chicken"]["can_lock_zero"])
+        g.lock_zero()
+        st = g.state()
+        self.assertTrue(st["chicken"]["player_locked_tonight"])
+        self.assertTrue(st["chicken"]["player_lock_used"])
+        self.assertFalse(st["chicken"]["can_lock_zero"])
+        for bad in (1, 2, 3):
+            with self.assertRaises(ValueError):
+                g.submit_contribution(bad)
+        self.assertEqual(g.phase, "dusk")
+        with self.assertRaises(ValueError):
+            g.lock_zero()  # irreversible, already locked tonight
+        rec = g.submit_contribution(0)
+        self.assertEqual(rec["contributions"], {"you": 0, "warden": 3})
+        self.assertEqual(rec["lock"], "player")
+        self.assertTrue(rec["passed"])
+        g.advance_night()
+        with self.assertRaises(ValueError):
+            g.lock_zero()  # already used this match
+        self.assertTrue(g.state()["chicken"]["player_lock_used"])
+
+    def test_lock_zero_rejected_outside_lv7_and_outside_dusk(self):
+        g4 = G.BeaconGame(seed=1, level=4)
+        g4.start_game()
+        with self.assertRaises(ValueError):
+            g4.lock_zero()
+        g = G.BeaconGame(seed=1, level=7)  # title phase
+        with self.assertRaises(ValueError):
+            g.lock_zero()
+
+    def _find_warden_lock(self):
+        for seed in range(1, 400):
+            g = self._lv7(seed)
+            while g.phase == "dusk":
+                if g.chicken_lock == "warden":
+                    return g
+                w = g.chicken_intent
+                g.submit_contribution(3 if w <= 1 else 2)
+                if g.phase == "reveal":
+                    g.advance_night()
+        self.fail("no Warden Lock 0 found")
+
+    def test_lock_zero_rejected_when_warden_locked_tonight(self):
+        g = self._find_warden_lock()
+        st = g.state()
+        self.assertTrue(st["chicken"]["warden_locked_tonight"])
+        self.assertEqual(st["chicken"]["tell"], "lock_0")
+        self.assertFalse(st["chicken"]["can_lock_zero"])
+        self.assertGreaterEqual(g.night, 3)
+        with self.assertRaises(ValueError):
+            g.lock_zero()
+        rec = g.submit_contribution(3)
+        self.assertEqual(rec["contributions"]["warden"], 0)
+        self.assertEqual(rec["lock"], "warden")
+
+    def test_lock_zero_rejected_when_warden_has_under_three(self):
+        g = self._lv7(6)
+        g.wallets["warden"] = 2
+        if g.chicken_lock == "warden":
+            g.chicken_lock = None
+        self.assertFalse(g.state()["chicken"]["can_lock_zero"])
+        with self.assertRaises(ValueError):
+            g.lock_zero()
+
+    def test_warden_secret_pledge_never_public_before_reveal(self):
+        forbidden = {"chicken_intent", "intent", "warden_pledge", "planned", "mood", "chicken_mood", "llm_bids"}
+
+        def walk(node, out):
+            if isinstance(node, dict):
+                for k, v in node.items():
+                    out.add(k)
+                    walk(v, out)
+            elif isinstance(node, list):
+                for v in node:
+                    walk(v, out)
+
+        for seed in range(1, 60):
+            g = self._lv7(seed)
+            rng = random.Random(seed)
+            while g.phase == "dusk":
+                st = g.state()
+                keys = set()
+                walk(st, keys)
+                self.assertFalse(keys & forbidden, keys & forbidden)
+                for v in st["villagers"]:
+                    self.assertIsInstance(v["pledge"], str)
+                    if st["chicken"]["tell"] != "lock_0":
+                        self.assertNotRegex(v["pledge"], r"\d")
+                if st["chicken"]["tell"] != "lock_0":
+                    self.assertNotRegex(st["chicken"]["tell_line"] or "", r"\d")
+                if st["chicken"]["can_lock_zero"] and rng.random() < 0.2:
+                    g.lock_zero()
+                amt = 0 if g.chicken_lock == "player" else rng.choice([1, 2, 2, 3])
+                g.submit_contribution(min(amt, g.max_player_contribution()))
+                if g.phase == "reveal":
+                    rst = g.state()
+                    self.assertIn("warden", rst["last_night"]["contributions"])
+                    g.advance_night()
+            self.assertIsNone(g.state()["chicken"]["tell"])
+            self.assertIn("chicken", g.state()["game_theory_stats"])
+
+    def test_llm_bids_cannot_change_warden_pledge(self):
+        g = self._lv7(8)
+        before = g._chicken_warden_pledge()
+        g.apply_llm_bids({"warden": 0 if before else 3}, g.night)
+        self.assertEqual(g._villager_amount("warden"), before)
+
+    # ---- balance (100 seeds), strategies read public information only ----
+    TELL_FOR = {0: "bluff_hard", 1: "bluff_hard", 2: "split", 3: "cautious"}
+
+    def _public(self, g):
+        st = g.state()
+        ch = st["chicken"]
+        return dict(
+            night=st["night"], pw=st["player"]["wallet"], ww=st["villagers"][0]["wallet"],
+            history=[{"player": h["contributions"]["you"], "warden": h["contributions"]["warden"], "lock": h.get("lock")}
+                     for h in st["history"]],
+            plock_used=ch["player_lock_used"], wlock_used=ch["warden_lock_used"],
+            wlocked=ch["warden_locked_tonight"], tell=ch["tell"], can_lock=ch["can_lock_zero"],
+        )
+
+    def _smart(self, s):
+        n, pw, ww = s["night"], s["pw"], s["ww"]
+        clamp = lambda a: max(0, min(int(a), pw))
+        if s["wlocked"]:
+            return clamp(3), False
+        dist = self._prior(s)
+        tell = s["tell"]
+        post = [pr * (0.75 if self.TELL_FOR[a] == tell else 0.125) for a, pr in enumerate(dist)]
+        z = sum(post)
+        post = [x / z for x in post]
+        lead = pw - ww
+
+        def evaluate(a):
+            surv = win = tie = 0.0
+            for w, pr in enumerate(post):
+                if a + w >= 3:
+                    surv += pr
+                    d = (pw - a) - (ww - w)
+                    win += pr * (d > 0)
+                    tie += pr * (d == 0)
+            return surv, win, tie
+
+        if n == 5:
+            best = None
+            for a in range(min(3, pw) + 1):
+                surv, win, tie = evaluate(a)
+                score = win + 0.20 * tie + 0.10 * surv
+                if best is None or score > best[0] + 1e-12:
+                    best = (score, a)
+            if s["can_lock"]:
+                d = pw - (ww - 3)
+                lock_score = (1.0 if d > 0 else 0.20 if d == 0 else 0.0) + 0.10
+                if lock_score >= best[0] - 1e-12 and (d > 0 or lock_score > best[0]):
+                    return 0, True
+            return best[1], False
+        if s["can_lock"] and n == 4 and lead <= -2:
+            return 0, True
+        best = None
+        for a in range(min(3, pw) + 1):
+            surv, win, tie = evaluate(a)
+            mv = 0.0
+            for w, pr in enumerate(post):
+                if a + w >= 3:
+                    d = (pw - a) - (ww - w)
+                    mv += pr * max(-5, min(5, d))
+            risk = 4.0 + (3.0 if lead >= 3 else 0.0)
+            score = risk * surv + 0.5 * mv
+            if not s["wlock_used"] and n >= 2 and pw - a + 2 < 3:
+                score -= 0.3
+            if best is None or score > best[0] + 1e-12:
+                best = (score, a)
+        return best[1], False
+
+    def _prior(self, s):
+        """Same public mood model the Warden uses (history + wallets only)."""
+        vol = [h["player"] for h in s["history"] if h["lock"] != "warden"]
+        holds = sum(v <= 1 for v in vol)
+        swerves = len(vol) - holds
+        streak = 0
+        for v in reversed(vol):
+            if v <= 1:
+                streak += 1
+            else:
+                break
+        zeros = sum(v == 0 for v in vol)
+        if not vol:
+            mood = "opening"
+        else:
+            mood = "neutral"
+            if holds >= 2 and holds > swerves:
+                if zeros >= 2 or streak >= 3:
+                    mood = "punish"
+                else:
+                    mood = "neutral"
+            elif len(vol) >= 2 and swerves > holds and vol[-1] >= 2 and vol[-2] >= 2:
+                mood = "passive"
+            elif vol[-1] <= 1:
+                mood = "yielding"
+            if mood != "punish" and s["night"] >= 3 and s["pw"] - s["ww"] >= 2:
+                mood = "competitive"
+        dist = G.BeaconGame.CHICKEN_DIST[mood]
+        out = [0.0] * 4
+        for a, pr in enumerate(dist):
+            out[min(a, s["ww"])] += pr
+        return out
+
+    def _run(self, strategy, seed):
+        g = self._lv7(seed)
+        while g.phase == "dusk":
+            s = self._public(g)
+            if strategy == "smart":
+                a, lock = self._smart(s)
+            elif strategy == "swerve":
+                a, lock = (3 if s["wlocked"] else 2), False
+                a = min(a, s["pw"])
+            else:
+                a, lock = 0, False
+            if lock:
+                g.lock_zero()
+                a = 0
+            g.submit_contribution(a)
+            if g.phase == "reveal":
+                g.advance_night()
+        go = g.state()["gameover"]
+        return g.wards > 0, bool(go["aced"])
+
+    def test_lv7_balance_100_seeds(self):
+        seeds = range(1000, 1100)
+        res = {}
+        for strat in ("smart", "swerve", "hold"):
+            runs = [self._run(strat, sd) for sd in seeds]
+            res[strat] = (100.0 * sum(s for s, _ in runs) / len(runs), 100.0 * sum(a for _, a in runs) / len(runs))
+        smart_surv, smart_ace = res["smart"]
+        _, swerve_ace = res["swerve"]
+        hold_surv, _ = res["hold"]
+        self.assertGreaterEqual(smart_ace, 65, res)
+        self.assertGreaterEqual(smart_surv, 80, res)
+        self.assertLessEqual(swerve_ace, 15, res)
+        self.assertGreaterEqual(100.0 - hold_surv, 90, res)
+
+
+class TestLv7ChickenHTTP(TestHTTPServerAPI.__bases__[0]):
+    @classmethod
+    def setUpClass(cls):
+        cls.srv = server.ReusableThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+        cls.port = cls.srv.server_address[1]
+        cls.base = f"http://127.0.0.1:{cls.port}"
+        cls.t = threading.Thread(target=cls.srv.serve_forever, daemon=True)
+        cls.t.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.srv.shutdown()
+        cls.srv.server_close()
+
+    _req = TestHTTPServerAPI._req
+
+    def test_lock_zero_endpoint_and_challenge_rejection(self):
+        code, raw, _ = self._req("/api/new-game", {"seed": 21, "level": 7, "start": True})
+        self.assertEqual(code, 200)
+        st = json.loads(raw)
+        self.assertEqual(st["level"], 7)
+        self.assertEqual(st["max_wards"], 1)
+        self.assertNotIn("intent", raw.decode())
+        code, _, _ = self._req("/api/challenge", {"target": "warden"})
+        self.assertEqual(code, 400)
+        code, _, _ = self._req("/api/contribute", {"amount": 2, "challenge": "warden"})
+        self.assertEqual(code, 400)
+        code, raw, _ = self._req("/api/lock-zero", {})
+        self.assertEqual(code, 200)
+        self.assertTrue(json.loads(raw)["chicken"]["player_locked_tonight"])
+        code, _, _ = self._req("/api/lock-zero", {})
+        self.assertEqual(code, 400)
+        code, _, _ = self._req("/api/contribute", {"amount": 2})
+        self.assertEqual(code, 400)
+        code, raw, _ = self._req("/api/contribute", {"amount": 0})
+        self.assertEqual(code, 200)
+        rec = json.loads(raw)["last_night"]
+        self.assertEqual(rec["contributions"], {"you": 0, "warden": 3})
+        code, _, _ = self._req("/api/lock-zero", {})
+        self.assertEqual(code, 400, "Lock 0 only at Dusk")
+        code, raw, _ = self._req("/api/new-game", {"seed": 21, "level": 3, "start": True})
+        code, _, _ = self._req("/api/lock-zero", {})
+        self.assertEqual(code, 400, "Lock 0 only on Lv 7")

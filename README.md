@@ -37,11 +37,13 @@ A social deduction game that runs entirely on a **Jetson Orin Nano Super**. **Qw
   <img src="docs/hud-callout.png" alt="Annotated Lv 6 Dusk: Ward crystals, the multi-Beacon canvas, 3-Emerald cluster fuel gauge, the AI council, the secret pledge, and the Challenge wager" width="920">
 </p>
 
-## Six levels. Ace to climb.
+## Seven levels. Ace to climb.
 
 <p align="center">
   <img src="docs/level-ladder.svg" alt="Level ladder from Lv 1 to Lv 6: Beacons go 2, 3, 3, 3, 4, 5, each Beacon wants 3 Emeralds, nights go 4, 4, 5, 6, 7, 8, and each level adds one villager from Barnaby and Otto up to The Warden" width="920">
 </p>
+
+**Lv 7 · Boss: The Brink** is a 1v1 **Game of Chicken** against The Warden: 1 Ward, 5 nights, no Challenges, and you must finish with strictly more 💎 than him. Each night he gives a Dusk tell (75% honest) or burns his 1-use **🔥 Lock 0**; you have one Lock 0 too, which commits you to 0 and makes him pay 3.
 
 Pick **Steve** or **Alex**. Only Lv 1 starts open. **Ace = survive, finish 1st, and lose nobody.** Hidden roles reshuffle every run.
 
@@ -170,8 +172,9 @@ docker run -d --name oakwood-herobrine --runtime nvidia \
 | `POST` | `/api/challenge` | `{"target": "barnaby"}` or `{"target": null}` |
 | `POST` | `/api/contribute` | `{"amount": 0..wallet, "challenge": optional}` |
 | `POST` | `/api/next-night` | Reveal → next night or game over |
+| `POST` | `/api/lock-zero` | Lv 7 only: your 1-use Lock 0 at Dusk |
 
-Unlocks live in the browser (`localStorage`). The API accepts any level from 1 to 6.
+Unlocks live in the browser (`localStorage`). The API accepts any level from 1 to 7.
 
 ## Tests
 
@@ -203,6 +206,7 @@ MIT. See [LICENSE](LICENSE).
 
 ## Changelog
 
+- **v21** — **Lv 7 · Boss: The Brink (1v1 Game of Chicken vs The Warden)**: unlocked by Acing Lv 6. 1 Ward, so one missed 3 💎 Beacon crashes both. 5 nights, no Challenges, and a strict `>` for 1st place (a tie is no win). The Warden reads whether you hold (0–1) or swerve (2–3), shifts between six moods, and shows a 75%-honest Dusk tell or burns his 1-use Lock 0 from Night 3. You get a 1-use **🔥 Lock 0** button. The campfire banner becomes a 1v1 face-off, and the Game-Theory tab adds hold/swerve counts, Lock 0 nights and a night-by-night Chicken matrix. His secret pledge never appears before the Reveal. 100-seed balance: Smart Adaptive 90% survive / 77% Ace, Always Swerve 2% Ace, Always Hold crashes 99%.
 - **v20** — **1-on-1 Duel Lock**: at most one Challenge a night. Your Challenge locks the night. If you don't Challenge, one villager may Challenge you when your average pledge so far is low (≤ 1.5) and you still hold at least 2 💎. If several want to, the highest pledge takes the duel. Same standard stake as your own Challenge. AIs never Challenge each other.
 - **v17 / AdmiralOS v20** — **Campfire semicircle banner**: the hero banner now seats everyone around the Beacon fire in a 2.5D curved semicircle (villagers on two curved flanks, you at the front), for Lv 1–6 (3–8 players) on desktop and phone. Ward crystals, the multi-Beacon pillars, the live Emerald fuel gauge and dynamic lighting stay in place; whoever is speaking (the Reveal reaction, or the last villager heard on later nights) gets a golden rim and a pulsing speech badge, and villagers taken when Ward 1 cracks sit greyed out with a 💀. **Game-Theory Analysis on the results screen**: a **Summary | Game Theory** toggle. Summary keeps the leaderboard and debrief and adds quick KPIs (nights lit, Wards lost, cooperation %, public-goods efficiency %). Game Theory shows who carried and who took (given, fair-share %, bonuses, net extraction, role tag), a compact **Contributed vs Bonuses Extracted** bar per player, and a **Night-by-Night** matrix with each pledge, Total / Goal, Ward-crack marks (💠) and Challenge results (⚔ W/L), plus detected bluffs (promised big, gave ≤ 1). The stats come from a new `game_theory_stats` block that the server only sends once the game is over, so hidden roles never leak during play.
 - **v16 / AdmiralOS v19 (`923b5f8` · Dec 28, 2026)** — **Tighter Emerald economy**: nightly income drops from **+3** to **+2** Emeralds each new night, while everyone still starts with **3 Emeralds**. Wallets no longer snowball (Smart play ends around 24 💎 on average instead of 28), and pure Hoarding stops paying off: a Hoarder falls from **10.3%** to **0.8%** of 1st places across Lv 1–6 (Lv 1: 45% → 0%). Smart play still takes 1st in **90.5%** of runs. Starting with 4 Emeralds was tested and rejected because it brought the Hoarder back to 10.3%.

@@ -90,10 +90,22 @@ LEVEL_CONFIGS = {
         "threshold": 5 * EMERALDS_PER_BEACON,
         "max_nights": 8,
     },
+    # v21: Lv 7 boss, "The Brink" - a 1v1 Game of Chicken against The Warden.
+    7: {
+        "level": 7,
+        "title": "The Brink",
+        "villagers": ("warden",),
+        "archetypes": ("warden_boss",),
+        "beacons": 1,
+        "threshold": 1 * EMERALDS_PER_BEACON,
+        "max_nights": 5,
+        "wards": 1,
+        "chicken": True,
+    },
 }
 
 MIN_LEVEL = 1
-MAX_LEVEL = 6
+MAX_LEVEL = 7
 
 # Default constants for backward compatibility
 VILLAGERS = LEVEL_CONFIGS[4]["villagers"]
@@ -117,6 +129,10 @@ ARCHETYPE_INFO = {
     "bluffer": {
         "label": "Bluffer",
         "desc": "Boasts loudly about carrying Oakwood while paying 0-1. After losing a Challenge, spikes to 3 for one night.",
+    },
+    "warden_boss": {
+        "label": "Brinkmanship Boss",
+        "desc": "Plays 1v1 Chicken: reads whether you hold (0-1) or swerve (2-3), bluffs with Dusk tells, and may burn his 1-use Lock 0.",
     },
     "cautious": {
         "label": "Cautious",
@@ -145,7 +161,7 @@ def normalize_level(level):
     if level is None:
         return MIN_LEVEL
     if isinstance(level, bool) or not isinstance(level, int):
-        raise ValueError("level must be an integer between 1 and 6")
+        raise ValueError(f"level must be an integer between {MIN_LEVEL} and {MAX_LEVEL}")
     if level < MIN_LEVEL or level > MAX_LEVEL:
         raise ValueError(f"level must be between {MIN_LEVEL} and {MAX_LEVEL}")
     return level
@@ -179,6 +195,8 @@ def level_catalog():
             "emeralds_per_beacon": EMERALDS_PER_BEACON,
             "threshold": cfg["threshold"],
             "max_nights": cfg["max_nights"],
+            "wards": cfg.get("wards", INITIAL_WARDS),
+            "boss": bool(cfg.get("chicken")),
             "villagers": [
                 {"id": vid, "name": VILLAGER_META[vid]["name"], "role": VILLAGER_META[vid]["role"]}
                 for vid in cfg["villagers"]
@@ -212,6 +230,8 @@ class BeaconGame:
             self.base_threshold = self.base_beacons * EMERALDS_PER_BEACON
             self.threshold = self.beacons * EMERALDS_PER_BEACON
             self.max_nights = cfg["max_nights"]
+            self.chicken = bool(cfg.get("chicken"))
+            self.max_wards = cfg.get("wards", INITIAL_WARDS)
             # Herobrine's massacre: villagers taken when the first Ward cracks.
             self.alive = {vid: True for vid in self.villagers}
             self.killed_night = {}
@@ -235,7 +255,18 @@ class BeaconGame:
             }
 
             self.night = 1
-            self.wards = INITIAL_WARDS
+            self.wards = self.max_wards
+
+            # v21 Lv 7 Chicken boss state (unused on Lv 1-6).
+            self.player_lock_used = False
+            self.warden_lock_used = False
+            self.chicken_lock = None      # None | "warden" | "player" (tonight)
+            self.chicken_intent = None    # Warden's secret preselected pledge (never public before Reveal)
+            self.chicken_tell = None      # "bluff_hard" | "split" | "cautious" | "lock_0"
+            self.chicken_mood = None
+            self._wr = random.Random(f"warden:{self.seed}")
+            self._tr = random.Random(f"tell:{self.seed}")
+            self._lr = random.Random(f"lock:{self.seed}")
             self.phase = "title"  # "title" | "dusk" | "reveal" | "gameover"
             self.wallets = {pid: INITIAL_EMERALDS for pid in self.all_players}
             self.history = []
@@ -307,6 +338,8 @@ class BeaconGame:
         with self.lock:
             if self.phase == "title":
                 self.phase = "dusk"
+                if self.chicken:
+                    self._chicken_begin_dusk()
                 self.updated_at = time.time()
 
     def _last_night(self):
@@ -374,6 +407,8 @@ class BeaconGame:
 
     def _villager_amount(self, vid):
         """Tonight's contribution for villager `vid`: the LLM bid if locked in, else deterministic."""
+        if self.chicken:
+            return self._chicken_warden_pledge()
         if self.llm_bid_night == self.night and vid in self.llm_bids:
             return max(0, min(self.wallets[vid], self.llm_bids[vid]))
         return self._planned_base_contribution(vid)
@@ -617,6 +652,8 @@ class BeaconGame:
         with self.lock:
             if self.phase != "dusk":
                 raise ValueError("can only Challenge during dusk")
+            if self.chicken and target not in (None, ""):
+                raise ValueError("Challenges are disabled on Lv 7 (1v1 Game of Chicken)")
             if target is None or target == "":
                 self.pending_challenge = None
                 self.updated_at = time.time()
@@ -650,6 +687,14 @@ class BeaconGame:
 
             if challenge is None and callout is not None:
                 challenge = callout  # backward-compatible alias
+            if self.chicken:
+                for val in (challenge, callout):
+                    if val not in (None, "", False):
+                        raise ValueError("Challenges are disabled on Lv 7 (1v1 Game of Chicken)")
+                if self.chicken_lock == "player" and amount != 0:
+                    raise ValueError("you locked 0 tonight: your pledge must be 0")
+                challenge = callout = None
+                self.pending_challenge = None
             if challenge is not None:
                 if challenge == "" or challenge is False:
                     self.pending_challenge = None
@@ -724,7 +769,7 @@ class BeaconGame:
             # 2b) 1-on-1 Duel Lock: your Challenge locks the night. Only if you
             # did not Challenge anyone may one AI Challenge you.
             ai_challenge = None
-            if not target:
+            if not target and not self.chicken:
                 props = self._ai_challenge_proposals(contributions)
                 ai_id = self._pick_ai_challenger(props, contributions)
                 if ai_id:
@@ -777,6 +822,8 @@ class BeaconGame:
                 "ai_challenge": ai_challenge,
                 "ai_challenges": [ai_challenge] if ai_challenge else [],
             }
+            if self.chicken:
+                record.update(self._chicken_record_fields(contributions))
             self.history.append(record)
             self.pending_challenge = None
             self.reveal_reaction = {"speaker": "", "text": "", "source": "fallback"}
@@ -804,6 +851,8 @@ class BeaconGame:
             self.phase = "dusk"
             self.pending_challenge = None
             self._compute_signals()
+            if self.chicken:
+                self._chicken_begin_dusk()
             self.updated_at = time.time()
             return self.phase
 
@@ -830,10 +879,18 @@ class BeaconGame:
                     else ARCHETYPE_INFO[self.archetypes[pid]]["label"]
                 ),
             })
-        rows.sort(
-            key=lambda r: (r["wallet"], r["total_contributed"], 1 if r["is_player"] else 0),
-            reverse=True,
-        )
+        if self.chicken:
+            # Lv 7 Chicken: strict > for 1st place. An exact wallet tie is not a win,
+            # so the Warden ranks ahead of the player on equal wallets.
+            rows.sort(
+                key=lambda r: (r["wallet"], r["total_contributed"], 0 if r["is_player"] else 1),
+                reverse=True,
+            )
+        else:
+            rows.sort(
+                key=lambda r: (r["wallet"], r["total_contributed"], 1 if r["is_player"] else 0),
+                reverse=True,
+            )
         for idx, r in enumerate(rows, 1):
             r["rank"] = idx
         return rows
@@ -959,7 +1016,7 @@ class BeaconGame:
         hist = self.history
         nights_played = len(hist)
         lit_nights = sum(1 for h in hist if h["passed"])
-        wards_lost = INITIAL_WARDS - self.wards
+        wards_lost = self.max_wards - self.wards
 
         nights = []
         fair_sum = 0.0
@@ -1131,6 +1188,249 @@ class BeaconGame:
         }
         return {"summary": summary, "nights": nights, "players": players}
 
+    # ------------------------------------------------------------------
+    # v21: Lv 7 "The Brink" - 1v1 Game of Chicken vs The Warden.
+    # Rules and Boss AI match the approved read-only sim exactly.
+    # ------------------------------------------------------------------
+    CHICKEN_HONESTY = 0.75
+    CHICKEN_TELL_FOR = {0: "bluff_hard", 1: "bluff_hard", 2: "split", 3: "cautious"}
+    CHICKEN_TELLS = ("bluff_hard", "cautious", "split")
+    CHICKEN_DIST = {
+        "opening":     [0.00, 0.00, 0.30, 0.70],
+        "passive":     [0.00, 0.70, 0.30, 0.00],
+        "neutral":     [0.00, 0.10, 0.55, 0.35],
+        "yielding":    [0.00, 0.10, 0.10, 0.80],
+        "competitive": [0.20, 0.20, 0.45, 0.15],
+        "punish":      [0.40, 0.30, 0.05, 0.25],
+    }
+    CHICKEN_LOCK_P = {3: 0.35, 4: 0.50, 5: 0.60}
+    CHICKEN_TELL_LINES = {
+        "bluff_hard": (
+            "The dark does not swerve. Neither do I.",
+            "I hear your heartbeat quicken. Mine is steady.",
+            "My wheel is already gone. Is yours?",
+        ),
+        "split": (
+            "Half the flame is yours to carry. Half is mine.",
+            "Even shares keep the Beacon... and us... alive.",
+            "Let us split the dark between us tonight.",
+        ),
+        "cautious": (
+            "I would rather see the dawn than win the dark.",
+            "Careful now. The fog takes whoever blinks last.",
+            "The Beacon matters more than pride tonight.",
+        ),
+        "lock_0": (
+            "The Warden locked 0.",
+        ),
+    }
+
+    def _chicken_history(self):
+        return [
+            {"player": h["contributions"][PLAYER_ID], "lock": h.get("lock")}
+            for h in self.history
+        ]
+
+    @staticmethod
+    def _chicken_reputation(history):
+        # A payment forced by the Warden's Lock 0 does not change the player's reputation.
+        vol = [h["player"] for h in history if h["lock"] != "warden"]
+        holds = sum(v <= 1 for v in vol)
+        streak = 0
+        for v in reversed(vol):
+            if v <= 1:
+                streak += 1
+            else:
+                break
+        return dict(vol=vol, holds=holds, swerves=len(vol) - holds, n=len(vol),
+                    streak=streak, zeros=sum(v == 0 for v in vol),
+                    last=vol[-1] if vol else None)
+
+    def _chicken_mood_now(self):
+        r = self._chicken_reputation(self._chicken_history())
+        if r["n"] == 0:
+            return "opening"
+        mood = "neutral"
+        if r["holds"] >= 2 and r["holds"] > r["swerves"]:
+            if r["zeros"] >= 2 or r["streak"] >= 3:
+                return "punish"
+            mood = "neutral"
+        elif r["n"] >= 2 and r["swerves"] > r["holds"] and r["vol"][-1] >= 2 and r["vol"][-2] >= 2:
+            return "passive"
+        elif r["last"] <= 1:
+            mood = "yielding"
+        if self.night >= 3 and self.wallets[PLAYER_ID] - self.wallets["warden"] >= 2:
+            return "competitive"
+        return mood
+
+    def chicken_plan_distribution(self):
+        """Public-information prior over the Warden's pledge [0, 1, 2, 3] (used by tests/analysis)."""
+        dist = self.CHICKEN_DIST[self._chicken_mood_now()]
+        ww = self.wallets["warden"]
+        out = [0.0] * 4
+        for a, pr in enumerate(dist):
+            out[min(a, ww)] += pr
+        return out
+
+    @staticmethod
+    def _chicken_sample(dist, rng):
+        x = rng.random()
+        acc = 0.0
+        for i, pr in enumerate(dist):
+            acc += pr
+            if x < acc:
+                return i
+        return max(i for i, pr in enumerate(dist) if pr > 0)
+
+    def _chicken_make_tell(self, intent):
+        truth = self.CHICKEN_TELL_FOR[intent]
+        if self._tr.random() < self.CHICKEN_HONESTY:
+            return truth
+        return self._tr.choice([t for t in self.CHICKEN_TELLS if t != truth])
+
+    def _chicken_warden_wants_lock(self):
+        n = self.night
+        if self.warden_lock_used or self.wallets[PLAYER_ID] < 3 or n < 3:
+            return False
+        mood = self._chicken_mood_now()
+        # Against repeated holders, save the lock or use it on the final night.
+        if mood == "punish" and n < 5:
+            return False
+        pw, ww = self.wallets[PLAYER_ID], self.wallets["warden"]
+        if n == 5:
+            # Final night: force the player to pay if it would put the Warden ahead.
+            if ww > pw - 3 and ww <= pw + 2:
+                return self._lr.random() < self.CHICKEN_LOCK_P[5]
+            return False
+        return self._lr.random() < self.CHICKEN_LOCK_P[n]
+
+    def _chicken_begin_dusk(self):
+        """Dusk (after income): the Warden secretly picks his pledge, then either burns his
+        1-use Lock 0 or shows a 75%-honest tell."""
+        self.chicken_lock = None
+        self.chicken_mood = self._chicken_mood_now()
+        intent = self._chicken_sample(self.chicken_plan_distribution(), self._wr)
+        if self._chicken_warden_wants_lock():
+            self.chicken_lock = "warden"
+            self.warden_lock_used = True
+            intent = 0
+            self.chicken_tell = "lock_0"
+        else:
+            self.chicken_tell = self._chicken_make_tell(intent)
+        self.chicken_intent = intent
+
+    def _chicken_warden_pledge(self):
+        if self.chicken_lock == "player":
+            return min(3, self.wallets["warden"])
+        if self.chicken_lock == "warden":
+            return 0
+        return max(0, min(self.wallets["warden"], int(self.chicken_intent or 0)))
+
+    def can_player_lock_zero(self):
+        return (self.chicken and self.phase == "dusk" and not self.player_lock_used
+                and self.chicken_lock is None and self.wallets["warden"] >= 3)
+
+    def lock_zero(self):
+        """Player's 1-use Lock 0 ("Burn the Wheel"): forces your pledge to 0 and the Warden to pay 3."""
+        with self.lock:
+            if not self.chicken:
+                raise ValueError("Lock 0 is only available on Lv 7")
+            if self.phase != "dusk":
+                raise ValueError("Lock 0 is only available at Dusk")
+            if self.player_lock_used:
+                raise ValueError("you already used your Lock 0")
+            if self.chicken_lock == "warden":
+                raise ValueError("The Warden already locked 0 tonight")
+            if self.chicken_lock == "player":
+                raise ValueError("you already locked 0 tonight")
+            if self.wallets["warden"] < 3:
+                raise ValueError("The Warden has fewer than 3 Emeralds")
+            self.chicken_lock = "player"
+            self.player_lock_used = True
+            self.pending_challenge = None
+            self.updated_at = time.time()
+            return True
+
+    def chicken_dusk_line(self):
+        tell = self.chicken_tell or "split"
+        lines = self.CHICKEN_TELL_LINES.get(tell, self.CHICKEN_TELL_LINES["split"])
+        if self.chicken_lock == "warden":
+            return "\U0001F525 " + lines[0]
+        return lines[(self.seed + self.night) % len(lines)]
+
+    def _chicken_record_fields(self, contributions):
+        a = contributions[PLAYER_ID]
+        w = contributions["warden"]
+        return {
+            "lock": self.chicken_lock,
+            "tell": self.chicken_tell,
+            "player_move": "hold" if a <= 1 else "swerve",
+            "warden_move": "hold" if w <= 1 else "swerve",
+        }
+
+    def _chicken_public(self):
+        dusk = self.phase == "dusk"
+        return {
+            "boss": "warden",
+            "tell": self.chicken_tell if dusk else None,
+            "tell_line": self.chicken_dusk_line() if dusk else None,
+            "warden_locked_tonight": dusk and self.chicken_lock == "warden",
+            "player_locked_tonight": dusk and self.chicken_lock == "player",
+            "player_lock_used": self.player_lock_used,
+            "warden_lock_used": self.warden_lock_used,
+            "can_lock_zero": self.can_player_lock_zero(),
+            "strict_first": True,
+        }
+
+    @staticmethod
+    def _chicken_outcome(a, w, passed):
+        if not passed:
+            return "crash"
+        ph, wh = a <= 1, w <= 1
+        if ph and not wh:
+            return "you_held"
+        if wh and not ph:
+            return "warden_held"
+        if ph and wh:
+            return "both_held"
+        return "both_swerved"
+
+    def _chicken_analysis(self):
+        nights = []
+        counts = {"you": {"hold": 0, "swerve": 0}, "warden": {"hold": 0, "swerve": 0}}
+        locks = {"player": None, "warden": None}
+        for h in self.history:
+            a = h["contributions"][PLAYER_ID]
+            w = h["contributions"]["warden"]
+            counts["you"]["hold" if a <= 1 else "swerve"] += 1
+            counts["warden"]["hold" if w <= 1 else "swerve"] += 1
+            if h.get("lock") in locks:
+                locks[h["lock"]] = h["night"]
+            nights.append({
+                "night": h["night"],
+                "you": a,
+                "warden": w,
+                "you_move": "hold" if a <= 1 else "swerve",
+                "warden_move": "hold" if w <= 1 else "swerve",
+                "lock": h.get("lock"),
+                "tell": h.get("tell"),
+                "total": h["total"],
+                "lit": bool(h["passed"]),
+                "outcome": self._chicken_outcome(a, w, h["passed"]),
+                "wallets_after": {"you": h["wallets_after"][PLAYER_ID], "warden": h["wallets_after"]["warden"]},
+            })
+        pw, ww = self.wallets[PLAYER_ID], self.wallets["warden"]
+        return {
+            "nights": nights,
+            "you": counts["you"],
+            "warden": counts["warden"],
+            "player_lock_night": locks["player"],
+            "warden_lock_night": locks["warden"],
+            "survived": self.wards > 0,
+            "final": {"you": pw, "warden": ww},
+            "result": ("crash" if self.wards == 0 else "win" if pw > ww else "tie" if pw == ww else "loss"),
+        }
+
     def state(self):
         with self.lock:
             reveal_archetypes = self.phase == "gameover"
@@ -1171,7 +1471,7 @@ class BeaconGame:
                 "night": self.night,
                 "max_nights": self.max_nights,
                 "wards": self.wards,
-                "max_wards": INITIAL_WARDS,
+                "max_wards": self.max_wards,
                 "emeralds_per_beacon": EMERALDS_PER_BEACON,
                 "base_beacons": self.base_beacons,
                 "beacons": self.beacons,
@@ -1190,7 +1490,7 @@ class BeaconGame:
                     "max_contribution": self.max_player_contribution(),
                     "total_contributed": self.total_contributed[PLAYER_ID],
                     "pending_challenge": self.pending_challenge,
-                    "can_challenge": True,
+                    "can_challenge": not self.chicken,
                 },
                 "villagers": villagers,
                 "last_night": last_night,
@@ -1199,6 +1499,12 @@ class BeaconGame:
                 "reveal_reaction": self.reveal_reaction,
                 "llm_busy": self.llm_busy,
             }
+            if self.chicken:
+                out["chicken"] = self._chicken_public()
+                out["challenges_enabled"] = False
+                if self.phase == "dusk":
+                    for item in villagers:
+                        item["pledge"] = self.chicken_dusk_line()
             if self.phase == "gameover":
                 out["gameover"] = {
                     "survived": self.wards > 0,
@@ -1216,4 +1522,6 @@ class BeaconGame:
                     "debrief": self.debrief,
                 }
                 out["game_theory_stats"] = self.game_theory_stats()
+                if self.chicken and out["game_theory_stats"]:
+                    out["game_theory_stats"]["chicken"] = self._chicken_analysis()
             return out

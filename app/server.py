@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Oakwood: Keep the Beacon Lit - Public Goods / Free-Rider HTTP server (v11).
 
-Serves the minimalist 6-level Beacon Council web UI, dark-fantasy voxel art,
+Serves the minimalist 7-level Beacon Council web UI, dark-fantasy voxel art,
 soundtrack/SFX, and a clean JSON API backed by a 100% deterministic Python
 engine + airtight local llama.cpp (Qwen2.5-3B CUDA / 1.5B CPU) voice layer.
 """
@@ -81,14 +81,19 @@ def _populate_pledges(game_obj, sync_llm=False):
     fb, _ = llm.generate_pledges(game_obj, use_llm=False)
     gen = _next_gen()
     with game_obj.lock:
+        chicken = bool(getattr(game_obj, "chicken", False))
+        if chicken:
+            # Lv 7: the Warden's Dusk line is his tell (or Lock 0 banner); the LLM never voices or bids for him.
+            fb = {vid: game_obj.chicken_dusk_line() for vid in game_obj.villagers}
+    with game_obj.lock:
         night = game_obj.night
         game_obj.begin_dusk_bids()
         game_obj.pledges = fb
         game_obj.pledge_source = "fallback"
         alive = get_llm_status()["alive"]
-        game_obj.llm_busy = bool(alive)
+        game_obj.llm_busy = bool(alive) and not chicken
 
-    if not alive:
+    if not alive or chicken:
         return
 
     def _worker():
@@ -470,6 +475,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(400, json.dumps({"error": "target must be a string or null"}))
             try:
                 GAME.set_challenge(target)
+            except ValueError as e:
+                return self.send(400, json.dumps({"error": str(e)}))
+            return self.send(200, json.dumps(self._enriched_state()))
+
+        if path == "/api/lock-zero":
+            try:
+                GAME.lock_zero()
             except ValueError as e:
                 return self.send(400, json.dumps({"error": str(e)}))
             return self.send(200, json.dumps(self._enriched_state()))
