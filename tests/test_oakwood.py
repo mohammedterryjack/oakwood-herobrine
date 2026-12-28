@@ -1513,5 +1513,148 @@ class TestUncappedBalanceSimulation(unittest.TestCase):
         self.assertLessEqual(pct("clutch", 1), 10, "Clutch Saver does not win 1st by spending big")
 
 
+class TestGameTheoryStats(unittest.TestCase):
+    """v17: post-game Game-Theory Analysis, exposed only at gameover."""
+
+    ARCH_WORDS = ("cooperator", "copycat", "free_rider", "bluffer", "cautious",
+                  "Free-Rider", "Bluffer", "Conditional Cooperator", "Cautious", "Cooperator")
+
+    def _play(self, level, seed, pledge=2, challenge_every=2):
+        g = G.BeaconGame(seed=seed, level=level)
+        g.start_game()
+        guard = 0
+        while g.phase != "gameover" and guard < 40:
+            guard += 1
+            if g.phase == "dusk":
+                st = g.state()
+                self.assertIsNone(st.get("game_theory_stats"), "no stats during dusk")
+                alive = list(g.alive_villagers)
+                target = alive[g.night % len(alive)] if (alive and challenge_every and g.night % challenge_every == 0) else None
+                g.submit_contribution(min(pledge, g.wallets["you"]), challenge=target)
+                if g.phase == "reveal":
+                    st = g.state()
+                    self.assertIsNone(st.get("game_theory_stats"), "no stats during reveal")
+                    for v in st["villagers"]:
+                        self.assertNotIn("archetype", v)
+            elif g.phase == "reveal":
+                g.advance_night()
+        self.assertEqual(g.phase, "gameover")
+        return g
+
+    def test_stats_hidden_until_gameover_on_every_level(self):
+        for lv in range(1, 7):
+            g = G.BeaconGame(seed=lv, level=lv)
+            self.assertIsNone(g.state().get("game_theory_stats"))
+            self.assertIsNone(g.game_theory_stats())
+            g.start_game()
+            self.assertNotIn("game_theory_stats", g.state())
+            g = self._play(lv, seed=lv)
+            self.assertIn("game_theory_stats", g.state())
+
+    def test_summary_and_matrix_match_history(self):
+        for lv in range(1, 7):
+            for seed in (3, 11, 29):
+                g = self._play(lv, seed)
+                gt = g.state()["game_theory_stats"]
+                s = gt["summary"]
+                hist = g.history
+                self.assertEqual(s["nights_played"], len(hist))
+                self.assertEqual(s["beacons_lit_nights"], sum(1 for h in hist if h["passed"]))
+                self.assertEqual(s["wards_lost"], 2 - g.wards)
+                self.assertEqual(s["total_contributed"], sum(h["total"] for h in hist))
+                paid = sum(h["bonus"] * len(h["contributions"]) for h in hist if h["passed"])
+                self.assertEqual(s["total_bonuses_paid"], paid)
+                self.assertAlmostEqual(s["avg_contribution_per_night"], round(s["total_contributed"] / len(hist), 2))
+                self.assertEqual(len(gt["nights"]), len(hist))
+                for row, h in zip(gt["nights"], hist):
+                    self.assertEqual(row["night"], h["night"])
+                    self.assertEqual(row["threshold"], h["threshold"])
+                    self.assertEqual(row["total"], h["total"])
+                    self.assertEqual(row["lit"], h["passed"])
+                    self.assertEqual(row["wards_after"], h["wards_after"])
+                    self.assertEqual(row["casualties"], h["killed_this_night"])
+                    self.assertEqual(row["contributions"], h["contributions"])
+                    cr = h["challenge_result"]
+                    if cr is None:
+                        self.assertIsNone(row["challenge"])
+                    else:
+                        self.assertEqual(row["challenge"]["target"], cr["target"])
+                        self.assertEqual(row["challenge"]["won"], cr["won"])
+                        self.assertEqual(row["challenge"]["transfer"], cr["amount"])
+                self.assertGreaterEqual(s["public_goods_efficiency_pct"], 0.0)
+                self.assertLessEqual(s["public_goods_efficiency_pct"], 100.0)
+
+    def test_player_rows_net_extraction_and_challenge_net(self):
+        labels = {"Strategic Enforcer", "Conditional Cooperator", "Altruistic Carrier", "Free-Rider", "Opportunist"}
+        tags = {"Net Carrier", "Free-Rider", "Bluffer", "Enforcer", "Balanced"}
+        for lv in range(1, 7):
+            for seed in (5, 17):
+                g = self._play(lv, seed, pledge=3, challenge_every=1)
+                gt = g.state()["game_theory_stats"]
+                rows = {p["id"]: p for p in gt["players"]}
+                self.assertEqual(set(rows), set(g.all_players))
+                for pid, p in rows.items():
+                    self.assertEqual(p["net_extraction"], p["bonuses_received"] - p["total_contributed"])
+                    self.assertEqual(p["total_contributed"], g.total_contributed[pid])
+                    self.assertEqual(p["final_wallet"], g.wallets[pid])
+                    self.assertIn(p["role_tag"], tags)
+                    played = [h for h in g.history if pid in h["contributions"]]
+                    self.assertEqual(p["nights_alive"], len(played))
+                    bonus = sum(h["bonus"] for h in played if h["passed"])
+                    self.assertEqual(p["bonuses_received"], bonus)
+                    owed = sum(h["threshold"] / len(h["contributions"]) for h in played)
+                    if owed:
+                        self.assertAlmostEqual(p["fair_share_pct"], round(100.0 * p["total_contributed"] / owed, 1))
+                you = rows["you"]
+                self.assertIn(you["archetype"], labels)
+                self.assertIsNone(you["bluff_count"])
+                self.assertIsNone(you["bluff_rate_pct"])
+                self.assertEqual(you["challenge_net"], sum(c["delta"] for c in g.player_challenges))
+                self.assertEqual(you["challenges_won"], sum(1 for c in g.player_challenges if c["won"]))
+                self.assertEqual(you["challenges_lost"], sum(1 for c in g.player_challenges if not c["won"]))
+                for vid in g.villagers:
+                    p = rows[vid]
+                    self.assertEqual(p["archetype"], G.ARCHETYPE_INFO[g.archetypes[vid]]["label"])
+                    against = [h["challenge_result"] for h in g.history if h["challenge_result"] and h["challenge_result"]["target"] == vid]
+                    self.assertEqual(p["challenge_net"], -sum(c["delta"] for c in against))
+                    self.assertEqual(p["challenges_won"], sum(1 for c in against if not c["won"]))
+                    self.assertEqual(p["challenges_lost"], sum(1 for c in against if c["won"]))
+                    self.assertEqual(p["challenges_won"] + p["challenges_lost"], len(against))
+
+    def test_bluff_detection_matches_dusk_signals(self):
+        seen_bluff = False
+        for lv in range(3, 7):
+            for seed in range(1, 12):
+                g = self._play(lv, seed, pledge=3, challenge_every=0)
+                gt = g.state()["game_theory_stats"]
+                for p in gt["players"]:
+                    if p["id"] == "you":
+                        continue
+                    expect = 0
+                    played = 0
+                    for h in g.history:
+                        if p["id"] not in h["contributions"]:
+                            continue
+                        played += 1
+                        if h["signals"].get(p["id"]) in ("pledge_high", "empty_boast") and h["contributions"][p["id"]] <= 1:
+                            expect += 1
+                    self.assertEqual(p["bluff_count"], expect)
+                    self.assertAlmostEqual(p["bluff_rate_pct"], round(100.0 * expect / played, 1) if played else 0.0)
+                    if g.archetypes[p["id"]] == "bluffer" and expect:
+                        seen_bluff = True
+                        self.assertEqual(p["role_tag"], "Bluffer")
+        self.assertTrue(seen_bluff, "expected at least one detected bluff")
+
+    def test_stats_are_deterministic(self):
+        a = self._play(6, 8).state()["game_theory_stats"]
+        b = self._play(6, 8).state()["game_theory_stats"]
+        self.assertEqual(a, b)
+
+    def test_ui_has_campfire_and_game_theory_tabs(self):
+        html = (ROOT / "app" / "static" / "index.html").read_text()
+        for needle in ("camp-stage", "renderCamp", "goTabTheory", "goTheoryPane", "game_theory_stats", "gt-scroll"):
+            self.assertIn(needle, html)
+
+
 if __name__ == "__main__":
     unittest.main()

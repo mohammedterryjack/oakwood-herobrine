@@ -272,12 +272,148 @@
     .reveal-banner .t { font-size: 17px; }
     .reveal-banner .n { font-size: 18px; }
   }
+
+  /* ===== v17: 2.5D campfire semicircle in the hero banner ===== */
+  .hero.camp-on { background-position: center 62%; padding-bottom: 27px; }
+  .hero.camp-on .hero-overlay { z-index: 4; background: linear-gradient(180deg, rgba(8,10,16,0.66) 0%, rgba(8,10,16,0.04) 34%, rgba(8,10,16,0.02) 70%, rgba(8,10,16,0.80) 100%); }
+  .hero.camp-on #beaconCanvas { position: relative; z-index: 1; height: 112px; -webkit-mask-image: linear-gradient(180deg, #000 62%, rgba(0,0,0,0.55) 86%, rgba(0,0,0,0) 100%); mask-image: linear-gradient(180deg, #000 62%, rgba(0,0,0,0.55) 86%, rgba(0,0,0,0) 100%); }
+  .camp-stage { position: relative; z-index: 3; height: 150px; margin-top: -40px; pointer-events: none; }
+  .camp-stage.hidden { display: none; }
+  .camp-ground { position: absolute; left: 50%; top: 52%; width: 70%; height: 132px; transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: radial-gradient(ellipse at 50% 42%, rgba(251,146,60,0.30) 0%, rgba(180,83,9,0.16) 34%, rgba(30,41,59,0.30) 62%, rgba(15,23,42,0) 78%);
+    box-shadow: inset 0 0 0 2px rgba(148,163,184,0.16), inset 0 -10px 18px rgba(0,0,0,0.35), 0 0 26px rgba(251,146,60,0.12); }
+  .camp-ground::before { content: ""; position: absolute; inset: 9% 7%; border-radius: 50%;
+    border: 1.5px dashed rgba(203,213,225,0.16); }
+  .camp-ground::after { content: ""; position: absolute; left: 50%; top: 46%; width: 22%; height: 30%; transform: translate(-50%,-50%);
+    border-radius: 50%; background: radial-gradient(ellipse, rgba(254,240,138,0.55), rgba(249,115,22,0.35) 45%, rgba(249,115,22,0) 72%);
+    filter: blur(2px); animation: hearthPulse 1.6s ease-in-out infinite alternate; }
+  .camp-stage.dim .camp-ground::after { opacity: 0.55; filter: blur(2px) saturate(0.6); }
+  .camp-stage.dark .camp-ground::after { opacity: 0.12; filter: grayscale(1); }
+  .camp-stage.dark .camp-embers { display: none; }
+  @keyframes hearthPulse { from { opacity: 0.75; transform: translate(-50%,-50%) scale(0.94); } to { opacity: 1; transform: translate(-50%,-50%) scale(1.06); } }
+  .camp-embers { position: absolute; inset: 0; overflow: hidden; }
+  .camp-embers i { position: absolute; bottom: 46%; width: 3px; height: 3px; border-radius: 1px; background: #fbbf24;
+    box-shadow: 0 0 5px #f97316; opacity: 0; animation: emberRise 2.6s linear infinite; }
+  @keyframes emberRise { 0% { transform: translateY(6px); opacity: 0; } 15% { opacity: 0.95; } 100% { transform: translateY(-46px) translateX(4px); opacity: 0; } }
+
+  .camp-seat { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; }
+  .camp-seat .face { position: relative; width: var(--sz); height: var(--sz); }
+  .camp-seat img { display: block; width: 100%; height: 100%; border-radius: 9px; object-fit: cover;
+    border: 1.5px solid rgba(251,191,36,0.55); background: #0d111a;
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.55), 0 0 10px rgba(251,146,60,0.55), 0 0 22px rgba(249,115,22,0.28), 0 5px 10px rgba(0,0,0,0.6);
+    filter: brightness(1.04) saturate(1.06); }
+  .camp-seat .rim { position: absolute; inset: -1px; border-radius: 9px; pointer-events: none;
+    box-shadow: inset var(--rx) var(--ry) 7px -2px rgba(254,215,120,0.95); }
+  .camp-seat .shadow { position: absolute; left: 50%; bottom: -5px; width: 86%; height: 7px; transform: translateX(-50%);
+    border-radius: 50%; background: radial-gradient(ellipse, rgba(0,0,0,0.65), rgba(0,0,0,0) 72%); z-index: -1; }
+  .camp-seat .plate { margin-top: 4px; font-size: 9.5px; font-weight: 900; line-height: 1; padding: 2px 5px; border-radius: 999px;
+    color: #f8fafc; background: rgba(9,11,16,0.82); border: 1px solid rgba(251,191,36,0.35); white-space: nowrap;
+    text-shadow: 0 1px 2px #000; letter-spacing: 0.01em; }
+  .camp-seat.you img { border-color: #34d399; box-shadow: 0 0 0 1px rgba(0,0,0,0.55), 0 0 10px rgba(52,211,153,0.55), 0 0 20px rgba(251,146,60,0.35), 0 5px 10px rgba(0,0,0,0.6); }
+  .camp-seat.you .plate { color: #a7f3d0; border-color: rgba(52,211,153,0.7); }
+  .camp-seat.speaking img { border-color: #fde68a;
+    box-shadow: 0 0 0 2px rgba(251,191,36,0.85), 0 0 14px rgba(251,191,36,0.95), 0 0 30px rgba(249,115,22,0.6), 0 5px 10px rgba(0,0,0,0.6);
+    filter: brightness(1.16) saturate(1.12); }
+  .camp-seat.speaking .plate { color: #fef3c7; border-color: #fbbf24; background: rgba(69,42,8,0.88); }
+  .camp-seat .say { position: absolute; top: -9px; right: -11px; display: inline-flex; gap: 2px; align-items: center;
+    padding: 3px 4px; border-radius: 7px 7px 7px 2px; background: #fbbf24; border: 1px solid #fef3c7;
+    box-shadow: 0 0 8px rgba(251,191,36,0.9); animation: sayPulse 1.3s ease-in-out infinite; }
+  .camp-seat .say b { width: 3px; height: 3px; border-radius: 50%; background: #451a03; display: block; }
+  @keyframes sayPulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.14); } }
+  .camp-seat.plate-above { flex-direction: column-reverse; }
+  .camp-seat.plate-above .plate { margin-top: 0; margin-bottom: 3px; }
+  .camp-seat.plate-above .say { top: auto; bottom: -8px; }
+  @media (max-width: 520px) { .camp-seat.speaking .say { right: auto; left: -11px; border-radius: 7px 7px 2px 7px; } }
+  .camp-seat.fallen { opacity: 0.62; }
+  .camp-seat.fallen img { filter: grayscale(1) brightness(0.5); border-color: rgba(248,113,113,0.45); box-shadow: none; }
+  .camp-seat.fallen .rim { display: none; }
+  .camp-seat.fallen .skull { position: absolute; right: -6px; top: -7px; font-size: 11px; line-height: 1; filter: drop-shadow(0 1px 2px #000); }
+  .camp-seat.fallen .plate { color: #fca5a5; border-style: dashed; border-color: rgba(248,113,113,0.5); }
+  @media (prefers-reduced-motion: reduce) { .camp-ground::after, .camp-embers i, .camp-seat .say { animation: none !important; } }
+  @media (max-width: 520px) {
+    .hero.camp-on { padding-bottom: 22px; }
+    .hero.camp-on #beaconCanvas { height: 100px; }
+    .camp-stage { height: 128px; margin-top: -30px; }
+    .camp-ground { height: 112px; width: 94%; }
+    .camp-seat .plate { font-size: 8.5px; padding: 2px 4px; margin-top: 3px; }
+    .camp-seat img, .camp-seat .rim { border-radius: 7px; }
+  }
+
+  /* ===== v17: Game Over Summary | Game Theory tabs ===== */
+  .go-tabs { display: flex; gap: 4px; padding: 3px; margin: 0 0 10px; border-radius: 999px; background: rgba(15,23,42,0.7); border: 1px solid var(--border); }
+  .go-tab { flex: 1; cursor: pointer; border: 0; border-radius: 999px; padding: 7px 10px; min-height: 34px; font-size: 13px; font-weight: 900;
+    color: var(--muted); background: transparent; }
+  .go-tab.on { color: #0b1220; background: linear-gradient(180deg, #fde68a, #fbbf24); box-shadow: 0 0 10px rgba(251,191,36,0.35); }
+  .go-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0 0 12px; }
+  .kpi { padding: 6px 6px 5px; border-radius: 10px; background: rgba(15,23,42,0.66); border: 1px solid var(--border); text-align: center; min-width: 0; }
+  .kpi b { display: block; font-size: 15px; font-weight: 900; color: #f8fafc; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .kpi span { display: block; font-size: 10px; font-weight: 800; color: var(--muted); letter-spacing: 0.03em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kpi.good b { color: #6ee7b7; }
+  .kpi.bad b { color: #fca5a5; }
+  .gt-sec { margin: 0 0 12px; }
+  .gt-h { margin: 0 0 6px; font-size: 11px; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+  .gt-h em { font-style: normal; font-weight: 700; letter-spacing: 0; text-transform: none; }
+  .gt-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .gt-table th { font-size: 10px; font-weight: 900; color: var(--muted); text-align: right; padding: 3px 4px; letter-spacing: 0.04em; text-transform: uppercase; }
+  .gt-table th:first-child { text-align: left; }
+  .gt-table td { padding: 5px 4px; border-top: 1px solid rgba(148,163,184,0.14); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .gt-table td:first-child { text-align: left; }
+  .gt-table tr.me td { background: rgba(52,211,153,0.07); }
+  .gt-table tr.fallen td { opacity: 0.62; }
+  .gt-who { display: inline-flex; align-items: center; gap: 5px; font-weight: 800; }
+  .gt-who .mini-av { width: 18px; height: 18px; }
+  .gt-sub { display: block; font-size: 10px; font-weight: 700; color: var(--muted); margin-left: 23px; }
+  .gt-tag { display: inline-block; font-size: 10px; font-weight: 900; padding: 1px 6px; border-radius: 999px; border: 1px solid rgba(148,163,184,0.4); color: #e2e8f0; }
+  .gt-tag.carrier { color: #a7f3d0; border-color: rgba(52,211,153,0.55); background: rgba(6,78,59,0.35); }
+  .gt-tag.rider { color: #fca5a5; border-color: rgba(248,113,113,0.55); background: rgba(127,29,29,0.3); }
+  .gt-tag.bluffer { color: #fde68a; border-color: rgba(251,191,36,0.55); background: rgba(120,53,15,0.32); }
+  .gt-tag.enforcer { color: #bae6fd; border-color: rgba(56,189,248,0.55); background: rgba(12,74,110,0.32); }
+  .pos { color: #fca5a5; font-weight: 800; }
+  .neg { color: #6ee7b7; font-weight: 800; }
+  .gt-bars { display: flex; flex-direction: column; gap: 5px; }
+  .gt-bar-row { display: grid; grid-template-columns: 78px 1fr 34px; align-items: center; gap: 6px; font-size: 11.5px; }
+  .gt-bar-row .nm { font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gt-bar-pair { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .gt-bar { height: 7px; border-radius: 4px; background: rgba(148,163,184,0.12); overflow: hidden; }
+  .gt-bar i { display: block; height: 100%; border-radius: 4px; }
+  .gt-bar.c i { background: linear-gradient(90deg, #34d399, #6ee7b7); }
+  .gt-bar.b i { background: linear-gradient(90deg, #f59e0b, #fde68a); }
+  .gt-bar-row .nx { text-align: right; font-weight: 900; font-variant-numeric: tabular-nums; }
+  .gt-legend { display: flex; gap: 12px; font-size: 10.5px; font-weight: 800; color: var(--muted); margin: 0 0 6px; }
+  .gt-legend i { display: inline-block; width: 10px; height: 6px; border-radius: 3px; margin-right: 4px; vertical-align: middle; }
+  .gt-legend .c { background: #34d399; } .gt-legend .b { background: #fbbf24; }
+  .gt-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--border); border-radius: 10px; max-width: 100%; }
+  .nn-table { border-collapse: collapse; font-size: 12px; min-width: 100%; }
+  .nn-table th, .nn-table td { padding: 4px 6px; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; border-bottom: 1px solid rgba(148,163,184,0.12); }
+  .nn-table th { font-size: 10px; font-weight: 900; color: var(--muted); }
+  .nn-table th .mini-av { width: 18px; height: 18px; display: block; margin: 0 auto; }
+  .nn-table td.nlab { text-align: left; font-weight: 900; color: #e2e8f0; position: sticky; left: 0; background: var(--panel); }
+  .nn-table td.zero { color: #f87171; }
+  .nn-table td.gone { color: #475569; }
+  .nn-table td.tot { font-weight: 900; }
+  .nn-table td.tot.lit { color: #6ee7b7; }
+  .nn-table td.tot.short { color: #fdba74; }
+  .nn-table tr.crack td { background: rgba(127,29,29,0.18); }
+  .nn-table .mk { font-size: 10px; }
+  .nn-table .cw { color: #6ee7b7; font-weight: 900; }
+  .nn-table .cl { color: #fca5a5; font-weight: 900; }
+  @media (max-width: 520px) {
+    .nn-table th, .nn-table td { padding: 4px 3px; font-size: 11.5px; }
+    .nn-table th .mini-av { width: 16px; height: 16px; }
+    .go-kpis { grid-template-columns: repeat(4, 1fr); gap: 4px; }
+    .kpi b { font-size: 13.5px; }
+    .kpi span { font-size: 8.5px; }
+    .gt-table { font-size: 11.5px; }
+    .gt-bar-row { grid-template-columns: 64px 1fr 30px; }
+  }
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="hero">
     <canvas id="beaconCanvas" width="320" height="104" aria-label="Oakwood Torch Beacon"></canvas>
+    <div class="camp-stage hidden" id="campStage" aria-hidden="true"></div>
     <div class="hero-overlay">
       <div class="top-row">
         <div class="brand">OAKWOOD <span>· BEACON</span></div>
@@ -389,6 +525,12 @@
       <div id="goTitle" class="t"></div>
       <div id="goRank" class="n"></div>
     </div>
+    <div class="go-tabs" role="tablist" aria-label="Results view">
+      <button type="button" id="goTabSummary" class="go-tab on" role="tab" aria-selected="true" aria-controls="goSummaryPane">Summary</button>
+      <button type="button" id="goTabTheory" class="go-tab" role="tab" aria-selected="false" aria-controls="goTheoryPane">Game Theory</button>
+    </div>
+    <div id="goSummaryPane" role="tabpanel">
+    <div id="goKpis" class="go-kpis hidden"></div>
     <table class="lb-table">
       <thead><tr><th>#</th><th>Player</th><th>Type</th><th>💎</th></tr></thead>
       <tbody id="lbBody"></tbody>
@@ -396,6 +538,8 @@
     <div id="goChallengeResult" class="challenge-result hidden"></div>
     <p id="goDebriefText" class="debrief-line"></p>
     <p id="unlockCallout" class="unlock-callout hidden" aria-live="polite"></p>
+    </div>
+    <div id="goTheoryPane" role="tabpanel" class="hidden"></div>
     <div class="go-actions">
       <button id="nextLevelBtn" class="primary-btn hidden">Next: Lv 2 →</button>
       <button id="playAgainBtn" class="primary-btn">Play Again</button>
@@ -1128,6 +1272,7 @@ function render(st) {
   if (st.phase === "dusk") renderDusk(st);
   if (st.phase === "reveal") renderReveal(st);
   if (st.phase === "gameover") renderGameOver(st);
+  renderCamp(st);
 }
 
 function renderDusk(st) {
@@ -1311,6 +1456,202 @@ function renderReveal(st) {
   $("nextNightBtn").textContent = (st.night >= st.max_nights || st.wards === 0) ? "Results" : "Next Night";
 }
 
+
+// ===== v17: 2.5D campfire semicircle =====
+var CAMP_STAGE = null;
+function campSpeakerId(st) {
+  // Reveal: whoever is reacting. Later Dusk / Game Over: the last villager revealed speaking.
+  const sp = st.reveal_reaction && st.reveal_reaction.speaker;
+  if (st.phase === "reveal") return sp || (st.villagers[0] && st.villagers[0].id) || null;
+  if ((st.phase === "dusk" && st.history && st.history.length) || st.phase === "gameover") return sp || null;
+  return null;
+}
+function renderCamp(st) {
+  const hero = document.querySelector(".hero");
+  if (!CAMP_STAGE) {
+    CAMP_STAGE = document.getElementById("campStage");
+  }
+  if (!CAMP_STAGE) {
+    CAMP_STAGE = document.createElement("div");
+    CAMP_STAGE.className = "camp-stage hidden";
+    CAMP_STAGE.id = "campStage";
+    CAMP_STAGE.setAttribute("aria-hidden", "true");
+    hero.insertBefore(CAMP_STAGE, hero.querySelector(".hero-overlay"));
+  }
+  const stage = CAMP_STAGE;
+  if (!st || st.phase === "title") { stage.classList.add("hidden"); hero.classList.remove("camp-on"); return; }
+  stage.classList.remove("hidden");
+  hero.classList.add("camp-on");
+  stage.classList.toggle("dim", st.wards === 1);
+  stage.classList.toggle("dark", st.wards === 0);
+  const phone = window.innerWidth <= 520;
+  const speaker = campSpeakerId(st);
+  const pAv = (st.player && st.player.avatar) || SELECTED_AVATAR;
+  const you = { id: pAv, name: (st.player && st.player.name) || "Steve", you: true };
+  const ai = st.villagers.map(v => ({ id: v.id, name: v.name, fallen: v.alive === false, speaking: v.id === speaker && v.alive !== false }));
+  const left = [], right = [];
+  ai.forEach((v, i) => (i % 2 === 0 ? left : right).push(v));
+
+  stage.innerHTML = '<div class="camp-ground"></div><div class="camp-embers">' +
+    [38, 46, 52, 58, 64].map((x, i) => '<i style="left:' + x + '%;animation-delay:' + (i * 0.5) + 's"></i>').join("") + "</div>";
+
+  const W = stage.clientWidth;
+  const dense = phone && ai.length >= 6;
+  const base = phone ? (dense ? 29 : 34) : 46;
+  const P = phone
+    ? (dense ? { xBack: 0.37, xFront: 0.07, yBack: 30, yFront: 70, sBack: 0.92, sFront: 1.06 }
+             : (ai.length === 5
+                 ? { xBack: 0.35, xFront: 0.07, yBack: 18, yFront: 72, sBack: 0.9, sFront: 1.0 }
+                 : { xBack: 0.35, xFront: 0.13, yBack: 20, yFront: 62, sBack: 0.9, sFront: 1.04 }))
+    : { xBack: 0.385, xFront: 0.075, yBack: 22, yFront: 78, sBack: 0.82, sFront: 1.06 };
+  function placeFlank(arr, side) {
+    const m = arr.length;
+    arr.forEach((p, j) => {
+      const f = m === 1 ? 0.55 : j / (m - 1);
+      const bow = Math.sin(f * Math.PI) * (phone ? 0.035 : 0.03);
+      const fx = P.xBack + (P.xFront - P.xBack) * f - bow;
+      p.x = side < 0 ? W * fx : W * (1 - fx);
+      p.y = P.yBack + (P.yFront - P.yBack) * f;
+      const sc = P.sBack + (P.sFront - P.sBack) * f;
+      p.sz = Math.round(base * sc);
+      p.z = Math.round(10 + f * 15);
+      p.rx = side < 0 ? 3 : -3; p.ry = -1;
+      p.above = dense && m >= 4 && (j % 2 === 1);
+    });
+  }
+  if (dense) {
+    const arc = left.concat(right.slice().reverse());
+    const xs = [0.43, 0.335, 0.205, 0.07, 0.60, 0.78, 0.94];
+    const m = arc.length;
+    arc.forEach((p, k) => {
+      const fx = xs[Math.min(k, xs.length - 1)];
+      const backness = k < 4 ? 1 - k / 3 : 1 - (k - 4) / Math.max(1, m - 5);
+      p.x = W * fx;
+      p.y = 72 - 40 * backness;
+      p.sz = Math.round(base * (1.06 - 0.12 * backness));
+      p.z = Math.round(24 - backness * 12);
+      p.rx = fx < 0.5 ? 3 : -3; p.ry = -1;
+      p.above = k === 0;
+        if (k === 0) p.y -= 5; // lift the raised label clear of the next portrait
+    });
+  } else {
+    placeFlank(left, -1);
+    placeFlank(right, 1);
+  }
+  const order = left.concat(right);
+  you.x = W / 2; you.y = phone ? 92 : 110; you.sz = Math.round(base * 1.12); you.z = 30; you.rx = 0; you.ry = -3;
+
+  const SHORT = { warden: "Warden" };
+  const all = order.concat([you]);
+  stage.insertAdjacentHTML("beforeend", all.map(p => {
+    const nm = SHORT[p.id] || p.name;
+    return '<div class="camp-seat' + (p.you ? " you" : "") + (p.speaking ? " speaking" : "") + (p.fallen ? " fallen" : "") + (p.above ? " plate-above" : "") + '" data-id="' + esc(p.id) + '">' +
+      '<div class="face"><img src="/img/' + esc(p.id) + '.webp' + IMG_V + '" alt="" /><span class="rim"></span><span class="shadow"></span>' +
+      (p.speaking ? '<span class="say"><b></b><b></b><b></b></span>' : "") +
+      (p.fallen ? '<span class="skull">\uD83D\uDC80</span>' : "") +
+      '</div><span class="plate">' + esc(nm) + (p.you ? " (You)" : "") + "</span></div>";
+  }).join(""));
+  all.forEach(p => {
+    const el = stage.querySelector('.camp-seat[data-id="' + p.id + '"]');
+    el.style.left = p.x + "px";
+    el.style.top = p.y + "px";
+    el.style.setProperty("--sz", p.sz + "px");
+    el.style.setProperty("--rx", p.rx + "px");
+    el.style.setProperty("--ry", p.ry + "px");
+    el.style.zIndex = p.z;
+  });
+}
+window.addEventListener("resize", () => { if (typeof STATE !== "undefined" && STATE) renderCamp(STATE); });
+
+
+// ===== v17: Game Over Summary | Game Theory =====
+var GO_TAB = "summary";
+function setGoTab(tab) {
+  GO_TAB = tab === "theory" ? "theory" : "summary";
+  const th = GO_TAB === "theory";
+  $("goTabSummary").classList.toggle("on", !th);
+  $("goTabTheory").classList.toggle("on", th);
+  $("goTabSummary").setAttribute("aria-selected", String(!th));
+  $("goTabTheory").setAttribute("aria-selected", String(th));
+  $("goSummaryPane").classList.toggle("hidden", th);
+  $("goTheoryPane").classList.toggle("hidden", !th);
+}
+$("goTabSummary").addEventListener("click", () => setGoTab("summary"));
+$("goTabTheory").addEventListener("click", () => setGoTab("theory"));
+
+function gtTagClass(tag) {
+  return { "Net Carrier": "carrier", "Free-Rider": "rider", "Bluffer": "bluffer", "Enforcer": "enforcer" }[tag] || "";
+}
+function fmtSigned(n) { return (n > 0 ? "+" : (n < 0 ? "\u2212" : "")) + Math.abs(n); }
+function renderGoStats(st) {
+  const gt = st.game_theory_stats;
+  const kpis = $("goKpis");
+  const pane = $("goTheoryPane");
+  if (!gt) { kpis.classList.add("hidden"); pane.innerHTML = ""; return; }
+  const s = gt.summary;
+  kpis.innerHTML =
+    '<div class="kpi ' + (s.beacons_lit_nights === s.nights_played ? "good" : "") + '"><b>' + s.beacons_lit_nights + "/" + s.nights_played + '</b><span>Nights lit</span></div>' +
+    '<div class="kpi ' + (s.wards_lost ? "bad" : "good") + '"><b>' + s.wards_lost + '</b><span>Wards lost</span></div>' +
+    '<div class="kpi"><b>' + s.group_cooperation_pct + '%</b><span>Cooperation</span></div>' +
+    '<div class="kpi"><b>' + s.public_goods_efficiency_pct + '%</b><span>Efficiency</span></div>';
+  kpis.classList.remove("hidden");
+
+  const players = gt.players;
+  const rows = players.map(p => {
+    const net = p.net_extraction;
+    return '<tr class="' + (p.is_player ? "me " : "") + (p.alive === false ? "fallen" : "") + '">' +
+      '<td><span class="gt-who"><img class="mini-av" src="/img/' + esc(p.avatar || p.id) + '.webp' + IMG_V + '" alt="" />' + esc(p.is_player ? "You" : p.name) + '</span>' +
+      '<span class="gt-sub">' + esc(p.archetype) + (p.alive === false ? " \u00B7 \uD83D\uDC80" : "") + '</span></td>' +
+      '<td>' + p.total_contributed + '<span class="gt-sub" style="margin-left:0">' + p.fair_share_pct + '% fair</span></td>' +
+      '<td>' + p.bonuses_received + '</td>' +
+      '<td class="' + (net > 0 ? "pos" : (net < 0 ? "neg" : "")) + '">' + fmtSigned(net) + '</td>' +
+      '<td><span class="gt-tag ' + gtTagClass(p.role_tag) + '">' + esc(p.role_tag) + '</span></td>' +
+      '</tr>';
+  }).join("");
+
+  const maxBar = Math.max(1, ...players.map(p => Math.max(p.total_contributed, p.bonuses_received)));
+  const bars = players.map(p => {
+    const net = p.net_extraction;
+    return '<div class="gt-bar-row' + (p.alive === false ? " fallen" : "") + '"><span class="nm">' + esc(p.is_player ? "You" : p.name) + '</span>' +
+      '<span class="gt-bar-pair"><span class="gt-bar c" title="Contributed ' + p.total_contributed + '"><i style="width:' + (100 * p.total_contributed / maxBar).toFixed(1) + '%"></i></span>' +
+      '<span class="gt-bar b" title="Bonuses received ' + p.bonuses_received + '"><i style="width:' + (100 * p.bonuses_received / maxBar).toFixed(1) + '%"></i></span></span>' +
+      '<span class="nx ' + (net > 0 ? "pos" : (net < 0 ? "neg" : "")) + '">' + fmtSigned(net) + '</span></div>';
+  }).join("");
+
+  const order = ["you"].concat(st.villagers.map(v => v.id));
+  const names = { you: "You" };
+  for (const v of st.villagers) names[v.id] = v.id === "warden" ? "Warden" : v.name;
+  const avatars = { you: (st.player && st.player.avatar) || SELECTED_AVATAR };
+  for (const v of st.villagers) avatars[v.id] = v.id;
+  const head = '<tr><th style="text-align:left">Night</th>' + order.map(pid => '<th title="' + esc(names[pid]) + '"><img class="mini-av" src="/img/' + esc(avatars[pid]) + '.webp' + IMG_V + '" alt="' + esc(names[pid]) + '" /></th>').join("") +
+    '<th>Total / Goal</th><th>\u2694\uFE0F</th></tr>';
+  const body = gt.nights.map(n => {
+    const cells = order.map(pid => {
+      const a = n.contributions[pid];
+      if (a === undefined) return '<td class="gone">\u2013</td>';
+      const ch = n.challenge && n.challenge.target === pid;
+      return '<td class="' + (a === 0 ? "zero" : "") + '">' + a + (ch ? ' <span class="mk">\u2694</span>' : "") + '</td>';
+    }).join("");
+    const chal = n.challenge ? '<span class="' + (n.challenge.won ? "cw" : "cl") + '">' + (n.challenge.won ? "W" : "L") + '</span>' : "";
+    const crack = n.ward_cracked ? ' <span class="mk" title="Ward cracked">\uD83D\uDCA0</span>' : "";
+    return '<tr class="' + (n.ward_cracked ? "crack" : "") + '"><td class="nlab">N' + n.night + crack + '</td>' + cells +
+      '<td class="tot ' + (n.lit ? "lit" : "short") + '">' + n.total + "/" + n.threshold + (n.lit ? " \u2713" : " \u2717") + '</td><td>' + chal + '</td></tr>';
+  }).join("");
+
+  const bluffs = players.filter(p => !p.is_player && p.bluff_count).map(p => esc(p.name) + " " + p.bluff_count + "/" + p.nights_alive).join(" \u00B7 ");
+  pane.innerHTML =
+    '<div class="gt-sec"><p class="gt-h"><span>Who carried, who took</span><em>Net = bonus \u2212 given</em></p>' +
+    '<table class="gt-table"><thead><tr><th>Player</th><th>Gave</th><th>Bonus</th><th>Net</th><th>Tag</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+    '<div class="gt-sec"><p class="gt-h"><span>Contributed vs bonuses extracted</span></p>' +
+    '<div class="gt-legend"><span><i class="c"></i>Contributed</span><span><i class="b"></i>Bonuses received</span><span><b class="pos">+</b> took more &nbsp;<b class="neg">−</b> carried</span></div>' +
+    '<div class="gt-bars">' + bars + '</div></div>' +
+    '<div class="gt-sec"><p class="gt-h"><span>Night by night</span><em>Fair share ' + s.fair_share_per_night + ' \uD83D\uDC8E / player</em></p>' +
+    '<div class="gt-scroll"><table class="nn-table">' + head + body + '</table></div>' +
+    (bluffs ? '<p class="gt-h" style="margin-top:6px"><span>Bluffs (promised big, gave \u2264 1)</span><em>' + bluffs + '</em></p>' : "") +
+    '</div>';
+  setGoTab(GO_TAB);
+}
+
 function renderGameOver(st) {
   cancelFuelAnim();
   const go = st.gameover; if (!go) return;
@@ -1411,6 +1752,7 @@ function renderGameOver(st) {
   }
 
   renderLevelPills($("goLevelRow"), st, (lv) => startFreshGame(lv));
+  renderGoStats(st);
 }
 
 var BEACON_VIEW = { wards: 2, flicker: false, baseBeacons: 2, activeBeacons: 2, brokenBeacons: 0, litBeacons: 2, partialFill: 0 };

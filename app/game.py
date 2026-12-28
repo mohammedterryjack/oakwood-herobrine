@@ -804,6 +804,192 @@ class BeaconGame:
             if vid in h["contributions"]
         ]
 
+    # ------------------------------------------------------------------
+    # v17: post-game Game-Theory Analysis (only exposed once phase == "gameover")
+    # ------------------------------------------------------------------
+    BLUFF_SIGNALS = ("pledge_high", "empty_boast")
+
+    def _player_strategy_label(self, you):
+        """Short game-theory label for how the human played (gameover only)."""
+        fair = you["fair_share_pct"]
+        if fair < 60:
+            return "Free-Rider"
+        if you["challenges_won"] >= 1 and you["challenges_won"] >= you["challenges_lost"] and fair >= 60:
+            return "Strategic Enforcer"
+        if fair >= 130 and you["net_extraction"] < 0:
+            return "Altruistic Carrier"
+        if you["conditional_match_pct"] is not None and you["conditional_match_pct"] >= 60 and fair >= 60:
+            return "Conditional Cooperator"
+        if 80 <= fair <= 125:
+            return "Conditional Cooperator"
+        return "Opportunist"
+
+    @staticmethod
+    def _role_tag(p, is_player):
+        if not is_player and p["bluff_count"] and p["bluff_rate_pct"] >= 50:
+            return "Bluffer"
+        if is_player and p["challenges_won"] >= 2 and p["challenges_won"] > p["challenges_lost"]:
+            return "Enforcer"
+        if p["fair_share_pct"] < 60 or (p["net_extraction"] > 0 and p["fair_share_pct"] < 80):
+            return "Free-Rider"
+        if p["net_extraction"] < 0 and p["fair_share_pct"] >= 110:
+            return "Net Carrier"
+        if not is_player and p["bluff_count"]:
+            return "Bluffer"
+        return "Balanced"
+
+    def game_theory_stats(self):
+        """Deterministic post-game analysis. Returns None unless the game is over,
+        so hidden archetypes and Dusk signal tags never leak during play."""
+        if self.phase != "gameover":
+            return None
+        hist = self.history
+        nights_played = len(hist)
+        lit_nights = sum(1 for h in hist if h["passed"])
+        wards_lost = INITIAL_WARDS - self.wards
+
+        nights = []
+        fair_sum = 0.0
+        threshold_sum = 0
+        bonuses_paid = 0
+        max_bonus_pool = 0
+        total_contributed = 0
+        fair_owed = {pid: 0.0 for pid in self.all_players}
+        alive_nights = {pid: 0 for pid in self.all_players}
+        bonus_recv = {pid: 0 for pid in self.all_players}
+        contrib_total = {pid: 0 for pid in self.all_players}
+        for h in hist:
+            contribs = h["contributions"]
+            n_alive = max(1, len(contribs))
+            fair = h["threshold"] / float(n_alive)
+            fair_sum += fair
+            threshold_sum += h["threshold"]
+            total_contributed += h["total"]
+            paid = h["bonus"] * n_alive if h["passed"] else 0
+            bonuses_paid += paid
+            if h["passed"]:
+                max_bonus_pool += paid
+            else:
+                # What the group would have received had this night met its target.
+                max_bonus_pool += compute_bonus(h["threshold"], h["threshold"], n_alive) * n_alive
+            for pid, amt in contribs.items():
+                alive_nights[pid] += 1
+                fair_owed[pid] += fair
+                contrib_total[pid] += amt
+                if h["passed"]:
+                    bonus_recv[pid] += h["bonus"]
+            cr = h["challenge_result"]
+            nights.append({
+                "night": h["night"],
+                "threshold": h["threshold"],
+                "total": h["total"],
+                "lit": bool(h["passed"]),
+                "bonus": h["bonus"] if h["passed"] else 0,
+                "wards_after": h["wards_after"],
+                "ward_cracked": bool(h["ward_cracked"]),
+                "casualties": list(h["killed_this_night"]),
+                "alive_players": n_alive,
+                "fair_share": round(fair, 2),
+                "contributions": dict(contribs),
+                "challenge": None if not cr else {
+                    "target": cr["target"],
+                    "won": bool(cr["won"]),
+                    "transfer": cr["amount"],
+                    "delta": cr["delta"],
+                },
+            })
+
+        # Player's conditional-cooperation: nights (after the first) where the player's
+        # pledge stayed within 1 of the previous night's group average.
+        cond_hits = 0
+        cond_n = 0
+        for i in range(1, nights_played):
+            prev = hist[i - 1]["contributions"]
+            cur = hist[i]["contributions"]
+            if PLAYER_ID not in cur or not prev:
+                continue
+            prev_avg = sum(prev.values()) / float(len(prev))
+            cond_n += 1
+            if abs(cur[PLAYER_ID] - prev_avg) <= 1.0:
+                cond_hits += 1
+        cond_pct = round(100.0 * cond_hits / cond_n, 1) if cond_n else None
+
+        players = []
+        for pid in self.all_players:
+            is_player = pid == PLAYER_ID
+            n_alive = alive_nights[pid]
+            total_c = contrib_total[pid]
+            net_chal = 0
+            won = lost = 0
+            for h in hist:
+                cr = h["challenge_result"]
+                if not cr:
+                    continue
+                if is_player:
+                    net_chal += cr["delta"]
+                    if cr["won"]:
+                        won += 1
+                    else:
+                        lost += 1
+                elif cr["target"] == pid:
+                    net_chal -= cr["delta"]
+                    if cr["won"]:
+                        lost += 1
+                    else:
+                        won += 1
+            if is_player:
+                bluff_count = None
+                bluff_rate = None
+            else:
+                bluff_count = 0
+                for h in hist:
+                    if pid not in h["contributions"]:
+                        continue
+                    sig = (h.get("signals") or {}).get(pid)
+                    if sig in self.BLUFF_SIGNALS and h["contributions"][pid] <= 1:
+                        bluff_count += 1
+                bluff_rate = round(100.0 * bluff_count / n_alive, 1) if n_alive else 0.0
+            p = {
+                "id": pid,
+                "name": AVATAR_META[self.avatar]["name"] if is_player else VILLAGER_META[pid]["name"],
+                "avatar": self.avatar if is_player else pid,
+                "is_player": is_player,
+                "alive": True if is_player else bool(self.alive.get(pid, True)),
+                "final_wallet": self.wallets[pid],
+                "nights_alive": n_alive,
+                "total_contributed": total_c,
+                "avg_contribution": round(total_c / float(n_alive), 2) if n_alive else 0.0,
+                "fair_share_owed": round(fair_owed[pid], 2),
+                "fair_share_pct": round(100.0 * total_c / fair_owed[pid], 1) if fair_owed[pid] > 0 else 0.0,
+                "bonuses_received": bonus_recv[pid],
+                "net_extraction": bonus_recv[pid] - total_c,
+                "bluff_count": bluff_count,
+                "bluff_rate_pct": bluff_rate,
+                "challenges_won": won,
+                "challenges_lost": lost,
+                "challenge_net": net_chal,
+            }
+            if is_player:
+                p["conditional_match_pct"] = cond_pct
+                p["archetype"] = self._player_strategy_label(p)
+            else:
+                p["archetype"] = ARCHETYPE_INFO[self.archetypes[pid]]["label"]
+            p["role_tag"] = self._role_tag(p, is_player)
+            players.append(p)
+
+        summary = {
+            "nights_played": nights_played,
+            "beacons_lit_nights": lit_nights,
+            "wards_lost": wards_lost,
+            "total_contributed": total_contributed,
+            "total_bonuses_paid": bonuses_paid,
+            "avg_contribution_per_night": round(total_contributed / float(nights_played), 2) if nights_played else 0.0,
+            "fair_share_per_night": round(fair_sum / float(nights_played), 2) if nights_played else 0.0,
+            "group_cooperation_pct": round(100.0 * total_contributed / threshold_sum, 1) if threshold_sum else 0.0,
+            "public_goods_efficiency_pct": round(100.0 * bonuses_paid / max_bonus_pool, 1) if max_bonus_pool else 0.0,
+        }
+        return {"summary": summary, "nights": nights, "players": players}
+
     def state(self):
         with self.lock:
             reveal_archetypes = self.phase == "gameover"
@@ -888,4 +1074,5 @@ class BeaconGame:
                     "challenge_net": sum(c["delta"] for c in self.player_challenges),
                     "debrief": self.debrief,
                 }
+                out["game_theory_stats"] = self.game_theory_stats()
             return out
