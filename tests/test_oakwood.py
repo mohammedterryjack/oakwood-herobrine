@@ -858,11 +858,12 @@ class TestLLMDrivenBids(unittest.TestCase):
         fake = {vid: {"amount": 1, "pledge": "I will give my fair share tonight."} for vid in vids}
         with mock.patch.object(llm, "_call", return_value=fake):
             pledges, src, bids = llm.generate_dusk(g, use_llm=True)
-        self.assertEqual(bids, {vid: 1 for vid in vids})
+        self.assertEqual(bids, {vid: g.clamp_llm_bid(vid, 1) for vid in vids})
         g.apply_llm_bids(bids, g.night)
+        expected = {vid: g.clamp_llm_bid(vid, 1) for vid in vids}
         rec = g.submit_contribution(2)
         for vid in vids:
-            self.assertEqual(rec["contributions"][vid], 1)
+            self.assertEqual(rec["contributions"][vid], expected[vid])
         self.assertEqual(rec["contributions"]["you"], 2)
 
     def test_out_of_range_and_over_wallet_bids_are_clamped(self):
@@ -888,10 +889,10 @@ class TestLLMDrivenBids(unittest.TestCase):
         }
         with mock.patch.object(llm, "_call", return_value=fake):
             pledges, src, bids = llm.generate_dusk(g, use_llm=True)
-        self.assertEqual(bids, {vids[0]: 0})
+        self.assertEqual(bids, {vids[0]: g.clamp_llm_bid(vids[0], 0)})
         g.apply_llm_bids(bids, g.night)
         rec = g.submit_contribution(2)
-        self.assertEqual(rec["contributions"][vids[0]], 0)
+        self.assertEqual(rec["contributions"][vids[0]], g.clamp_llm_bid(vids[0], 0))
         for vid in vids[1:]:
             self.assertEqual(rec["contributions"][vid], deterministic[vid])
 
@@ -932,10 +933,11 @@ class TestLLMDrivenBids(unittest.TestCase):
              mock.patch.object(llm, "_call", return_value=fake):
             server._populate_pledges(g, sync_llm=True)
         self.assertFalse(g.llm_busy)
-        self.assertEqual(g.llm_bids, {vid: 1 for vid in vids})
+        self.assertEqual(g.llm_bids, {vid: g.clamp_llm_bid(vid, 1) for vid in vids})
+        expected = dict(g.llm_bids)
         rec = g.submit_contribution(2)
         for vid in vids:
-            self.assertEqual(rec["contributions"][vid], 1)
+            self.assertEqual(rec["contributions"][vid], expected[vid])
 
         # Stale generation: a newer Dusk starts while the old call is in flight.
         g2 = G.BeaconGame(seed=9, level=1)
@@ -975,12 +977,12 @@ class TestLLMDrivenBids(unittest.TestCase):
         for fake in ({"council": inner}, {"response": {"villagers": inner}}, inner):
             with mock.patch.object(llm, "_call", return_value=fake):
                 pledges, src, bids = llm.generate_dusk(g, use_llm=True)
-            self.assertEqual(bids, {v: i % 4 for i, v in enumerate(vids)}, fake)
+            self.assertEqual(bids, {v: g.clamp_llm_bid(v, i % 4) for i, v in enumerate(vids)}, fake)
             self.assertEqual(src, "llm")
         as_list = {"council": [{"name": names[v], "amount": "3", "pledge": "My share goes in tonight."} for v in vids]}
         with mock.patch.object(llm, "_call", return_value=as_list):
             _, src, bids = llm.generate_dusk(g, use_llm=True)
-        self.assertEqual(bids, {v: 3 for v in vids})
+        self.assertEqual(bids, {v: g.clamp_llm_bid(v, 3) for v in vids})
 
     def test_dusk_parser_keeps_amount_when_pledge_is_long_or_bad(self):
         g = self._dusk(level=2)
@@ -993,8 +995,8 @@ class TestLLMDrivenBids(unittest.TestCase):
         }
         with mock.patch.object(llm, "_call", return_value=fake):
             pledges, src, bids = llm.generate_dusk(g, use_llm=True)
-        self.assertEqual(bids[vids[0]], 2)
-        self.assertEqual(bids[vids[1]], 1)  # bad pledge never discards a valid amount
+        self.assertEqual(bids[vids[0]], g.clamp_llm_bid(vids[0], 2))
+        self.assertEqual(bids[vids[1]], g.clamp_llm_bid(vids[1], 1))  # bad pledge never discards a valid amount
         self.assertNotIn(vids[2], bids)
         self.assertLessEqual(len(pledges[vids[0]].split()), 14)
         self.assertTrue(pledges[vids[0]].startswith("I will give"))
@@ -1019,9 +1021,9 @@ class TestLLMDrivenBids(unittest.TestCase):
             return {v: {"amount": 2, "pledge": "I will give my fair share tonight."} for v in g.villagers}
         with mock.patch.object(llm, "_call", side_effect=spy):
             llm.generate_dusk(g, use_llm=True)
-        self.assertGreaterEqual(seen["max_tokens"], 800)
+        self.assertGreaterEqual(seen["max_tokens"], 280)
         text = llm.build_dusk_messages(g)[0]["content"]
-        self.assertIn("max 10 words", text)  # v24: slightly tighter Dusk lines
+        self.assertIn("max 6 words", text)  # v24: slightly tighter Dusk lines
         self.assertIn("exactly these ids", text)
 
     def test_third_person_pledge_still_rejected(self):
@@ -2433,7 +2435,7 @@ class TestV24WordStreamingAndTighterLines(unittest.TestCase):
         g = G.BeaconGame(seed=5, level=6)
         g.start_game()
         dusk_sys = llm.build_dusk_messages(g)[0]["content"]
-        self.assertIn("max 10 words", dusk_sys)
+        self.assertIn("max 6 words", dusk_sys)
         self.assertNotIn("Night", dusk_sys)
         seen = []
 
@@ -2443,7 +2445,7 @@ class TestV24WordStreamingAndTighterLines(unittest.TestCase):
 
         with mock.patch.object(llm, "_call", side_effect=spy):
             llm.generate_dusk(g, use_llm=True)
-        self.assertGreaterEqual(seen[-1][1], 800)
+        self.assertGreaterEqual(seen[-1][1], 280)
         rec = {"night": 1, "total": 9, "threshold": 6, "bonus": 1, "passed": True, "ward_cracked": False,
                "wards_after": g.wards, "contributions": {}}
         with mock.patch.object(llm, "_call", side_effect=spy):
@@ -2609,3 +2611,58 @@ class TestLivePledgeGuardrails(unittest.TestCase):
         self.assertEqual(llm.valid_pledge("otto", ", just a bit, to keep trading"), "")
         self.assertEqual(llm.valid_pledge("barnaby", "Hrmm, ems tonight, feels safe"), "")
         self.assertTrue(llm.valid_pledge("barnaby", "Hrmm, let's keep the Beacon lit."))
+
+
+class TestArchetypeBandsAndDarkClaims(unittest.TestCase):
+    def _game(self, level=4, seed=5):
+        g = G.BeaconGame(seed=seed, level=level)
+        g.start_game()
+        return g
+
+    def test_llm_bids_stay_inside_archetype_bands(self):
+        g = self._game(6)
+        for vid in g.villagers:
+            lo, hi = g.llm_bid_band(vid)
+            self.assertEqual(g.clamp_llm_bid(vid, 99), hi)
+            self.assertEqual(g.clamp_llm_bid(vid, 0), lo)
+            arch = g.archetypes[vid]
+            if arch == "free_rider":
+                self.assertGreaterEqual(lo, 0)
+                self.assertLessEqual(hi, 2)
+            elif arch == "bluffer":
+                self.assertEqual((lo, hi), (0, 2))
+            elif arch == "cautious":
+                self.assertEqual((lo, hi), (2, 3))
+            elif arch == "cooperator":
+                self.assertEqual(lo, 3)
+                self.assertEqual(hi, min(4, g.wallets[vid]))
+
+    def test_honest_archetypes_step_up_after_a_dark_night(self):
+        g = self._game(4)
+        # Force a warning/dark night with AI pledges of 0 and a small player pledge.
+        for v in g.alive_villagers:
+            g.wallets[v] = max(g.wallets[v], 0)
+        g.apply_llm_bids({v: 0 for v in g.alive_villagers}, g.night)
+        g.submit_contribution(3)
+        if g.phase == "reveal" and not g.lost:
+            g.advance_night()
+        self.assertTrue(g.history[-1].get("unlit_beacons", 0) > 0)
+        if g.phase != "dusk":
+            return
+        for vid in g.alive_villagers:
+            arch = g.archetypes[vid]
+            lo, hi = g.llm_bid_band(vid)
+            if arch == "cautious":
+                self.assertGreaterEqual(lo, 3)
+            elif arch == "cooperator":
+                self.assertGreaterEqual(lo, 4)
+            elif arch in ("free_rider", "bluffer"):
+                self.assertLessEqual(hi, 2)
+
+    def test_false_dark_claim_is_detected(self):
+        self.assertTrue(llm._claims_darkness("Hrmm, another dark Beacon tonight."))
+        self.assertFalse(llm._claims_darkness("I will keep the Beacon lit."))
+        g = self._game(1)
+        self.assertFalse(llm._dark_happened(g))
+        msgs = llm.build_dusk_messages(g)
+        self.assertIn("No Beacon has gone dark yet", msgs[1]["content"])

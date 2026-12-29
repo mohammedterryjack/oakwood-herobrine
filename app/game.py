@@ -437,6 +437,49 @@ Lv 7 keeps its single Beacon: unlit means both crash, no warning.
             amt = min(amt, max(4, planned))
         return max(0, min(self.wallets[vid], amt))
 
+
+    def llm_bid_band(self, vid):
+        """Archetype band for an LLM bid: (low, high). The LLM may nudge inside it."""
+        arch = self.archetypes.get(vid)
+        last = self._last_night()
+        if arch == "free_rider":
+            # 0-1, and 2 only occasionally, as a bluff.
+            hi = 2 if self.mood.get((self.night, vid), 1.0) < 0.25 else 1
+            lo = 0
+        elif arch == "bluffer":
+            lo, hi = 0, 2
+        elif arch == "cautious":
+            lo, hi = 2, 3
+        elif arch == "cooperator":
+            lo, hi = 3, 4
+        elif arch == "copycat":
+            if last and last.get("contributions"):
+                vals = list(last["contributions"].values())
+                avg = sum(vals) / float(len(vals))
+                lo, hi = max(0, int(math.floor(avg)) - 1), int(math.ceil(avg)) + 1
+            else:
+                lo, hi = 2, 3
+        else:
+            lo, hi = 0, max(0, self.wallets[vid])
+        # Challenge counter-play can push the rules bid outside the usual band; keep that.
+        planned = self._planned_base_contribution(vid)
+        if self.challenge_memory(vid)["stance"] == "stung":
+            hi = max(hi, planned)
+            lo = min(lo, planned)
+        crisis = bool(last and last.get("unlit_beacons", 0) > 0)
+        if crisis and arch in ("cooperator", "cautious", "copycat"):
+            step = 2 if last.get("all_dark") or last.get("unlit_beacons", 0) >= 2 else 1
+            lo += step
+            hi += step
+        wallet = self.wallets[vid]
+        lo = max(0, min(lo, wallet))
+        hi = max(lo, min(hi, wallet))
+        return lo, hi
+
+    def clamp_llm_bid(self, vid, amt):
+        lo, hi = self.llm_bid_band(vid)
+        return max(lo, min(hi, int(amt)))
+
     def apply_llm_bids(self, bids, night):
         """Store LLM-proposed bids for `night`, clamped to 0..wallet (pledges are uncapped).
 

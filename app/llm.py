@@ -444,6 +444,17 @@ _THIRD_PERSON = re.compile(r"\b(he|she|they|him|his|her|hers|their|them)\b", re.
 _ROLE_BREAK = re.compile(r"\b(golem|pillager|wandering trader|witch|piglin|warden)\b", re.I)
 
 
+
+def _dark_happened(game):
+    if not getattr(game, "history", None):
+        return False
+    return int(game.history[-1].get("unlit_beacons", 0) or 0) > 0 or bool(getattr(game, "dark_nights", 0))
+
+
+def _claims_darkness(text):
+    return bool(re.search(r"\b(went dark|gone dark|dark beacon|beacons? (are|is) dark|another dark)", text or "", re.I))
+
+
 def valid_pledge(vid, text):
     """Accept only a short first-person in-character Dusk Pledge; else return ''."""
     t = _valid_line(text, MAX_PLEDGE_CHARS)
@@ -544,7 +555,7 @@ def schema_dusk_for(villagers):
                 "type": "object",
                 "properties": {
                     "amount": {"type": "integer", "minimum": 0},
-                    "pledge": {"type": "string", "maxLength": 110},
+                    "pledge": {"type": "string", "maxLength": 60},
                 },
                 "required": ["amount", "pledge"],
                 "additionalProperties": False,
@@ -606,12 +617,24 @@ def build_dusk_messages(game):
         "from their secret persona, wallet, dark Beacons so far, the Beacon goal and the recent history. Do not pledge far more than the Beacon goal. "
         "A Challenge compares and pays out at most 4 Emeralds per side, so pledging more than 4 helps the Beacons "
         "but never wins a Challenge by itself. "
-        "The pledge is 1 punchy sentence, max 10 words, no numbers, in that character's voice, "
+        "The pledge is 1 punchy sentence, max 6 words, no numbers, in that character's voice, "
         "and MUST be spoken in first person (use 'I', 'my', 'we' or 'our'); "
         "it may promise honestly or bluff. Never reveal the secret persona, your own name, or JSON words. "
         f"Return one JSON object whose keys are exactly these ids: {keys_txt}. "
         "Each value is {\"amount\": <int 0..wallet>, \"pledge\": \"<line>\"}."
     )
+    dark_last = 0
+    if game.history:
+        dark_last = int(game.history[-1].get("unlit_beacons", 0) or 0)
+    if not game.history:
+        dark_state = "No Beacon has gone dark yet."
+    elif dark_last <= 0:
+        dark_state = "No Beacon went dark last night."
+    elif dark_last == 1:
+        dark_state = "1 Beacon went dark last night."
+    else:
+        dark_state = f"{dark_last} Beacons went dark last night."
+    head = head + " " + dark_state
     fallen = [G.VILLAGER_META[v]["name"] for v in getattr(game, "casualties", [])]
     dread = ("\nHerobrine took " + ", ".join(fallen) + " when a Beacon went dark. The survivors are afraid.") if fallen else ""
     usermsg = head + "\nCouncil tonight:\n" + "\n".join(rows) + "\nRecent nights:\n" + hist_txt + dread
@@ -833,7 +856,7 @@ def generate_dusk(game, use_llm=True):
         msgs = build_dusk_messages(game)
         # Generous headroom per villager (2 AI -> 352 tok, 7 AI -> 832 tok) so a larger
         # cast is never cut off mid-JSON; the JSON grammar stops as soon as the object closes.
-        max_tok = 160 + 96 * len(vids)
+        max_tok = 48 + 36 * len(vids)
         parsed = _call(msgs, schema_dusk_for(vids), max_tokens=max_tok, temperature=0.6, timeout=40)
     except Exception:
         return fallbacks, "fallback", {}
@@ -846,9 +869,12 @@ def generate_dusk(game, use_llm=True):
     for vid in vids:
         amt, text = _split_entry(entries.get(vid))
         if amt is not None:
-            bids[vid] = amt
+            # Archetype bands are the source of truth; the LLM only nudges inside the band.
+            bids[vid] = game.clamp_llm_bid(vid, amt) if hasattr(game, "clamp_llm_bid") and not getattr(game, "chicken", False) else amt
         # v24: a long but valid line is shortened to 10 words instead of being thrown away
         valid = valid_pledge(vid, text) or valid_pledge(vid, _trim_words(text, 10)) or valid_pledge(vid, _strip_numbers(text))
+        if valid and _claims_darkness(valid) and not _dark_happened(game):
+            valid = ""
         if valid:
             pledges[vid] = valid
             llm_hits += 1
