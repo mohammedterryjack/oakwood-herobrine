@@ -71,6 +71,10 @@ RUN wget -qO /tmp/pillow.whl "https://files.pythonhosted.org/packages/2f/bd/6741
  && rm -f /tmp/pillow.whl \
  && python3 -c "import PIL, numpy; print('PIL', PIL.__version__, 'numpy', numpy.__version__)"
 
+# json-repair 0.64.11 is pure Python and supports 3.10. vendor/ is gitignored, so fetch the wheel.
+RUN wget -qO /tmp/json_repair.whl "https://files.pythonhosted.org/packages/34/5d/830e339fde8424954c79a5aaa9963b4f07096bfc5869c028967a05befd54/json_repair-0.64.11-py3-none-any.whl"  && python3 -m zipfile -e /tmp/json_repair.whl /app/vendor/  && rm -f /tmp/json_repair.whl  && PYTHONPATH=/app/vendor python3 -c "import json_repair; print('json_repair ok')"
+
+
 WORKDIR /app
 RUN mkdir -p /app/models/llm \
  && wget -qO /app/models/llm/qwen2.5-3b-instruct-q4_k_m.gguf \

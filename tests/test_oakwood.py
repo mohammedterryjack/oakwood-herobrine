@@ -1021,10 +1021,11 @@ class TestLLMDrivenBids(unittest.TestCase):
             return {v: {"amount": 2, "pledge": "I will give my fair share tonight."} for v in g.villagers}
         with mock.patch.object(llm, "_call", side_effect=spy):
             llm.generate_dusk(g, use_llm=True)
-        self.assertGreaterEqual(seen["max_tokens"], 280)
+        self.assertGreaterEqual(seen["max_tokens"], 100)
+        self.assertLessEqual(seen["max_tokens"], 140)
         text = llm.build_dusk_messages(g)[0]["content"]
         self.assertIn("max 6 words", text)  # v24: slightly tighter Dusk lines
-        self.assertIn("exactly these ids", text)
+        self.assertIn("in this order", text)
 
     def test_third_person_pledge_still_rejected(self):
         self.assertEqual(llm.valid_pledge("otto", "He will keep his emeralds tonight."), "")
@@ -2377,7 +2378,9 @@ class TestV22JetsonLLMSpeedups(unittest.TestCase):
         self.assertEqual(args[args.index("-ctv") + 1], "q8_0")
         self.assertIn("-md", args)
         self.assertEqual(args[args.index("-ngld") + 1], "99")
-        self.assertEqual(args[args.index("--spec-draft-n-max") + 1], "6")
+        self.assertEqual(args[args.index("--spec-draft-n-max") + 1], "3")
+        self.assertEqual(args[args.index("--spec-type") + 1], "draft-simple")
+        self.assertEqual(args[args.index("--spec-draft-p-min") + 1], "0.6")
         self.assertNotIn("--draft-max", args)
 
     def test_entrypoint_skips_missing_draft_model(self):
@@ -2445,7 +2448,8 @@ class TestV24WordStreamingAndTighterLines(unittest.TestCase):
 
         with mock.patch.object(llm, "_call", side_effect=spy):
             llm.generate_dusk(g, use_llm=True)
-        self.assertGreaterEqual(seen[-1][1], 280)
+        self.assertGreaterEqual(seen[-1][1], 100)
+        self.assertLessEqual(seen[-1][1], 140)
         rec = {"night": 1, "total": 9, "threshold": 6, "bonus": 1, "passed": True, "ward_cracked": False,
                "wards_after": g.wards, "contributions": {}}
         with mock.patch.object(llm, "_call", side_effect=spy):
@@ -2685,3 +2689,111 @@ class TestArchetypeBandsAndDarkClaims(unittest.TestCase):
         self.assertGreater(g.dark_nights, 0)
         self.assertFalse(llm._dark_happened(g))
         self.assertIn("No Beacon went dark last night", llm.build_dusk_messages(g)[1]["content"])
+
+
+class TestCompactDuskAndSpec(unittest.TestCase):
+    def test_grammar_has_no_optional_whitespace_and_exact_length(self):
+        g = llm.dusk_grammar(3)
+        self.assertIn('root ::= "[" pair "," pair "," pair "]"', g)
+        self.assertNotIn("space", g)
+        self.assertIn("amount ::= [0-9]", g)
+        self.assertIn("char{1,48}", g)
+
+    def test_positional_round_trip(self):
+        vids = ["barnaby", "otto", "witch"]
+        raw = '[[2,"I will help tonight."],[0,"I keep my emeralds."],[3,"We stand together."]]'
+        parsed = llm.parse_dusk_text(raw, vids)
+        self.assertEqual(parsed["barnaby"]["amount"], 2)
+        self.assertEqual(parsed["otto"]["pledge"], "I keep my emeralds.")
+        self.assertEqual(parsed["witch"]["amount"], 3)
+
+    def test_positional_mapping_follows_prompt_order(self):
+        g = G.BeaconGame(seed=5, level=2)
+        g.start_game()
+        vids = list(g.alive_villagers)
+        fake = [[1, "I will help the Beacon tonight."], [0, "I keep my emeralds tonight."], [2, "We stand together tonight."]]
+        with mock.patch.object(llm, "_call", return_value=fake):
+            pledges, src, bids = llm.generate_dusk(g, use_llm=True)
+        self.assertEqual(bids[vids[0]], g.clamp_llm_bid(vids[0], 1))
+        self.assertEqual(bids[vids[1]], g.clamp_llm_bid(vids[1], 0))
+        self.assertEqual(pledges[vids[2]], "We stand together tonight.")
+
+    def test_repair_drops_unfinished_line(self):
+        vids = ["barnaby", "otto"]
+        raw = '[[2,"I will help tonight."],[1,"I keep'
+        parsed = llm.parse_dusk_text(raw, vids)
+        self.assertEqual(parsed["barnaby"]["amount"], 2)
+        self.assertEqual(parsed["barnaby"]["pledge"], "I will help tonight.")
+        self.assertIn("otto", parsed)
+        self.assertEqual(parsed["otto"]["amount"], 1)
+        self.assertEqual(parsed["otto"]["pledge"], "")
+
+    def test_dusk_request_sends_grammar_not_response_format(self):
+        g = G.BeaconGame(seed=5, level=1)
+        g.start_game()
+        sent = []
+
+        class _Resp:
+            def read(self):
+                return json.dumps({
+                    "choices": [{"message": {"content": '[[1,"I will help tonight."],[2,"We stand together."]]'}}],
+                    "timings": {"prompt_n": 10, "predicted_n": 20, "predicted_per_second": 24.0, "draft_n": 4, "draft_n_accepted": 3},
+                }).encode()
+            def __enter__(self):
+                return self
+            def __exit__(self, *a):
+                return False
+
+        def fake_urlopen(req, timeout=None):
+            sent.append(json.loads(req.data.decode()))
+            return _Resp()
+
+        with mock.patch.object(llm.urllib.request, "urlopen", side_effect=fake_urlopen):
+            pledges, src, bids = llm.generate_dusk(g, use_llm=True)
+        self.assertEqual(len(sent), 1)
+        self.assertIn("grammar", sent[0])
+        self.assertNotIn("response_format", sent[0])
+        self.assertEqual(src, "llm")
+
+    def test_spec_env_override_and_fallback(self):
+        import os, subprocess, tempfile, time
+        with tempfile.TemporaryDirectory() as d:
+            fake = Path(d) / "llama-server"
+            fake.write_text(
+                "#!/bin/sh\n"
+                "printf '%s\\n' \"$*\" >> \"" + d + "/args.txt\"\n"
+                "case \" $* \" in *--spec-type*) exit 2;; esac\n"
+                "sleep 2\n"
+            )
+            fake.chmod(0o755)
+            draft = Path(d) / "draft.gguf"
+            draft.write_bytes(b"x")
+            env = dict(os.environ)
+            env["PATH"] = d + os.pathsep + env.get("PATH", "")
+            env["START_LLAMA"] = "1"
+            env["LLAMA_URL"] = "http://127.0.0.1:18093"
+            env["DRAFT_MODEL_PATH"] = str(draft)
+            env["LLAMA_SPEC_TYPE"] = "draft-simple"
+            env["LLAMA_DRAFT_MAX"] = "2"
+            env["LLAMA_DRAFT_PMIN"] = "0.5"
+            env["LLAMA_SPEC_HEALTH_WAIT"] = "5"
+            proc = subprocess.Popen(["sh", str(ROOT / "scripts" / "entrypoint.sh")], env=env,
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            out = Path(d) / "args.txt"
+            for _ in range(80):
+                if out.exists() and len(out.read_text().splitlines()) >= 2:
+                    break
+                time.sleep(0.1)
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except Exception:
+                proc.kill()
+            lines = out.read_text().splitlines() if out.exists() else []
+        self.assertGreaterEqual(len(lines), 2, lines)
+        first = lines[0].split()
+        self.assertEqual(first[first.index("--spec-draft-n-max") + 1], "2")
+        self.assertEqual(first[first.index("--spec-draft-p-min") + 1], "0.5")
+        second = lines[1].split()
+        self.assertNotIn("--spec-type", second)
+        self.assertNotIn("-md", second)

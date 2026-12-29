@@ -13,9 +13,18 @@ deterministic fallbacks so gameplay never stalls or breaks if the LLM is offline
 import json
 import os
 import re
+import sys
 import urllib.request
 
 import game as G
+
+_VENDOR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "vendor")
+if os.path.isdir(_VENDOR) and _VENDOR not in sys.path:
+    sys.path.insert(0, _VENDOR)
+try:
+    import json_repair
+except Exception:  # pragma: no cover - optional until the image vendors it
+    json_repair = None
 
 LLAMA_URL = os.environ.get("LLAMA_URL", "http://127.0.0.1:8092")
 MAX_PLEDGE_CHARS = 96
@@ -384,7 +393,27 @@ def _valid_line(text, limit):
     return t
 
 
-def _call(messages, schema, max_tokens=220, temperature=0.5, timeout=25):
+PARSE_STATS = {"strict": 0, "salvage": 0, "repair": 0, "fail": 0}
+
+
+def _log_timings(out, kind="llm"):
+    """One compact server-side line with llama.cpp timings, including draft stats when present."""
+    timings = out.get("timings") if isinstance(out, dict) else None
+    if not isinstance(timings, dict):
+        usage = out.get("usage") if isinstance(out, dict) else None
+        if isinstance(usage, dict):
+            timings = {
+                "prompt_n": usage.get("prompt_tokens"),
+                "predicted_n": usage.get("completion_tokens"),
+            }
+        else:
+            return
+    keys = ("prompt_n", "predicted_n", "predicted_per_second", "prompt_per_second", "draft_n", "draft_n_accepted")
+    bits = [f"{k}={timings[k]}" for k in keys if k in timings and timings[k] is not None]
+    print(f"{kind}_timings " + " ".join(bits), flush=True)
+
+
+def _call(messages, schema, max_tokens=220, temperature=0.5, timeout=25, grammar=None, kind="llm"):
     body = {
         "model": "local",
         "messages": messages,
@@ -393,11 +422,15 @@ def _call(messages, schema, max_tokens=220, temperature=0.5, timeout=25):
         # v22: reuse the KV cache of the shared prompt prefix from the previous request
         # (llama-server also defaults this to true; sent explicitly).
         "cache_prompt": True,
-        "response_format": {
+    }
+    if grammar:
+        # Custom GBNF only. Do not also send response_format: a schema grammar allows optional whitespace.
+        body["grammar"] = grammar
+    else:
+        body["response_format"] = {
             "type": "json_schema",
             "json_schema": {"name": "oakwood", "strict": True, "schema": schema},
-        },
-    }
+        }
     req = urllib.request.Request(
         LLAMA_URL + "/v1/chat/completions",
         data=json.dumps(body).encode(),
@@ -405,7 +438,10 @@ def _call(messages, schema, max_tokens=220, temperature=0.5, timeout=25):
     )
     with urllib.request.urlopen(req, timeout=timeout) as r:
         out = json.loads(r.read())
+    _log_timings(out, kind=kind)
     txt = out["choices"][0]["message"]["content"]
+    if grammar:
+        return txt if isinstance(txt, str) else ""
     parsed = _loads_lenient(txt)
     if isinstance(parsed, list):
         parsed = {"council": parsed}
@@ -625,8 +661,8 @@ def build_dusk_messages(game):
         "The pledge is 1 punchy sentence, max 6 words, no numbers, in that character's voice, "
         "and MUST be spoken in first person (use 'I', 'my', 'we' or 'our'); "
         "it may promise honestly or bluff. Never reveal the secret persona, your own name, or JSON words. "
-        f"Return one JSON object whose keys are exactly these ids: {keys_txt}. "
-        "Each value is {\"amount\": <int 0..wallet>, \"pledge\": \"<line>\"}."
+        f"Return one JSON array of exactly {len(vids)} pairs, in this order: {keys_txt}. "
+        "Each pair is [amount,\"line\"] with no extra spaces. amount is one digit 0-9."
     )
     dark_last = 0
     if game.history:
@@ -843,6 +879,152 @@ def _trim_words(text, max_words):
     return " ".join(words[:max_words]).rstrip(" ,;:") + "."
 
 
+
+def dusk_grammar(n):
+    """GBNF for exactly n pairs [amount,"line"], with no optional whitespace."""
+    n = max(1, int(n))
+    pairs = "pair" if n == 1 else "pair " + " ".join('"," pair' for _ in range(n - 1))
+    return (
+        'root ::= "[" ' + pairs + ' "]"\n'
+        'pair ::= "[" amount "," string "]"\n'
+        'amount ::= [0-9]\n'
+        'string ::= "\\"" char{1,48} "\\""\n'
+        'char ::= [^"\\\\n]\n'
+    )
+
+
+def _positional_from_list(parsed, vids):
+    """Map a fixed-order array of [amount, line] pairs onto vids. None if not that shape."""
+    if isinstance(parsed, dict):
+        for key in ("council", "villagers", "members", "response", "result", "data"):
+            if isinstance(parsed.get(key), list):
+                parsed = parsed[key]
+                break
+    if not isinstance(parsed, list) or not parsed:
+        return None
+    if not all(isinstance(item, (list, tuple)) for item in parsed):
+        return None
+    out = {}
+    for i, vid in enumerate(vids):
+        if i >= len(parsed):
+            break
+        item = parsed[i]
+        amt = item[0] if len(item) >= 1 else None
+        text = item[1] if len(item) >= 2 and isinstance(item[1], str) else ""
+        out[vid] = {"amount": amt, "pledge": text}
+    return out
+
+
+_PAIR_DONE = re.compile(r'\[\s*([0-9])\s*,\s*"((?:\\.|[^"\\])*)"\s*\]')
+_PAIR_OPEN = re.compile(r'\[\s*([0-9])\s*,\s*"((?:\\.|[^"\\])*)$')
+_PAIR_AMOUNT_ONLY = re.compile(r'\[\s*([0-9])\s*,\s*$')
+
+
+def _salvage_positional(txt, vids):
+    """Keep complete positional pairs. Drop an unfinished line; keep a finished amount."""
+    if not isinstance(txt, str):
+        return {}
+    found = []
+    last_end = 0
+    for m in _PAIR_DONE.finditer(txt):
+        found.append({"amount": int(m.group(1)), "pledge": m.group(2)})
+        last_end = m.end()
+    tail = txt[last_end:]
+    opened = _PAIR_OPEN.search(tail)
+    if opened:
+        found.append({"amount": int(opened.group(1)), "pledge": ""})
+    else:
+        only = _PAIR_AMOUNT_ONLY.search(tail)
+        if only:
+            found.append({"amount": int(only.group(1)), "pledge": ""})
+    out = {}
+    for i, vid in enumerate(vids):
+        if i >= len(found):
+            break
+        out[vid] = found[i]
+    return out
+
+
+def _raw_ends_in_string(raw):
+    in_string = False
+    escape = False
+    for ch in raw or "":
+        if in_string:
+            if escape:
+                escape = False
+            elif ch == "\\":
+                escape = True
+            elif ch == '"':
+                in_string = False
+        elif ch == '"':
+            in_string = True
+    return in_string
+
+
+def _drop_repaired_truncation(raw, repaired, vids):
+    """After json_repair, drop a trailing line or amount that the raw text never finished."""
+    if not isinstance(repaired, dict):
+        return repaired
+    if _raw_ends_in_string(raw):
+        for vid in reversed(list(vids)):
+            if vid in repaired and isinstance(repaired[vid], dict):
+                repaired[vid] = dict(repaired[vid])
+                repaired[vid]["pledge"] = ""
+                break
+    if re.search(r"\[\s*[0-9]+\s*$", (raw or "").rstrip()):
+        for vid in reversed(list(vids)):
+            if vid in repaired:
+                repaired.pop(vid, None)
+                break
+    return repaired
+
+
+def parse_dusk_text(txt, vids):
+    """Strict parse, then positional salvage, then json_repair. Returns vid -> entry."""
+    if not isinstance(txt, str):
+        PARSE_STATS["fail"] += 1
+        return {}
+    s = txt.strip()
+    s = re.sub(r"^```(?:json)?\s*", "", s, flags=re.I)
+    s = re.sub(r"\s*```$", "", s).strip()
+    try:
+        parsed = json.loads(s)
+        PARSE_STATS["strict"] += 1
+        mapped = _positional_from_list(parsed, vids)
+        if mapped is not None:
+            return mapped
+        if isinstance(parsed, list):
+            return normalize_dusk_payload({"council": parsed}, vids)
+        if isinstance(parsed, dict):
+            return normalize_dusk_payload(parsed, vids)
+        return {}
+    except Exception:
+        pass
+    salvaged = _salvage_positional(s, vids)
+    if salvaged:
+        PARSE_STATS["salvage"] += 1
+        print("dusk_parse salvage kept=%d" % len(salvaged), flush=True)
+        return salvaged
+    if json_repair is not None:
+        try:
+            repaired = json_repair.loads(s)
+        except Exception:
+            repaired = None
+        mapped = _positional_from_list(repaired, vids) if repaired is not None else None
+        if mapped is None and isinstance(repaired, list):
+            mapped = normalize_dusk_payload({"council": repaired}, vids)
+        elif mapped is None and isinstance(repaired, dict):
+            mapped = normalize_dusk_payload(repaired, vids)
+        if mapped:
+            mapped = _drop_repaired_truncation(s, mapped, vids)
+            PARSE_STATS["repair"] += 1
+            print("dusk_parse repair kept=%d" % len(mapped), flush=True)
+            return mapped
+    PARSE_STATS["fail"] += 1
+    print("dusk_parse fail", flush=True)
+    return {}
+
+
 def generate_dusk(game, use_llm=True):
     """One batched LLM call for every villager's secret bid AND spoken pledge.
 
@@ -861,13 +1043,23 @@ def generate_dusk(game, use_llm=True):
         msgs = build_dusk_messages(game)
         # Generous headroom per villager (2 AI -> 352 tok, 7 AI -> 832 tok) so a larger
         # cast is never cut off mid-JSON; the JSON grammar stops as soon as the object closes.
-        max_tok = 48 + 36 * len(vids)
-        parsed = _call(msgs, schema_dusk_for(vids), max_tokens=max_tok, temperature=0.6, timeout=40)
+        max_tok = 16 + 14 * len(vids)
+        parsed = _call(
+            msgs, None, max_tokens=max_tok, temperature=0.6, timeout=40,
+            grammar=dusk_grammar(len(vids)), kind="dusk",
+        )
     except Exception:
         return fallbacks, "fallback", {}
-    if not isinstance(parsed, (dict, list)):
+    if isinstance(parsed, str):
+        entries = parse_dusk_text(parsed, vids)
+    elif isinstance(parsed, list):
+        entries = _positional_from_list(parsed, vids) or normalize_dusk_payload({"council": parsed}, vids)
+    elif isinstance(parsed, dict):
+        entries = _positional_from_list(parsed, vids)
+        if entries is None:
+            entries = normalize_dusk_payload(parsed, vids)
+    else:
         return fallbacks, "fallback", {}
-    entries = normalize_dusk_payload(parsed, vids)
 
     pledges, bids = {}, {}
     llm_hits = 0
