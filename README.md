@@ -43,7 +43,7 @@ A social deduction game that runs entirely on a **Jetson Orin Nano Super**. **Qw
   <img src="docs/level-ladder.svg" alt="Level ladder from Lv 1 to Lv 7: Beacons go 2, 3, 3, 3, 4, 5, each Beacon wants 3 Emeralds, nights go 4, 4, 5, 6, 7, 8, and each level adds one villager from Barnaby and Otto up to The Warden; Lv 7 Boss: The Brink is a 1v1 Game of Chicken against The Warden with 1 Ward, 5 nights, 1 Beacon for 3 Emeralds, no Challenges, and a 1-use Lock 0" width="920">
 </p>
 
-**Lv 7 · Boss: The Brink** is a 1v1 **Game of Chicken** against The Warden: 1 Beacon, 5 nights, no Challenges, and you must finish with strictly more 💎 than him. Each night he gives a Dusk tell (75% honest) or burns his 1-use **🔥 Lock 0**; you have one Lock 0 too, which commits you to 0 and makes him pay 3.
+**Lv 7 · Boss: The Brink** is the ultimate freeloader face-off. The Warden wants *you* to pay for the light while he keeps his 💎, and he's smart enough to pay up only when he must. It's a 1v1 **Game of Chicken**: 1 Beacon, 5 nights, no Challenges, and you must finish with strictly more 💎 than him. Each night he gives a Dusk tell (75% honest) or burns his 1-use **🔥 Lock 0**; you have one Lock 0 too, which commits you to 0 and makes him pay 3.
 
 Pick **Steve** or **Alex**. Only Lv 1 starts open. **Ace = survive, finish 1st, and lose nobody.** Hidden roles reshuffle every run.
 
