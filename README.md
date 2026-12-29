@@ -13,11 +13,11 @@ An offline AI game of greed and trust. It runs entirely on a **Jetson Orin Nano 
 
 <p>
   <a href="https://github.com/mohammedterryjack/oakwood-herobrine/releases/download/v1.0.0-bakeoff/oakwood-herobrine-demo.mp4">
-    <img src="docs/demo.gif" alt="Highlight reel: title screen and premise, campfire Dusk with villager dialogue and the pledge trade-off, the instant night-end Reveal, the dark-Beacon warning, Lv 7 Boss: The Brink with Lock 0, and How you could have won" width="800">
+    <img src="docs/demo.gif" alt="Highlight reel: title screen and premise, campfire Dusk with villager dialogue and the pledge trade-off, the instant night-end Reveal, the dark-Beacon warning, Lv 7 Boss: The Brink, and How you could have won (recorded before v31)" width="800">
   </a>
 </p>
 
-**[▶ Watch the 66 second highlight reel with sound (1280×720 MP4)](https://github.com/mohammedterryjack/oakwood-herobrine/releases/download/v1.0.0-bakeoff/oakwood-herobrine-demo.mp4)** · [Release v1.0.0-bakeoff](https://github.com/mohammedterryjack/oakwood-herobrine/releases/tag/v1.0.0-bakeoff) · [📝 Read the story on Medium](https://medium.com/@b.terryjack/a-game-of-bluffing-ai-villagers-6bfd9f7a0e31)
+**[▶ Watch the 66 second highlight reel with sound (1280×720 MP4, recorded before v31)](https://github.com/mohammedterryjack/oakwood-herobrine/releases/download/v1.0.0-bakeoff/oakwood-herobrine-demo.mp4)** · [Release v1.0.0-bakeoff](https://github.com/mohammedterryjack/oakwood-herobrine/releases/tag/v1.0.0-bakeoff) · [📝 Read the story on Medium](https://medium.com/@b.terryjack/a-game-of-bluffing-ai-villagers-6bfd9f7a0e31)
 
 </div>
 
@@ -42,14 +42,16 @@ Keep the lights on, and finish richest. Every 3 Emeralds lights one Beacon. Each
 ## Seven levels. Ace to climb.
 
 <p align="center">
-  <img src="docs/level-ladder.svg" alt="Level ladder from Lv 1 to Lv 7: Beacons go 2, 3, 3, 3, 4, 5, each Beacon wants 3 Emeralds, nights go 4, 4, 5, 6, 7, 8, and each level adds one villager from Barnaby and Otto up to The Warden; Lv 7 Boss: The Brink is a 1v1 Game of Chicken against The Warden with 1 Beacon for 3 Emeralds, 5 nights, no Challenges, and a 1-use Lock 0" width="920">
+  <img src="docs/level-ladder.svg" alt="Level ladder from Lv 1 to Lv 7: Lv 1–6 have 2, 2, 2, 3, 4, 5 Beacons, each needing 3 Emeralds, and 6, 10, 5, 7, 8, 7 nights. Each level adds one villager, up to Mabel the Shepherd on Lv 6. Lv 7 Boss: The Brink is a 3-night 1v1 Game of Chicken against The Warden, with 1 Beacon costing 3, then 4, then 5 Emeralds and no Challenges" width="920">
 </p>
 
 **Lv 7 · Boss: The Brink.** The ultimate freeloader face-off.
 
-The Warden wants *you* to pay for the light while he keeps his 💎. He's smart, though. He pays up when he has to. It's a 1v1 **Game of Chicken**: neither of you wants to give in, but if neither does, you both lose. One Beacon. Five nights. No Challenges. Finish with strictly more 💎 than him.
+The Warden wants *you* to pay for the light while he keeps his 💎. He's smart, though. He pays up when he has to. It's a 1v1 **Game of Chicken**: neither of you wants to give in, but if neither does, you both lose. One Beacon. Three nights. The price climbs: **3, then 4, then 5 💎**. No Challenges. Finish with strictly more 💎 than him.
 
-Each night he gives a Dusk tell, honest 75% of the time, or burns his one **🔥 Lock 0**. You get one Lock 0 too. It commits you to 0 and makes him pay 3.
+You both start with **4 💎** and get **+2** each new night. Every Dusk, the local LLM plays The Warden. He remembers every night so far: both pledges, what he said, and what the Beacon cost. His tell is honest 75% of the time.
+
+**Lv 6 · Mabel the Shepherd.** Practical and dry, Mabel just wants to bring her whole flock home. She takes the last seat in the Deep Dark council, and her hidden role is shuffled from the same Lv 6 pool as everyone else's. Save The Warden for the boss fight.
 
 Pick **Steve** or **Alex**. Only Lv 1 starts open. Each level adds a villager. To climb, you need an **Ace**: survive, finish 1st, and lose nobody. Hidden roles reshuffle every run.
 
@@ -61,7 +63,7 @@ Pick **Steve** or **Alex**. Only Lv 1 starts open. Each level adds a villager. T
 
 | Lv 6 Dusk: campfire semicircle, the full council | Challenge in play: Barnaby is marked |
 |---|---|
-| ![Lv 6 Dusk with the full council seated around the campfire semicircle, five Beacons, 3-Emerald fuel clusters, and Barnaby, Otto, Vesper, Grim, Bouldor, Bram and The Warden](docs/screenshots/3_lv6_dusk.png) | ![Lv 1 Dusk with Barnaby challenged and a pledge of 3](docs/screenshots/4_challenge_dusk.png) |
+| ![Lv 6 Dusk with the full council seated around the campfire semicircle, five Beacons, 3-Emerald fuel clusters, and Barnaby, Otto, Vesper, Grim, Bouldor, Bram and Mabel](docs/screenshots/3_lv6_dusk.png) | ![Lv 1 Dusk with Barnaby challenged and a pledge of 3](docs/screenshots/4_challenge_dusk.png) |
 
 | Challenge won: 3 vs 0, +3 Emeralds | Instant night-end Reveal |
 |---|---|
@@ -79,17 +81,13 @@ Pick **Steve** or **Alex**. Only Lv 1 starts open. Each level adds a villager. T
 |---|---|
 | ![Lv 4 Midnight Reveal with a 1-on-1 Duel Lock: Barnaby challenged you and you held, 4 vs 3, plus 3 Emeralds](docs/screenshots/13_duel_lock.png) | ![Game Over Game Theory tab: every player's Emeralds given against Emeralds kept, with the optimal frontier, dotted gaps to it, the Fair share line and Team optimum; below, How you could have won with night-by-night pledges](docs/screenshots/12_game_theory.png) |
 
-| Lv 7 · Boss: The Brink: 1v1 face-off and Dusk tell | Lv 7: 🔥 Lock 0 committed |
+| Lv 7 · Boss: The Brink: 1v1 face-off and Dusk tell | Phone: Lv 7 face-off |
 |---|---|
-| ![Lv 7 Boss The Brink Dusk, a 1v1 face-off between Steve and The Warden around the Beacon fire, with The Warden's Dusk tell and the Lock 0 button showing 1 left](docs/screenshots/14_lv7_brink.png) | ![Lv 7 Dusk after Lock 0: pledge locked at 0, You locked 0 and The Warden must pay 3, with the Locked 0 button](docs/screenshots/15_lv7_locked.png) |
+| ![Lv 7 Boss The Brink Dusk, a 1v1 face-off between Steve and The Warden around the Beacon fire, with The Warden's Dusk tell and tonight's rising price](docs/screenshots/14_lv7_brink.png) | ![Phone view at 390px: Lv 7 Boss The Brink 1v1 face-off against The Warden and his Dusk tell](docs/screenshots/19_phone_lv7.png) |
 
-| Lv 7 Reveal: Lock 0 makes The Warden pay 3 | Lv 7 Game Over: You Beat The Warden |
+| Lv 7 Reveal: both pledges keep the Beacon lit | Lv 7 Game Theory: the three-night stand-off |
 |---|---|
-| ![Lv 7 Midnight Reveal: Beacon Held, Steve locked 0 and The Warden paid 3](docs/screenshots/16_lv7_lock_reveal.png) | ![Lv 7 Game Over summary, You Beat The Warden, with hold and swerve counts, Lock 0 counts, and Level 7 Aced](docs/screenshots/17_lv7_gameover.png) |
-
-| Lv 7 Game Theory: Chicken Pareto graph | Phone: Lv 7 face-off and Lock 0 |
-|---|---|
-| ![Lv 7 Game-Theory Analysis tab with the Chicken Pareto graph: Emeralds given vs Emeralds kept for You and The Warden, the fair-share line, and the ★ Pareto Optimal point](docs/screenshots/18_lv7_theory.png) | ![Phone view at 390px: Lv 7 Boss The Brink 1v1 face-off against The Warden, his Dusk tell, and the Lock 0 button](docs/screenshots/19_phone_lv7.png) |
+| ![Lv 7 Midnight Reveal: Steve gave 3 and The Warden gave 1 to keep the 4-Emerald Beacon lit](docs/screenshots/16_lv7_reveal.png) | ![Lv 7 Game-Theory Analysis tab with the Chicken Pareto graph and a chart of each night's pledges against the price](docs/screenshots/18_lv7_theory.png) |
 
 <p align="center">
   <img src="docs/screenshots/11_phone_dusk.png" alt="Phone view at 390px: Lv 1 Dusk with the campfire semicircle, two Beacons, the 3-Emerald fuel clusters, villager cards and the pledge picker" width="280">
@@ -108,13 +106,18 @@ Freeloaders, beware. A Challenge is free to call, and there's one a night (**1-o
 
 For the Challenge only, each pledge counts as **at most 4 💎**: a pledge of 7 counts as 4, so 7 vs 4 is a tie (you lose) and 6 vs 3 wins but pays 4. Everything you pledge still goes into the Beacons.
 
-Being cheap never wins a Challenge. And villagers remember. Catch a freeloader, and next night they chip in, hoping you come back and tie.
+Being cheap never wins a Challenge. And villagers remember.
+
+- **Free-Riders sting.** If you Challenged one recently, Challenged a low giver last night, or you're carrying at least 7 💎, a Free-Rider has a **35%** chance to hit back with a big pledge when you Challenge them.
+- **Bluffers set bait.** A Bluffer who gave little last night has a **30%** chance to give little again and sound even poorer. Take the bait, and they pay up to beat your Challenge.
+
+The trap kicks in only with at least 3 💎 in their wallet: **3 💎** on Lv 1–3, **4 💎** on Lv 4–6. Listen for the warning, but don't trust it completely. Most traps give a cue. Some cues are fake.
 
 ## The villagers are a local LLM
 
 The villagers are played by **Qwen2.5-3B-Instruct (Q4_K_M)**, running on the Jetson GPU through `llama.cpp`. No cloud. No API keys. It uses Flash Attention, a q8_0 KV cache, a 2048-token context, and prompt caching (`cache_prompt: true`).
 
-At Dusk, the villagers talk. One batched call gives every villager's secret bid **and** the line they say out loud, so the bluff comes from the same decision as the bid. Python is the referee. Bids stay inside each villager's wallet. If the model is slow or offline, that villager falls back to a fixed strategy. The game never stalls.
+At Dusk, the villagers talk. One batched call gives every villager's secret bid **and** the line they say out loud, so the bluff comes from the same decision as the bid. On Lv 7, The Warden sees the whole stand-off and returns one compact pledge and tell. Python is the referee. Bids stay inside each villager's wallet, and The Warden's move goes through a safety net so he doesn't throw away the Beacon or his Emeralds. If the model is slow, offline, or unreadable, the game falls back to a fixed strategy.
 
 ### Speed on the Jetson
 
@@ -128,24 +131,24 @@ Measured on the Jetson Orin Nano Super, `ghcr.io/mohammedterryjack/oakwood-herob
 
 ## Rules, short
 
-- Start with **3 Emeralds**. **+2** each new night. Pledge **any amount from 0 up to your wallet** into the Beacons.
+- Start with **3 Emeralds**. **+2** each new night. On **Lv 7**, both players start with **4 Emeralds**. Pledge **any amount from 0 up to your wallet** into the Beacons.
 - ⚔️ Challenge: each side's pledge counts as **at most 4 💎** when comparing and paying out.
-- Every Beacon wants **3 Emeralds**. Hit the goal and the pot pays **1.5×**, split evenly.
+- Every Beacon wants **3 Emeralds** on Lv 1–6. Hit the goal and the pot pays **1.5×**, split evenly.
 - Miss it: each **unlit Beacon** lets Herobrine take **unlit / B** of the living villagers (B is that level's Beacon count). You are never taken.
 - The **first** night any Beacon goes dark is a **warning** and takes nobody, unless every Beacon is dark. Later dark nights take lives. **Lv 2 has no warning night.**
 - If **every Beacon is dark**, every villager falls. If every villager is gone, **Herobrine wins**. Otherwise you win by surviving every night.
-- Beacons per level: **2, 2, 2, 3, 4, 5**. Nights: **6, 10, 5, 7, 8, 7**. Lv 7 is unchanged: 1 Beacon, 5 nights, and an unlit Beacon crashes both.
+- Beacons per level: **2, 2, 2, 3, 4, 5**. Nights: **6, 10, 5, 7, 8, 7**. Lv 7: 1 Beacon for 3 nights, costing **3, 4, then 5 💎**. An unlit Beacon crashes both. Win only with strictly more 💎 than The Warden.
 - Hidden roles: Cooperator, Copycat, Free-Rider, Bluffer, Cautious.
 - Survivors rank by Emeralds. First place takes the crown.
 
 <details>
-<summary>Balance notes from 100 simulated games per level</summary>
+<summary>Historical balance notes from v26: 100 simulated games per level</summary>
 
-These runs use the built-in villagers, not live LLM bids. Smart play means Challenge a recent 0 or 1 giver, then back off a night. It aces Lv 1–6 in **100%, 100%, 94%, 95%, 78%, 75%**. Hoarding almost always ends with Herobrine. Playing nice and never challenging keeps the lights on, but the freeloaders finish ahead. Hammer the same freeloader every night, and you walk into their bait.
+These are **v26 figures**, recorded before the v31 Challenge counterplay and the new Lv 7. v31 uses hand-picked settings and was not re-simulated. These runs use the built-in villagers, not live LLM bids. Smart play means Challenge a recent 0 or 1 giver, then back off a night. It aces Lv 1–6 in **100%, 100%, 94%, 95%, 78%, 75%**. Hoarding almost always ends with Herobrine. Playing nice and never challenging keeps the lights on, but the freeloaders finish ahead. Hammer the same freeloader every night, and you walk into their bait.
 
 </details>
 
-**How you could have won (v29, Lv 1–6).** Game over? Open Game Theory. The game replays your seed with the rule-based villagers, so copycats still follow, and tries about 1,200 other ways you could have pledged. The Pareto graph shows every player against the optimal frontier, with dotted lines marking the gap to it. 👑 marks whoever finished 1st. One line tells you what to give instead. Lv 7 keeps its Chicken graph.
+**How you could have won (v29, Lv 1–6).** Game over? Open Game Theory. The game replays your seed with the rule-based villagers, so copycats still follow, and tries about 1,200 other ways you could have pledged. The Pareto graph shows every player against the optimal frontier, with dotted lines marking the gap to it. 👑 marks whoever finished 1st. One line tells you what to give instead. Lv 7 shows you and The Warden, plus a chart of all three nights against the rising price.
 
 ## How it fits together
 
@@ -199,7 +202,6 @@ docker run -d --name oakwood-herobrine --runtime nvidia \
 | `POST` | `/api/challenge` | `{"target": "barnaby"}` or `{"target": null}` |
 | `POST` | `/api/contribute` | `{"amount": 0..wallet, "challenge": optional}` |
 | `POST` | `/api/next-night` | Reveal → next night or game over |
-| `POST` | `/api/lock-zero` | Lv 7 only: your 1-use Lock 0 at Dusk |
 
 Unlocks live in the browser (`localStorage`). The API accepts any level from 1 to 7.
 
@@ -208,6 +210,8 @@ Unlocks live in the browser (`localStorage`). The API accepts any level from 1 t
 ```bash
 python3 -m unittest discover -s tests -p 'test_*.py' -v
 ```
+
+Three historical balance simulations are skipped because their win-rate thresholds predate the v31 counterplay.
 
 ## Project structure
 
@@ -233,7 +237,9 @@ MIT. See [LICENSE](LICENSE).
 
 ## Changelog
 
-- **v31** — **See where everyone finished.** On Lv 1–6, the Game Theory tab opens again with every player on one Pareto graph: Emeralds Given against Emeralds Kept. A clear frontier joins the players nobody beat on both counts, and faint dotted lines show how far everyone else is from it. 👑 goes to 1st place, 💀 marks the fallen, and the Fair share line and ★ Team optimum are back too. Below it, a compact "How you could have won" still gives you the better pledge line, night by night. Lv 7 keeps its Chicken graph. The same version carries the "...you Lazy Git!" tagline onto the title screen.
+- **v31** — **See where everyone finished.** On Lv 1–6, the Game Theory tab opens again with every player on one Pareto graph: Emeralds Given against Emeralds Kept. A clear frontier joins the players nobody beat on both counts, and faint dotted lines show how far everyone else is from it. 👑 goes to 1st place, 💀 marks the fallen, and the Fair share line and ★ Team optimum are back too. Below it, a compact "How you could have won" still gives you the better pledge line, night by night. The same version carries the "...you Lazy Git!" tagline onto the title screen.
+
+  **Challenges are a read now.** Free-Riders who sense trouble sting back 35% of the time. Bluffers set bait 30% of the time. **Mabel the Shepherd** joins the council on Lv 6, and The Warden now waits only at the end, on Lv 7. That final **Brink** is a three-night stand-off: one Beacon costing 3, 4, then 5 💎. Lock 0 is gone. The Warden uses the local LLM and remembers every night, with a rule-based safety net underneath.
 
 - **v29** — **Wait for the villagers. Then see how you could have won.** Submit stays locked, with a quiet "Villagers speaking…", until every villager has finished talking. Mash buttons? The server says no (409) while a Dusk is still being written, so the LLM never gets a pile of requests. After Game Over on Lv 1–6, the Game Theory tab replays your seed and tries about 1,200 other pledge lines in the background. Faint dots for every outcome. A frontier from "Best for village" to "Best for you". Your avatar where you finished. 👑 where you would have come 1st. A ghost "You (best)", one line telling you what to give instead, and a night strip with the costliest night marked. Lv 7 keeps its Chicken graph, and its ★ now reads "★ Team optimum". `/debug` shows how long the replay took.
 

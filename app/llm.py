@@ -38,6 +38,7 @@ PERSONAS = {
     "grim": "Grim (cold, calculating raider; terse, unimpressed, counts every Emerald)",
     "golem": "Bouldor (stoic mossy stone guardian; speaks in heavy, solemn, loyal phrases)",
     "piglin": "Bram (fierce Nether warrior; obsessed with shiny treasure and fierce bargains)",
+    "mabel": "Mabel (practical, dry-humoured village shepherd; speaks of her sheep, counting the flock, and bringing everyone home)",
     "warden": "The Warden (ancient blind Deep Dark terror; speaks in eerie whispers of heartbeats and silence)",
 }
 
@@ -49,6 +50,8 @@ SIGNAL_INSTRUCTIONS = {
     "dodge": "Make a slippery, evasive excuse to avoid committing Emeralds tonight.",
     "nervous": "Sound spooked by freeloaders or the creeping fog; hesitate about risking Emeralds.",
     "shamed": "Grumble awkwardly after losing a Challenge last night, promising to chip in a bit.",
+    "low_bait": "Downplay your contribution and invite a Challenge, as a confident bluffer, without revealing your real pledge.",
+    "ready_sting": "Dare the others to Challenge you tonight, without revealing your real pledge.",
     "defensive_trap": "Sound defensive and oddly generous after losing a Challenge last night, as if daring anyone to test you again.",
     "vindicated": "Sound smug and vindicated after winning a Challenge last night, brushing off any doubt.",
 }
@@ -282,6 +285,17 @@ FALLBACK_PLEDGES = {
             "Told you my bargain was fair! Challenge me again, I dare you!",
         ],
     },
+    "mabel": {
+        "pledge_high": ["My whole flock needs light, so I will give plenty.", "I am bringing my best Emeralds to keep us safe."],
+        "pledge_steady": ["I always bring my share home with the flock.", "My wool money will pay our fair share tonight."],
+        "conditional": ["I will follow the flock and give what we all give.", "My share depends on how much the rest of us give."],
+        "empty_boast": ["My Emeralds alone could light every hill in Oakwood!", "I could buy this whole Beacon with my wool money!"],
+        "dodge": ["My sheep ate into my savings, so I will give little.", "I have barely enough wool money to keep myself warm."],
+        "nervous": ["My sheep are restless, and I am keeping my savings.", "I do not trust this fog with my little savings."],
+        "shamed": ["I was caught out, so I will spare a little wool money.", "My flock saw me lose; I will give a bit now."],
+        "defensive_trap": ["I learned my lesson and will give more tonight.", "My pouch is fuller tonight, come and test me."],
+        "vindicated": ["I won that Challenge fairly, as my flock will tell you.", "My choice was right, and I am keeping my savings."],
+    },
     "warden": {
         "pledge_high": [
             "I hear the dark creeping... I will feed the Beacon deeply tonight.",
@@ -453,7 +467,28 @@ def _call(messages, schema, max_tokens=220, temperature=0.5, timeout=25, grammar
     return parsed if isinstance(parsed, dict) else {}
 
 
+COUNTERPLAY_LINES = {
+    "barnaby": ("Hrmm, I have little; Challenge me if you dare!", "Hrmm, I am ready for a Challenge."),
+    "otto": ("Oh dear, my little purse invites a Challenge!", "Oh dear, I am ready for a Challenge."),
+    "witch": ("My empty vial invites you to Challenge me!", "My brew is ready for a Challenge."),
+    "grim": ("My purse is light; Challenge me if you dare!", "I am ready for a Challenge."),
+    "golem": ("My stone hides little; Challenge me if you dare!", "I am ready for a Challenge."),
+    "piglin": ("My tiny treasure dares you to Challenge me!", "I am ready for a Challenge."),
+    "mabel": ("My little wool money dares you to Challenge me!", "I am ready for a Challenge."),
+}
+
+
+def counterplay_line(vid, tag):
+    pair = COUNTERPLAY_LINES.get(vid)
+    if not pair or tag not in ("low_bait", "ready_sting"):
+        return None
+    return pair[0 if tag == "low_bait" else 1]
+
+
 def fallback_pledge(vid, tag, seed=0, night=1):
+    cue = counterplay_line(vid, tag)
+    if cue:
+        return cue
     char_pool = FALLBACK_PLEDGES.get(vid) or FALLBACK_PLEDGES["barnaby"]
     pool = char_pool.get(tag) or char_pool["pledge_steady"]
     idx = (int(seed) + int(night) + len(vid)) % len(pool)
@@ -590,6 +625,7 @@ DUSK_VOICES = {
     "grim": "I don't waste a single coin on losers.",
     "golem": "I stand like stone and guard our home.",
     "piglin": "My shiny treasure will make this Beacon roar!",
+    "mabel": "I count my sheep and guard our flock.",
     "warden": "I hear your heartbeats trembling in the silence.",
 }
 
@@ -598,8 +634,8 @@ ARCHETYPE_PLAY = {
     "cooperator": "Cooperator: loyal to the Beacon, usually gives 2-3, more when a Beacon has gone dark.",
     "copycat": "Conditional Cooperator: mirrors what the group gave last night.",
     "cautious": "Cautious: gives 2-3 when things feel safe, holds back after freeloading or a dark Beacon.",
-    "bluffer": "Bluffer: boasts about carrying Oakwood but secretly gives 0-1.",
-    "free_rider": "Free-Rider: gives 0-1 and keeps the Emeralds; after losing a Challenge may give 2-3 once to bait a repeat Challenge.",
+    "bluffer": "Bluffer: boasts about carrying Oakwood but usually gives 0-1; sometimes baits a Challenge and then gives a lot.",
+    "free_rider": "Free-Rider: gives 0-1 and keeps the Emeralds; sometimes stings back with a big pledge when expecting a Challenge.",
 }
 
 
@@ -662,9 +698,17 @@ def build_dusk_messages(game):
         challenge = ""
         if mem['times_challenged'] or mem['times_shamed'] or mem['stance'] in ("stung", "beat"):
             challenge = f" Challenged {mem['times_challenged']}x, caught {mem['times_shamed']}x; {stance}."
+        secret = ""
+        if not getattr(game, "chicken", False) and hasattr(game, "challenge_counterplay"):
+            trap = game.challenge_counterplay(vid)
+            if trap:
+                secret = f" Secret plan: if Challenged tonight, give {trap['amount']} to beat the wager."
+            cue = counterplay_line(vid, game.signals.get(vid))
+            if cue:
+                secret += f' Say exactly: "{cue}"'
         rows.append(
             f"- {vid}: {PERSONAS[vid].split(' (')[0]}. Speaks like: \"{DUSK_VOICES.get(vid, 'I will help our village tonight.')}\" "
-            f"Secret persona: {ARCHETYPE_PLAY.get(arch, arch)} Wallet {game.wallets[vid]}.{challenge}"
+            f"Secret persona: {ARCHETYPE_PLAY.get(arch, arch)} Wallet {game.wallets[vid]}.{challenge}{secret}"
         )
     hist = _history_lines(game)
     hist_txt = "\n".join(hist) if hist else "No nights played yet."
@@ -908,6 +952,7 @@ DUSK_OPENINGS = {
     "grim": ("My coins ",),
     "golem": ("My stone ",),
     "piglin": ("My treasure ",),
+    "mabel": ("My sheep ",),
     "warden": ("In silence, ",),
 }
 
@@ -1155,6 +1200,159 @@ def dusk_stats():
     }
 
 
+def build_warden_messages(game):
+    """Lv 7 Dusk prompt. The Warden sees only public, already revealed history."""
+    with game.lock:
+        price = game.threshold
+        nights_left = game.max_nights - game.night + 1
+        history = []
+        for h in game.history:
+            history.append(
+                f'Night {h["night"]}: price {h["threshold"]}; player pledged {h["contributions"][G.PLAYER_ID]}; '
+                f'you pledged {h["contributions"]["warden"]}; your tell: "{h.get("tell_line", "")}"'
+            )
+        lo, hi = game.chicken_safe_range()
+        honesty = (
+            "Your tell tonight should truthfully hint at your pledge."
+            if game.chicken_honest else
+            "Your tell tonight should mislead the player about your pledge."
+        )
+        final = (
+            "This is the FINAL night. Judge the player by their whole record, not one sudden generous move; "
+            "do not be bluffed into paying more than you need."
+            if nights_left == 1 else
+            "Think ahead to the rising prices on later nights."
+        )
+        system = (
+            "You are The Warden, an ancient blind Deep Dark terror, playing a 3-night game of Chicken with the player. "
+            "Each night both of you secretly pledge Emeralds. Together you must pay at least tonight's price, "
+            "or the Beacon goes dark and you both lose. The player wins only by finishing with strictly more Emeralds than you. "
+            "When the Beacon stays lit, both receive the same bonus. "
+            "Strategy: you are the ultimate freeloader. Pay as little as you can, let the player carry the Beacon, "
+            "and read the player's pattern from past nights. Never knowingly let the Beacon go dark. "
+            "Speak in eerie, quiet first-person whispers. "
+            'Return only compact JSON: [pledge,"tell"]. '
+            "The tell is one short sentence. Start it with exactly one of these phrases: "
+            '"I keep my " to suggest you pay little or nothing; '
+            '"Let us split " to suggest sharing; '
+            '"I will carry " to suggest you pay most of the price. '
+            "Do not mention numbers in the tell."
+        )
+        user = (
+            ("History:\n" + "\n".join(history) if history else "History: none, this is the first night.") + "\n"
+            f"Night {game.night} of {game.max_nights}. Nights left including tonight: {nights_left}. "
+            f"Prices: {', '.join(str(x) for x in G.LEVEL_CONFIGS[game.level]['prices'])}. Tonight's price: {price}.\n"
+            f"Wallets: you have {game.wallets['warden']} Emeralds; the player has {game.wallets[G.PLAYER_ID]}.\n"
+            f"Choose a pledge from {lo} to {hi}. {final} {honesty}"
+        )
+        return [{"role": "system", "content": system}, {"role": "user", "content": user}]
+
+
+WARDEN_LINES = {
+    "bluff_hard": (
+        "I keep my Emeralds close tonight.",
+        "I keep my silence while you decide.",
+        "I keep my purse shut in the dark.",
+        "I keep my hands still beneath the fog.",
+    ),
+    "split": (
+        "Let us split the flame between us.",
+        "Let us split the cost of tonight.",
+        "Let us split this burden in silence.",
+        "Let us split the weight of the dark.",
+    ),
+    "cautious": (
+        "I will carry the flame through tonight.",
+        "I will carry most of this weight.",
+        "I will carry the light into dawn.",
+        "I will carry us past this darkness.",
+    ),
+}
+
+
+def warden_grammar(lo=0, hi=5, allowed_tells=None, previous=None):
+    rules = []
+    branches = []
+    used = set()
+    for i in range(max(0, int(lo)), max(0, int(hi)) + 1):
+        tell = None if allowed_tells is None else allowed_tells[i]
+        name = f"turn{i}"
+        if tell is None:
+            lines = [line for group in WARDEN_LINES.values() for line in group]
+        else:
+            lines = WARDEN_LINES[tell]
+        lines = [line for line in lines if line != previous]
+        line_rule = "lineany" if tell is None else "line" + tell.replace("_", "")
+        if line_rule not in used:
+            rules.append(line_rule + " ::= " + " | ".join(json.dumps(json.dumps(line)) for line in lines))
+            used.add(line_rule)
+        rules.append(f'{name} ::= "[" "{i}" "," {line_rule} "]"')
+        branches.append(name)
+    return "\n".join(["root ::= " + " | ".join(branches)] + rules + [""])
+
+
+def parse_warden_response(raw):
+    """Parse [pledge, "short tell"]; also accepts an object with pledge and tell."""
+    try:
+        if isinstance(raw, str):
+            txt = raw.strip()
+            if txt.startswith("~~~"):
+                txt = txt[3:].removeprefix("json").strip()
+            if txt.endswith("~~~"):
+                txt = txt[:-3].strip()
+            fence = chr(96) * 3
+            if txt.startswith(fence):
+                txt = txt[3:].removeprefix("json").strip()
+            if txt.endswith(fence):
+                txt = txt[:-3].strip()
+            raw = json.loads(txt)
+        if isinstance(raw, list) and len(raw) == 2:
+            amount, tell = raw
+        elif isinstance(raw, dict):
+            amount, tell = raw.get("pledge"), raw.get("tell")
+        else:
+            return None
+        if isinstance(amount, bool) or not isinstance(amount, int):
+            return None
+        if not isinstance(tell, str):
+            return None
+        tell = " ".join(tell.split())
+        if not tell or len(tell) > 120 or len(tell.split()) > 16:
+            return None
+        words = [w.strip(".,!?;:").lower() for w in tell.split()]
+        if tell.count("I keep my") > 1 or any(re.search(r"[a-z][A-Z]", w) for w in tell.split()):
+            return None
+        content = [w for w in words if len(w) > 3]
+        if len(content) != len(set(content)):
+            return None
+        if any(c.isdigit() for c in tell) or "<" in tell or ">" in tell:
+            return None
+        return {"pledge": amount, "tell": tell}
+    except Exception:
+        return None
+
+
+def generate_warden_dusk(game):
+    """One LLM call for The Warden. Returns a decision dict or None for the rule fallback."""
+    with game.lock:
+        messages = build_warden_messages(game)
+        lo, hi = game.chicken_safe_range()
+        # The referee decides whether tonight is honest; every branch binds the
+        # model's sentence to the tell required by that pledge.
+        allowed = {i: game._chicken_target_tell(i) for i in range(lo, hi + 1)}
+        choices = "; ".join(
+            f'{i} -> {game.CHICKEN_CUE_PREFIX[t].strip()} ...' for i, t in allowed.items()
+        )
+        messages[-1]["content"] += " Tonight's tell for each pledge: " + choices + "."
+        previous = game.history[-1].get("tell_line") if game.history else None
+    try:
+        raw = _call(messages, None, max_tokens=64, temperature=0.6, timeout=40,
+                    grammar=warden_grammar(lo, hi, allowed, previous), kind="warden_dusk")
+        return parse_warden_response(raw)
+    except Exception:
+        return None
+
+
 def generate_dusk(game, use_llm=True):
     """One batched LLM call for every villager's secret bid AND spoken pledge.
 
@@ -1162,6 +1360,12 @@ def generate_dusk(game, use_llm=True):
     clamps to wallet bounds) and omits villagers whose amount was missing/malformed,
     so the game falls back to its deterministic engine for them.
     """
+    if getattr(game, "chicken", False):
+        decision = generate_warden_dusk(game) if use_llm else None
+        with game.lock:
+            if decision and game.apply_warden_decision(decision, game.night):
+                return {"warden": game.chicken_dusk_line()}, game.chicken_source, {}
+            return {"warden": game.chicken_dusk_line()}, "fallback", {}
     vids = getattr(game, "alive_villagers", game.villagers)
     fallbacks = {
         vid: fallback_pledge(vid, game.signals.get(vid, "pledge_steady"), game.seed, game.night)
@@ -1205,7 +1409,11 @@ def generate_dusk(game, use_llm=True):
         valid = valid_dusk_line(vid, text) or valid_dusk_line(vid, _strip_numbers(text))
         if valid and _claims_darkness(valid) and not _dark_happened(game):
             valid = ""
-        if valid:
+        cue = None if getattr(game, "chicken", False) else counterplay_line(vid, game.signals.get(vid))
+        if valid and cue:
+            pledges[vid] = cue
+            llm_hits += 1
+        elif valid:
             pledges[vid] = valid
             llm_hits += 1
         else:

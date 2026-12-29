@@ -102,7 +102,7 @@ def _populate_pledges(game_obj, sync_llm=False):
     with game_obj.lock:
         chicken = bool(getattr(game_obj, "chicken", False))
         if chicken:
-            # Lv 7: the Warden's Dusk line is his tell (or Lock 0 banner); the LLM never voices or bids for him.
+            # Lv 7: instant rule-based fallback until The Warden's LLM decision arrives.
             fb = {vid: game_obj.chicken_dusk_line() for vid in game_obj.villagers}
     with game_obj.lock:
         night = game_obj.night
@@ -110,9 +110,9 @@ def _populate_pledges(game_obj, sync_llm=False):
         game_obj.pledges = fb
         game_obj.pledge_source = "fallback"
         alive = get_llm_status()["alive"]
-        game_obj.llm_busy = bool(alive) and not chicken
+        game_obj.llm_busy = bool(alive)
 
-    if not alive or chicken:
+    if not alive:
         return
 
     global _DUSK_RUNNING, _DUSK_PENDING
@@ -126,6 +126,14 @@ def _populate_pledges(game_obj, sync_llm=False):
 
     def _worker():
         try:
+            if chicken:
+                decision = llm.generate_warden_dusk(game_obj)
+                with game_obj.lock:
+                    if _current_gen() == gen and game_obj.phase == "dusk" and game_obj.night == night:
+                        game_obj.apply_warden_decision(decision, night)
+                        game_obj.pledges = {"warden": game_obj.chicken_dusk_line()}
+                        game_obj.pledge_source = game_obj.chicken_source
+                return
             pledges, src, bids = llm.generate_dusk(game_obj, use_llm=True)
             with game_obj.lock:
                 if _current_gen() == gen and game_obj.phase == "dusk" and game_obj.night == night:
@@ -263,6 +271,11 @@ def _render_sprite_png(name, emotion="NEUTRAL", scale=3, glow=False):
             return None
         if scale > 1:
             img = img.resize((img.width * scale, img.height * scale), Image.NEAREST)
+    elif name == "mabel":
+        try:
+            img = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "img", "mabel.webp")).convert("RGBA")
+        except Exception:
+            return None
     else:
         return None
     buf = io.BytesIO()
@@ -578,11 +591,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, json.dumps(self._enriched_state()))
 
         if path == "/api/lock-zero":
-            try:
-                GAME.lock_zero()
-            except ValueError as e:
-                return self.send(400, json.dumps({"error": str(e)}))
-            return self.send(200, json.dumps(self._enriched_state()))
+            return self.send(410, json.dumps({"error": "This action is no longer available"}))
 
         if path == "/api/contribute":
             try:

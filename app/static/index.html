@@ -343,13 +343,15 @@
   .camp-seat.boss .plate { color: #bae6fd; border-color: rgba(56,189,248,0.7); }
   .chicken-dusk { margin: 0 0 10px; padding: 8px 11px; border-radius: 10px; font-size: 13.5px; font-weight: 800; text-align: center;
     color: #e0f2fe; border: 1px solid rgba(56,189,248,0.45); background: rgba(12,74,110,0.28); }
-  .chicken-dusk.lock { color: #ffedd5; border-color: rgba(249,115,22,0.8); background: rgba(154,52,18,0.42); font-weight: 900; }
-  .chicken-dusk.you { color: #fef3c7; border-color: rgba(251,191,36,0.7); background: rgba(120,53,15,0.35); }
-  .chicken-dusk.hidden, .lock-btn.hidden { display: none; }
-  .lock-btn { display: block; width: 100%; min-height: 42px; margin: 0 0 10px; border-radius: 10px; cursor: pointer;
-    font-size: 14px; font-weight: 900; color: #ffedd5; border: 1.5px solid rgba(249,115,22,0.75); background: rgba(124,45,18,0.45); }
-  .lock-btn:disabled { cursor: default; opacity: 0.55; }
-  .lock-btn.on { color: #451a03; background: linear-gradient(180deg, #fdba74, #fb923c); }
+  .chicken-dusk.hidden { display: none; }
+  .chicken-dusk b.now { color: #fde68a; text-decoration: underline; text-underline-offset: 3px; }
+  .brink-chart { margin-top: 12px; }
+  .brink-chart svg { display: block; width: 100%; height: auto; }
+  .brink-nights { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+  .brink-night { min-width: 0; padding: 8px 6px; border: 1px solid rgba(148,163,184,.25); border-radius: 10px; font-size: 11.5px; line-height: 1.45; overflow-wrap: anywhere; }
+  .brink-night.crash { border-color: rgba(248,113,113,.7); }
+  .brink-night.unplayed { opacity: .5; }
+  .brink-night small { display: block; color: var(--muted); font-size: 11px; }
   .nn-table td.lk { color: #fdba74; font-weight: 900; }
   @media (prefers-reduced-motion: reduce) { .camp-ground::after, .camp-embers i, .camp-seat .say { animation: none !important; } }
   @media (max-width: 520px) {
@@ -538,8 +540,7 @@
       <li><b>⚔️ Challenge (free)</b> → give strictly more than them to win their 💎 · draw or less = you pay · counts max 4 💎</li>
       <li><b>1-on-1 Duel Lock</b> → one Challenge a night · skip yours and a villager may Challenge you</li>
       <li><b>Hidden roles</b> shuffle randomly every run · most 💎 wins</li>
-      <li><b>Lv 7 · Boss: The Brink</b> → 1v1 Chicken vs The Warden · 1 Beacon, dark = both crash · no Challenges · strictly more 💎 to win</li>
-      <li><b>🔥 Lock 0</b> → once per match, commit to 0 💎 and The Warden must pay 3 💎</li>
+      <li><b>Lv 7 · Boss: The Brink</b> → 3-night 1v1 Chicken vs The Warden · 1 Beacon costing 3, then 4, then 5 💎 · both start with 4 💎 and get +2 each new night · dark = both crash · no Challenges · strictly more 💎 to win</li>
     </ul>
     <button id="startBtn" class="primary-btn">Start Lv 1</button>
   </section>
@@ -557,7 +558,6 @@
       </div>
       <p id="chalCapNote" class="chal-cap-note hidden">Challenge counts max 4 💎</p>
       <div id="chickenDusk" class="chicken-dusk hidden" aria-live="polite"></div>
-      <button type="button" id="lockZeroBtn" class="lock-btn hidden">🔥 Lock 0 (1 left)</button>
       <div class="callout-row" id="challengeRow">
         <label class="ctl-label" for="calloutSelect" style="margin:0;white-space:nowrap;">⚔️ Challenge</label>
         <select id="calloutSelect"><option value="">None</option></select>
@@ -1075,7 +1075,7 @@ const bCnt = cfg.beacons || Math.max(1, Math.round(cfg.threshold / 3));
     if (cfg.boss) {
       $("levelPreview").innerHTML =
         '<span class="cast-strip">' + strip + "</span>" +
-        "<span>Lv 7 \u00B7 Boss: The Brink (1v1 Chicken) \u00B7 " + cfg.max_nights + " nights \u00B7 1 Beacon</span>";
+        "<span>Lv 7 \u00B7 Boss: The Brink (1v1 Chicken) \u00B7 " + cfg.max_nights + " nights \u00B7 1 Beacon \u00B7 3 \u2192 4 \u2192 5 \uD83D\uDC8E</span>";
       $("objectiveText").textContent = "Boss: outlast The Warden \u2014 finish strictly richer.";
     } else {
     $("levelPreview").innerHTML =
@@ -1385,7 +1385,7 @@ function duskQuoteEl(vid) {
 function streamDuskLines(st) {
   const d = WORD_STREAM.dusk;
   const key = st.seed + ":" + st.level + ":" + st.night;
-  const waiting = !!st.llm_busy && !isChicken(st);
+  const waiting = !!st.llm_busy;
   const lines = [];
   if (!waiting) {
     for (const v of st.villagers) {
@@ -1489,8 +1489,8 @@ var SPEAK_TIMER = null;
 function duskSpeechDone(st) {
   // Every villager's Dusk line has arrived (LLM done) and fully streamed.
   if (!st || st.phase !== "dusk") return true;
-  if (st.llm_busy && !isChicken(st)) return false;
-  if (st.dusk_busy && !isChicken(st)) return false;
+  if (st.llm_busy) return false;
+  if (st.dusk_busy) return false;
   const d = WORD_STREAM.dusk;
   const key = st.seed + ":" + st.level + ":" + st.night;
   if (!d || d.key !== key) return false;
@@ -1581,44 +1581,22 @@ function isChicken(st) { return !!(st && st.level === 7 && st.chicken); }
 
 function renderChickenDusk(st) {
   const box = $("chickenDusk");
-  const btn = $("lockZeroBtn");
   const row = $("challengeRow");
   const ch = st.chicken;
   if (!isChicken(st) || st.phase !== "dusk") {
-    box.classList.add("hidden"); btn.classList.add("hidden"); row.classList.remove("hidden");
+    box.className = "chicken-dusk hidden"; row.classList.remove("hidden");
     return;
   }
   row.classList.add("hidden");
-  if (ch.warden_locked_tonight) {
-    box.className = "chicken-dusk lock";
-    box.textContent = "\uD83D\uDD25 The Warden locked 0 \uD83D\uDC8E \u2014 pay 3 \uD83D\uDC8E or both crash!";
-  } else if (ch.player_locked_tonight) {
-    box.className = "chicken-dusk you";
-    box.textContent = "\uD83D\uDD25 You locked 0 \uD83D\uDC8E \u2014 The Warden must pay 3 \uD83D\uDC8E.";
-  } else {
-    box.className = "chicken-dusk hidden";
-    box.textContent = "";
-  }
-  btn.classList.remove("hidden");
-  btn.classList.toggle("on", !!ch.player_locked_tonight);
-  if (ch.player_locked_tonight) { btn.textContent = "\uD83D\uDD25 Locked 0"; btn.disabled = true; }
-  else if (ch.player_lock_used) { btn.textContent = "\uD83D\uDD25 Lock 0 \u00B7 Used"; btn.disabled = true; }
-  else if (ch.warden_locked_tonight) { btn.textContent = "\uD83D\uDD25 Warden Locked 0"; btn.disabled = true; }
-  else { btn.textContent = "\uD83D\uDD25 Lock 0 (1 left)"; btn.disabled = !ch.can_lock_zero; }
-  btn.title = ch.warden_locked_tonight ? "The Warden already locked 0 tonight"
-    : (!ch.can_lock_zero && !ch.player_lock_used ? "The Warden has fewer than 3 Emeralds" : "Commit to 0 Emeralds tonight (once per match)");
+  const prices = ch.prices || [3, 4, 5];
+  const scale = prices.map((v, i) => i + 1 === st.night ? '<b class="now">' + v + '</b>' : String(v)).join(" \u2192 ");
+  box.className = "chicken-dusk";
+  box.innerHTML = "Tonight: <b>" + st.threshold + " \uD83D\uDC8E together</b> \u00B7 " + scale +
+    " \u00B7 " + (ch.nights_left === 1 ? "Final night" : ch.nights_left + " nights left");
 }
-$("lockZeroBtn").addEventListener("click", () => {
-  if (!STATE || !isChicken(STATE) || !STATE.chicken.can_lock_zero) return;
-  if (!window.confirm("Lock 0 for tonight? You pay 0 and The Warden must pay 3. Once per match.")) return;
-  AUDIO.unlock(STATE); AUDIO.sfxPing(true);
-  SELECTED_AMT = 0;
-  api("/api/lock-zero", {});
-});
 
 function renderDusk(st) {
   cancelFuelAnim();
-  if (isChicken(st) && st.chicken.player_locked_tonight) SELECTED_AMT = 0;
   const maxAmt = st.player.max_contribution;
   if (SELECTED_AMT > maxAmt) SELECTED_AMT = maxAmt;
   const grid = $("villagersGrid"); grid.innerHTML = "";
@@ -1634,7 +1612,7 @@ function renderDusk(st) {
     const spoken = isChicken(st) ? ((st.chicken && st.chicken.tell_line) || v.pledge || "") : (v.pledge || "Ready for tonight.");
     const quoteHtml = fallen
       ? "Taken by Herobrine" + (v.killed_night ? " on Night " + v.killed_night : "") + "."
-      : st.llm_busy && !isChicken(st)
+      : st.llm_busy
       ? thinkingHtml()
       : "\u201C" + streamWordsHtml(spoken) + "\u201D";
     card.innerHTML =
@@ -1666,7 +1644,7 @@ function renderDusk(st) {
   for (let amt = 0; amt <= 4; amt++) {
     const b = document.createElement("button");
     b.className = "amt-btn" + (SELECTED_AMT === amt ? " selected" : "");
-    b.disabled = amt > maxAmt || (isChicken(st) && st.chicken.player_locked_tonight && amt !== 0);
+    b.disabled = amt > maxAmt;
     b.textContent = String(amt);
     b.setAttribute("aria-label", "Pledge " + amt);
     b.addEventListener("click", () => {
@@ -1819,17 +1797,8 @@ function renderReveal(st) {
   const crEl = $("challengeResult");
   const cr = rec.challenge_result;
   if (isChicken(st)) {
-    if (rec.lock) {
-      crEl.className = "challenge-result " + (rec.lock === "player" ? "won" : "lost");
-      crEl.textContent = rec.lock === "player"
-        ? "\uD83D\uDD25 You locked 0 \u00B7 The Warden paid " + rec.contributions.warden + " \uD83D\uDC8E"
-        : "\uD83D\uDD25 The Warden locked 0 \u00B7 you paid " + rec.contributions.you + " \uD83D\uDC8E";
-    } else {
-      crEl.className = "challenge-result hidden";
-    }
-  }
-  if (isChicken(st)) {
-    // Lock 0 line (if any) was set above.
+    crEl.className = "challenge-result hidden";
+    crEl.textContent = "";
   } else if (cr) {
     const tName = names[cr.target] || cr.target;
     const vs = challengeVs(cr);
@@ -2036,7 +2005,7 @@ function renderHowWon(st, hw, pa) {
 
 // ===== v25: Game Theory tab = one clean Pareto graph =====
 var PARETO_COLORS = { you: "#34d399", barnaby: "#a3e635", otto: "#38bdf8", witch: "#c084fc", grim: "#f87171",
-  golem: "#cbd5e1", piglin: "#fb923c", warden: "#2dd4bf" };
+  golem: "#cbd5e1", piglin: "#fb923c", mabel: "#f9a8d4", warden: "#2dd4bf" };
 function paretoNiceStep(range, target) {
   const raw = Math.max(1e-6, range / Math.max(1, target));
   const mag = Math.pow(10, Math.floor(Math.log10(raw)));
@@ -2529,6 +2498,51 @@ function paretoTakeaway(pa) {
   }
   return pos === "below" ? "You gave less than your fair share." : pos === "above" ? "You gave more than your fair share." : "You gave your fair share.";
 }
+function brinkChartSvg(gt, W) {
+  const c = gt.chicken;
+  if (!c) return;
+  const card = $("brinkChart");
+  if (!card) return;
+  const prices = c.prices || [3, 4, 5];
+  const nights = c.nights || [];
+  const H = 220, left = 30, right = 10, top = 24, bottom = 30;
+  const maxV = Math.max(6, ...prices, ...nights.map(n => Math.max(n.total, n.you + n.warden)));
+  const step = maxV > 12 ? 4 : 2;
+  const yMax = Math.ceil(maxV / step) * step;
+  const y = v => top + (H - top - bottom) * (1 - v / yMax);
+  const gw = (W - left - right) / prices.length;
+  const bw = Math.min(64, gw * .48);
+  let out = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Three-night Chicken stand-off: your pledges and The Warden against each night\'s price">';
+  for (let v = 0; v <= yMax; v += step) {
+    out += '<line x1="' + left + '" x2="' + (W-right) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#334155" stroke-width="1"/>' +
+      '<text x="' + (left-6) + '" y="' + (y(v)+4) + '" text-anchor="end" fill="#94a3b8" font-size="10">' + v + '</text>';
+  }
+  prices.forEach((price, i) => {
+    const n = nights[i];
+    const cx = left + gw * (i + .5), x = cx - bw/2;
+    if (n) {
+      if (n.you > 0) out += '<rect x="' + x + '" y="' + y(n.you) + '" width="' + bw + '" height="' + (y(0)-y(n.you)) + '" fill="#34d399"><title>You: ' + n.you + '</title></rect>';
+      if (n.warden > 0) out += '<rect x="' + x + '" y="' + y(n.you+n.warden) + '" width="' + bw + '" height="' + (y(n.you)-y(n.you+n.warden)) + '" fill="#a78bfa"><title>The Warden: ' + n.warden + '</title></rect>';
+      out += '<text x="' + (x+bw+5) + '" y="' + Math.max(12, (n.you+n.warden <= price ? y(price) : y(n.you+n.warden)) - 5) + '" fill="#e2e8f0" font-size="11" font-weight="800">' + n.total + '</text>';
+    }
+    out += '<line x1="' + (cx-gw*.38) + '" x2="' + (cx+gw*.38) + '" y1="' + y(price) + '" y2="' + y(price) + '" stroke="#fbbf24" stroke-width="2" stroke-dasharray="5 3"><title>Price: ' + price + '</title></line>';
+    out += '<text x="' + cx + '" y="' + (H-9) + '" text-anchor="middle" fill="#cbd5e1" font-size="11">Night ' + (i+1) + ' · ' + price + '</text>';
+  });
+  out += '</svg>';
+
+  const details = prices.map((price,i) => {
+    const n=nights[i];
+    if (!n) return '<div class="brink-night unplayed"><b>Night '+(i+1)+'</b><small>Not played</small></div>';
+    const tell = n.tell_honest == null ? "" : (n.tell_honest ? "Honest tell" : "False tell");
+    return '<div class="brink-night' + (n.lit ? "" : " crash") + '"><b>' + esc(chickenOutcomeLabel(n.outcome)) + '</b>' +
+      '<div style="color:#34d399">You ' + n.you + '</div><div style="color:#c4b5fd">Warden ' + n.warden + '</div>' +
+      (tell ? '<small title="' + esc(n.tell_line || "") + '">' + tell + '</small>' : '') + '</div>';
+  }).join("");
+  card.innerHTML = '<p class="hw-title">Three-night stand-off</p>' + out +
+    '<p class="pareto-legend"><span style="color:#34d399">■ You</span> &nbsp; <span style="color:#c4b5fd">■ The Warden</span> &nbsp; <span style="color:#fbbf24">- - Price</span></p>' +
+    '<div class="brink-nights">' + details + '</div>';
+}
+
 function renderPareto(st, gt) {
   if (!isChicken(st)) { renderHowWon(st, st.how_you_could_have_won, gt && gt.pareto); return; }
   const pane = $("goTheoryPane");
@@ -2537,11 +2551,13 @@ function renderPareto(st, gt) {
   pane.innerHTML =
     '<div class="pareto-card"><div id="paretoChart" class="pareto-chart"></div>' +
     '<p class="pareto-legend"><span><b class="pa-k-star">\u2605</b> Team optimum</span><span><b class="pa-k-fair"></b> Fair share</span><span><b class="pa-k-front"></b> Frontier</span><span>\uD83D\uDC80 Fallen</span></p>' +
-    '<p class="pareto-take">' + esc(paretoTakeaway(pa)) + '</p></div>';
+    '<p class="pareto-take">' + esc(paretoTakeaway(pa)) + '</p></div>' +
+    '<div class="pareto-card brink-chart" id="brinkChart"></div>';
   const chart = $("paretoChart");
   const W = Math.max(260, Math.floor(chart.clientWidth || pane.clientWidth || 320));
-  chart.innerHTML = paretoBuildSvg(pa, W);
+  chart.innerHTML = paretoCompareSvg(pa, W).svg;
   chart.dataset.w = String(W);
+  brinkChartSvg(gt, W);
 }
 
 function renderGoStats(st) {
@@ -2605,9 +2621,6 @@ function renderGameOver(st) {
       LAST_GO_CHALLENGE_KEY = goKey;
       setTimeout(() => lastCr.won ? AUDIO.sfxCaught() : AUDIO.sfxMissed(), 900);
     }
-  } else if (isChicken(st) && !go.survived && st.last_night && st.last_night.lock) {
-    goCr.className = "challenge-result lost";
-    goCr.textContent = st.last_night.lock === "player" ? "🔥 You locked 0" : "🔥 The Warden locked 0 · you paid " + st.last_night.contributions.you + " 💎";
   } else if (!go.survived && st.last_night && st.last_night.ai_challenge) {
     const ac = st.last_night.ai_challenge;
     const names = { you: (st.player && st.player.name) || "You" };
