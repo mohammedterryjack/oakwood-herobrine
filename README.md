@@ -13,11 +13,11 @@ An offline AI game of greed and trust. It runs entirely on a **Jetson Orin Nano 
 
 <p>
   <a href="https://github.com/mohammedterryjack/oakwood-herobrine/releases/download/v1.0.0-bakeoff/oakwood-herobrine-demo.mp4">
-    <img src="docs/demo.gif" alt="Highlight reel: title screen and premise, campfire Dusk with villager dialogue and the pledge trade-off, the instant night-end Reveal, Lv 7 Boss: The Brink with Lock 0, and the Game-Theory Pareto graph" width="800">
+    <img src="docs/demo.gif" alt="Highlight reel: title screen and premise, campfire Dusk with villager dialogue and the pledge trade-off, the instant night-end Reveal, the dark-Beacon warning, Lv 7 Boss: The Brink with Lock 0, and How you could have won" width="800">
   </a>
 </p>
 
-**[▶ Watch the 37 second highlight reel with sound (1280×720 MP4)](https://github.com/mohammedterryjack/oakwood-herobrine/releases/download/v1.0.0-bakeoff/oakwood-herobrine-demo.mp4)** · [Release v1.0.0-bakeoff](https://github.com/mohammedterryjack/oakwood-herobrine/releases/tag/v1.0.0-bakeoff) · [📝 Read the story on Medium](https://medium.com/@b.terryjack/a-game-of-bluffing-ai-villagers-6bfd9f7a0e31)
+**[▶ Watch the 66 second highlight reel with sound (1280×720 MP4)](https://github.com/mohammedterryjack/oakwood-herobrine/releases/download/v1.0.0-bakeoff/oakwood-herobrine-demo.mp4)** · [Release v1.0.0-bakeoff](https://github.com/mohammedterryjack/oakwood-herobrine/releases/tag/v1.0.0-bakeoff) · [📝 Read the story on Medium](https://medium.com/@b.terryjack/a-game-of-bluffing-ai-villagers-6bfd9f7a0e31)
 
 </div>
 
@@ -26,7 +26,7 @@ An offline AI game of greed and trust. It runs entirely on a **Jetson Orin Nano 
 ## The loop
 
 <p align="center">
-  <img src="docs/game-loop.svg" alt="One night: Dusk, where you secretly pledge any amount from 0 up to your wallet in Emeralds and may Challenge one villager; Midnight, where every 3 Emeralds lights 1 Beacon and a missed goal cracks a Ward; Dawn, survive the level or Ace it with 1st place and 0 casualties to unlock the next level" width="920">
+  <img src="docs/game-loop.svg" alt="One night: Dusk, where you secretly pledge any amount from 0 up to your wallet in Emeralds and may Challenge one villager; Midnight, where every 3 Emeralds lights 1 Beacon and a missed goal leaves a Beacon dark; Dawn, survive the level or Ace it with 1st place and 0 casualties to unlock the next level" width="920">
 </p>
 
 Here's the trap. A freeloader ends up richest. But if too many freeload, everyone fails.
@@ -36,13 +36,13 @@ Keep the lights on, and finish richest. Every 3 Emeralds lights one Beacon. Each
 ## Read the HUD
 
 <p align="center">
-  <img src="docs/hud-callout.png" alt="Annotated Lv 6 Dusk: Ward crystals, the campfire semicircle of villagers around the Beacon fire, 3-Emerald cluster fuel gauge, the AI council, the secret pledge, and the Challenge wager" width="920">
+  <img src="docs/hud-callout.png" alt="Annotated Lv 6 Dusk: the Beacons, the campfire semicircle of villagers around the Beacon fire, 3-Emerald cluster fuel gauge, the AI council, the secret pledge, and the Challenge wager" width="920">
 </p>
 
 ## Seven levels. Ace to climb.
 
 <p align="center">
-  <img src="docs/level-ladder.svg" alt="Level ladder from Lv 1 to Lv 7: Beacons go 2, 3, 3, 3, 4, 5, each Beacon wants 3 Emeralds, nights go 4, 4, 5, 6, 7, 8, and each level adds one villager from Barnaby and Otto up to The Warden; Lv 7 Boss: The Brink is a 1v1 Game of Chicken against The Warden with 1 Ward, 5 nights, 1 Beacon for 3 Emeralds, no Challenges, and a 1-use Lock 0" width="920">
+  <img src="docs/level-ladder.svg" alt="Level ladder from Lv 1 to Lv 7: Beacons go 2, 3, 3, 3, 4, 5, each Beacon wants 3 Emeralds, nights go 4, 4, 5, 6, 7, 8, and each level adds one villager from Barnaby and Otto up to The Warden; Lv 7 Boss: The Brink is a 1v1 Game of Chicken against The Warden with 1 Beacon for 3 Emeralds, 5 nights, no Challenges, and a 1-use Lock 0" width="920">
 </p>
 
 **Lv 7 · Boss: The Brink.** The ultimate freeloader face-off.
@@ -65,19 +65,19 @@ Pick **Steve** or **Alex**. Only Lv 1 starts open. Each level adds a villager. T
 
 | Challenge won: 3 vs 0, +3 Emeralds | Instant night-end Reveal |
 |---|---|
-| ![Midnight Reveal showing Challenge WON vs Barnaby 3 vs 0 plus 3 Emeralds, with Otto speaking beside the campfire](docs/screenshots/5_challenge_won.png) | ![Instant night-end Reveal with Beacon Held, each player's pledge shown at once, and no villager reaction bubble](docs/screenshots/6_reveal.png) |
+| ![Midnight Reveal showing Challenge WON vs Barnaby 3 vs 1 plus 2 Emeralds, with Otto speaking beside the campfire](docs/screenshots/5_challenge_won.png) | ![Instant night-end Reveal with Beacon Held, each player's pledge shown at once, and no villager reaction bubble](docs/screenshots/6_reveal.png) |
 
-| Ward-1 massacre: Beacons shattered | Next Dusk: fallen villagers marked with skulls |
+| Dark Beacons: villagers taken by Herobrine | Next Dusk: fallen villagers marked with skulls |
 |---|---|
-| ![Ward Cracked reveal with shattered Beacons, broken fuel clusters, and Vesper, Bouldor and The Warden taken by Herobrine](docs/screenshots/7_massacre.png) | ![Dusk after the massacre, with Vesper, Bouldor and The Warden greyed out and marked with skulls on the campfire semicircle, and two shattered Beacon clusters](docs/screenshots/8_fallen_dusk.png) |
+| ![Dark Beacon reveal with unlit Beacons and villagers taken by Herobrine](docs/screenshots/7_massacre.png) | ![Dusk after the massacre, with Vesper, Bouldor and The Warden greyed out and marked with skulls on the campfire semicircle, and two shattered Beacon clusters](docs/screenshots/8_fallen_dusk.png) |
 
-| Ace: Lv 1 Aced, Lv 2 unlocked | Both Wards gone: Herobrine wins |
+| Ace: Lv 1 Aced, Lv 2 unlocked | Every villager fallen: Herobrine wins |
 |---|---|
-| ![Game Over summary on Lv 1 showing Level 1 Aced, Lv 2 Unlocked, the Summary and Game Theory tabs, and the Next Lv 2 button](docs/screenshots/9_ace_victory.png) | ![Herobrine Wins banner after both Beacon Wards crack](docs/screenshots/10_herobrine_defeat.png) |
+| ![Game Over summary on Lv 1 showing Level 1 Aced, Lv 2 Unlocked, the Summary and Game Theory tabs, and the Next Lv 2 button](docs/screenshots/9_ace_victory.png) | ![Herobrine Wins banner after the Beacons go dark and every villager falls](docs/screenshots/10_herobrine_defeat.png) |
 
-| 1-on-1 Duel Lock: Barnaby challenged you | Game-Theory Analysis: Pareto graph |
+| 1-on-1 Duel Lock: Barnaby challenged you | How you could have won |
 |---|---|
-| ![Lv 4 Midnight Reveal with a 1-on-1 Duel Lock: Barnaby challenged you and you held, 4 vs 3, plus 3 Emeralds](docs/screenshots/13_duel_lock.png) | ![Game Over Game-Theory Analysis tab with the Pareto graph: Emeralds given vs Emeralds kept for You, Barnaby and Otto, the fair-share line, and the ★ Pareto Optimal point](docs/screenshots/12_game_theory.png) |
+| ![Lv 4 Midnight Reveal with a 1-on-1 Duel Lock: Barnaby challenged you and you held, 4 vs 3, plus 3 Emeralds](docs/screenshots/13_duel_lock.png) | ![Game Over Game Theory tab, How you could have won: your finish against the best-for-you and best-for-village lines, with the night-by-night pledges that would have finished 1st](docs/screenshots/12_game_theory.png) |
 
 | Lv 7 · Boss: The Brink: 1v1 face-off and Dusk tell | Lv 7: 🔥 Lock 0 committed |
 |---|---|
@@ -92,7 +92,7 @@ Pick **Steve** or **Alex**. Only Lv 1 starts open. Each level adds a villager. T
 | ![Lv 7 Game-Theory Analysis tab with the Chicken Pareto graph: Emeralds given vs Emeralds kept for You and The Warden, the fair-share line, and the ★ Pareto Optimal point](docs/screenshots/18_lv7_theory.png) | ![Phone view at 390px: Lv 7 Boss The Brink 1v1 face-off against The Warden, his Dusk tell, and the Lock 0 button](docs/screenshots/19_phone_lv7.png) |
 
 <p align="center">
-  <img src="docs/screenshots/11_phone_dusk.png" alt="Phone view at 390px: Lv 1 Dusk with the campfire semicircle, Ward crystals, two Beacons, the 3-Emerald fuel clusters, villager cards and the pledge picker" width="280">
+  <img src="docs/screenshots/11_phone_dusk.png" alt="Phone view at 390px: Lv 1 Dusk with the campfire semicircle, two Beacons, the 3-Emerald fuel clusters, villager cards and the pledge picker" width="280">
 </p>
 
 <p align="center"><sub>Phone, 390px wide. Same game, stacked for a thumb.</sub></p>

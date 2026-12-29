@@ -1733,9 +1733,9 @@ function renderReveal(st) {
   const banner = $("revealBanner");
   banner.className = "reveal-banner " + (rec.passed ? "pass" : "fail");
   const revealKey = st.seed + ":" + st.level + ":" + rec.night;
+  const lost = !!rec.lost_after || !!st.lost;
   if (revealKey !== LAST_REVEAL_KEY) {
     LAST_REVEAL_KEY = revealKey;
-    const lost = !!rec.lost_after || !!st.lost;
     if (rec.passed) AUDIO.stingHeld();
     else if (!lost) {
       AUDIO.stingCrack();
