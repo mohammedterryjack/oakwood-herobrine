@@ -13,11 +13,11 @@ An offline AI game of greed and trust. It runs entirely on a **Jetson Orin Nano 
 
 <p>
   <a href="https://github.com/mohammedterryjack/oakwood-herobrine/releases/download/v1.0.0-bakeoff/oakwood-herobrine-demo.mp4">
-    <img src="docs/demo.gif" alt="Highlight reel: title screen and premise, campfire Dusk with villager dialogue and the pledge trade-off, the instant night-end Reveal, the dark-Beacon warning, Lv 7 Boss: The Brink, and How you could have won (recorded before v31)" width="800">
+    <img src="docs/demo.gif" alt="Highlight reel: title screen and premise, campfire Dusk with villager dialogue and the pledge trade-off, the instant night-end Reveal, the dark-Beacon warning, Lv 7 Boss: The Brink, and the lives-on-your-hands Pareto graph" width="800">
   </a>
 </p>
 
-**[▶ Watch the 66 second highlight reel with sound (1280×720 MP4, recorded before v31)](https://github.com/mohammedterryjack/oakwood-herobrine/releases/download/v1.0.0-bakeoff/oakwood-herobrine-demo.mp4)** · [Release v1.0.0-bakeoff](https://github.com/mohammedterryjack/oakwood-herobrine/releases/tag/v1.0.0-bakeoff) · [📝 Read the story on Medium](https://medium.com/@b.terryjack/a-game-of-bluffing-ai-villagers-6bfd9f7a0e31)
+**[▶ Watch the 62 second highlight reel with sound (1280×720 MP4)](https://github.com/mohammedterryjack/oakwood-herobrine/releases/download/v1.0.0-bakeoff/oakwood-herobrine-demo.mp4)** · [Release v1.0.0-bakeoff](https://github.com/mohammedterryjack/oakwood-herobrine/releases/tag/v1.0.0-bakeoff) · [📝 Read the story on Medium](https://medium.com/@b.terryjack/a-game-of-bluffing-ai-villagers-6bfd9f7a0e31)
 
 </div>
 
@@ -71,7 +71,7 @@ Pick **Steve** or **Alex**. Only Lv 1 starts open. Each level adds a villager. T
 
 | Dark Beacons: villagers taken by Herobrine | Next Dusk: fallen villagers marked with skulls |
 |---|---|
-| ![Dark Beacon reveal with unlit Beacons and villagers taken by Herobrine](docs/screenshots/7_massacre.png) | ![Dusk after the massacre, with Vesper, Bouldor and The Warden greyed out and marked with skulls on the campfire semicircle, and two shattered Beacon clusters](docs/screenshots/8_fallen_dusk.png) |
+| ![Dark Beacon reveal with unlit Beacons and villagers taken by Herobrine](docs/screenshots/7_massacre.png) | ![Dusk after the massacre, with Vesper and Bouldor greyed out and marked with skulls on the campfire semicircle, and Mabel the Shepherd still at the council](docs/screenshots/8_fallen_dusk.png) |
 
 | Ace: Lv 1 Aced, Lv 2 unlocked | Every villager fallen: Herobrine wins |
 |---|---|
