@@ -2376,12 +2376,8 @@ class TestV22JetsonLLMSpeedups(unittest.TestCase):
         self.assertEqual(args[args.index("-fa") + 1], "on")
         self.assertEqual(args[args.index("-ctk") + 1], "q8_0")
         self.assertEqual(args[args.index("-ctv") + 1], "q8_0")
-        self.assertIn("-md", args)
-        self.assertEqual(args[args.index("-ngld") + 1], "99")
-        self.assertEqual(args[args.index("--spec-draft-n-max") + 1], "3")
-        self.assertEqual(args[args.index("--spec-type") + 1], "draft-simple")
-        self.assertEqual(args[args.index("--spec-draft-p-min") + 1], "0.6")
-        self.assertNotIn("--draft-max", args)
+        for flag in ("-md", "-ngld", "--spec-type", "--spec-draft-n-max", "--spec-draft-p-min", "--draft-max"):
+            self.assertNotIn(flag, args)
 
     def test_entrypoint_skips_missing_draft_model(self):
         args = TestV22JetsonLLMSpeedups()._entrypoint_args({"LLAMA_FLASH_ATTN": "1", "DRAFT_MODEL_PATH": "/nonexistent/draft.gguf"}).split()
@@ -2395,10 +2391,9 @@ class TestV22JetsonLLMSpeedups(unittest.TestCase):
         df = (ROOT / "Dockerfile.jetson").read_text(encoding="utf-8")
         self.assertIn(
             '"https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/resolve/main/qwen2.5-3b-instruct-q4_k_m.gguf"', df)
-        self.assertIn(
-            '"https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf"', df)
+        self.assertNotIn("qwen2.5-0.5b-instruct", df)
         self.assertIn("MODEL_PATH=/app/models/llm/qwen2.5-3b-instruct-q4_k_m.gguf", df)
-        self.assertIn("DRAFT_MODEL_PATH=/app/models/llm/qwen2.5-0.5b-instruct-q4_k_m.gguf", df)
+        self.assertNotIn("DRAFT_MODEL_PATH", df)
         self.assertNotIn("qwen2.5-1.5b-instruct-q4_k_m.gguf", df)
         self.assertNotIn("LLM_MODEL_PATH=", df)
         env = {}
@@ -2407,8 +2402,7 @@ class TestV22JetsonLLMSpeedups(unittest.TestCase):
             if line.startswith("ENV "):
                 env.update(re.findall(r"(\w+)=(\S+)", line))
         for key, value in {"LLAMA_NGL": "99", "LLAMA_THREADS": "4", "LLM_CTX": "2048",
-                           "LLAMA_FLASH_ATTN": "1", "LLAMA_KV_Q8": "1", "LLAMA_NGLD": "99",
-                           "LLAMA_DRAFT_MAX": "3"}.items():
+                           "LLAMA_FLASH_ATTN": "1", "LLAMA_KV_Q8": "1"}.items():
             self.assertEqual(env.get(key), value)
         env.pop("PATH", None)  # build-stage PATH
         # The draft model lives at /app/... inside the image; point it at a real temp file here.
@@ -2419,11 +2413,10 @@ class TestV22JetsonLLMSpeedups(unittest.TestCase):
                     os.environ.pop(key, None)
                 args = self._entrypoint_args(env).split()
         self.assertEqual(args[args.index("-m") + 1], "/app/models/llm/qwen2.5-3b-instruct-q4_k_m.gguf")
-        for flag, value in (("-c", "2048"), ("-ngl", "99"), ("-fa", "on"), ("-ctk", "q8_0"), ("-ctv", "q8_0"),
-                            ("-ngld", "99"), ("--spec-draft-n-max", "3")):
+        for flag, value in (("-c", "2048"), ("-ngl", "99"), ("-fa", "on"), ("-ctk", "q8_0"), ("-ctv", "q8_0")):
             self.assertEqual(args[args.index(flag) + 1], value)
-        self.assertIn("-md", args)
-        self.assertNotIn("--draft-max", args)
+        for flag in ("-md", "-ngld", "--spec-type", "--spec-draft-n-max", "--draft-max"):
+            self.assertNotIn(flag, args)
 
     def test_lv7_cosmetics(self):
         html = (ROOT / "app" / "static" / "index.html").read_text(encoding="utf-8")
@@ -2755,53 +2748,6 @@ class TestCompactDuskAndSpec(unittest.TestCase):
         self.assertNotIn("response_format", sent[0])
         self.assertEqual(src, "llm")
 
-    def test_spec_env_override_and_fallback(self):
-        import os, subprocess, tempfile, time
-        with tempfile.TemporaryDirectory() as d:
-            fake = Path(d) / "llama-server"
-            fake.write_text(
-                "#!/bin/sh\n"
-                "printf '%s\\n' \"$*\" >> \"" + d + "/args.txt\"\n"
-                "case \" $* \" in *--spec-type*) exit 2;; esac\n"
-                "sleep 2\n"
-            )
-            fake.chmod(0o755)
-            draft = Path(d) / "draft.gguf"
-            draft.write_bytes(b"x")
-            env = dict(os.environ)
-            env["PATH"] = d + os.pathsep + env.get("PATH", "")
-            env["START_LLAMA"] = "1"
-            env["LLAMA_URL"] = "http://127.0.0.1:18093"
-            env["DRAFT_MODEL_PATH"] = str(draft)
-            env["LLAMA_SPEC_TYPE"] = "draft-simple"
-            env["LLAMA_DRAFT_MAX"] = "2"
-            env["LLAMA_DRAFT_PMIN"] = "0.5"
-            env["LLAMA_SPEC_HEALTH_WAIT"] = "5"
-            stub = Path(d) / "server.py"
-            stub.write_text("import time\ntime.sleep(8)\n")
-            env["APP_SERVER"] = str(stub)
-            proc = subprocess.Popen(["sh", str(ROOT / "scripts" / "entrypoint.sh")], env=env,
-                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-            out = Path(d) / "args.txt"
-            for _ in range(80):
-                if out.exists() and len(out.read_text().splitlines()) >= 2:
-                    break
-                time.sleep(0.1)
-            proc.terminate()
-            try:
-                proc.wait(timeout=5)
-            except Exception:
-                proc.kill()
-            lines = out.read_text().splitlines() if out.exists() else []
-        self.assertGreaterEqual(len(lines), 2, lines)
-        first = lines[0].split()
-        self.assertEqual(first[first.index("--spec-draft-n-max") + 1], "2")
-        self.assertEqual(first[first.index("--spec-draft-p-min") + 1], "0.5")
-        second = lines[1].split()
-        self.assertNotIn("--spec-type", second)
-        self.assertNotIn("-md", second)
-
-
     def test_app_starts_before_llama_is_healthy(self):
         import os, subprocess, tempfile, time
         with tempfile.TemporaryDirectory() as d:
@@ -2855,19 +2801,3 @@ class TestCompactDuskAndSpec(unittest.TestCase):
         self.assertEqual(args[args.index("-ub") + 1], "256")
         self.assertEqual(args[args.index("-t") + 1], "6")
         self.assertEqual(args[args.index("-np") + 1], "2")
-
-    def test_ngram_simple_does_not_load_draft_model(self):
-        import tempfile
-        with tempfile.NamedTemporaryFile(suffix=".gguf") as draft:
-            args = TestV22JetsonLLMSpeedups()._entrypoint_args({
-                "DRAFT_MODEL_PATH": draft.name,
-                "LLAMA_SPEC_TYPE": "ngram-simple",
-                "APP_SERVER": "/bin/true",
-            }).split()
-        self.assertEqual(args[args.index("--spec-type") + 1], "ngram-simple")
-        self.assertNotIn("-md", args)
-
-    def test_default_jetson_draft_max_is_3(self):
-        df = (ROOT / "Dockerfile.jetson").read_text(encoding="utf-8")
-        self.assertIn("LLAMA_DRAFT_MAX=3", df)
-        self.assertNotIn("LLAMA_DRAFT_MAX=6", df)

@@ -8,7 +8,6 @@
 #   * llama.cpp b13584 built with GGML_CUDA=ON, CMAKE_CUDA_ARCHITECTURES=87
 #   * Qwen2.5-3B-Instruct Q4_K_M baked in, all layers offloaded to the GPU (-ngl 99)
 #   * v22: Flash Attention (-fa on), q8_0 KV cache, 2048-token context, and
-#     Qwen2.5-0.5B-Instruct draft model speculative decoding (-md ... --spec-draft-n-max 3)
 #
 #   docker build -f Dockerfile.jetson -t ghcr.io/mohammedterryjack/oakwood-herobrine:jetson .
 #   docker run -d --name oakwood-herobrine --runtime nvidia \
@@ -51,9 +50,6 @@ ENV PYTHONUNBUFFERED=1 \
     LLM_CTX=2048 \
     LLAMA_FLASH_ATTN=1 \
     LLAMA_KV_Q8=1 \
-    DRAFT_MODEL_PATH=/app/models/llm/qwen2.5-0.5b-instruct-q4_k_m.gguf \
-    LLAMA_NGLD=99 \
-    LLAMA_DRAFT_MAX=3 \
     LLAMA_THREADS=4 \
     PORT=8091 \
     LD_LIBRARY_PATH=/opt/llama:/usr/local/cuda/lib64
@@ -79,11 +75,6 @@ WORKDIR /app
 RUN mkdir -p /app/models/llm \
  && wget -qO /app/models/llm/qwen2.5-3b-instruct-q4_k_m.gguf \
     "https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/resolve/main/qwen2.5-3b-instruct-q4_k_m.gguf"
-# v22: Qwen2.5-0.5B-Instruct Q4_K_M draft model (~491 MB) for speculative decoding
-RUN wget -qO /app/models/llm/qwen2.5-0.5b-instruct-q4_k_m.gguf \
-    "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf" \
- && test -s /app/models/llm/qwen2.5-0.5b-instruct-q4_k_m.gguf
-
 COPY app /app/app
 COPY scripts/entrypoint.sh /app/scripts/entrypoint.sh
 RUN chmod +x /app/scripts/entrypoint.sh
