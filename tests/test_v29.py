@@ -54,6 +54,22 @@ class TestHowYouCouldHaveWon(unittest.TestCase):
                 self.assertIn("instead of", res["best"]["summary"])
                 self.assertTrue(any(n.get("costly") for n in res["best"]["nights"]))
 
+    def test_pareto_crowns_the_leaderboard_winner(self):
+        for level in range(1, 7):
+            g = finish(G.BeaconGame(seed=3, level=level), amount=1)
+            pa = g.state()["game_theory_stats"]["pareto"]
+            self.assertEqual(pa["first_place"], g.leaderboard()[0]["id"])
+            self.assertEqual({p["id"] for p in pa["points"]}, set(g.all_players))
+        g = finish(G.BeaconGame(seed=4, level=7), amount=1)
+        self.assertEqual(g.state()["game_theory_stats"]["pareto"]["mode"], "chicken")
+
+    def test_ui_restores_all_players_above_compact_counterfactual(self):
+        body = HTML.split("function renderHowWon(", 1)[1].split("function ", 1)[0]
+        self.assertLess(body.index('id="paretoChart"'), body.index("How you could have won"))
+        self.assertIn("paretoCompareSvg(pa, W, hw)", body)
+        self.assertIn("howWonStrip(best)", body)
+        self.assertNotIn("howWonSvg", HTML)
+
     def test_replay_uses_rules_not_llm(self):
         g = finish(G.BeaconGame(seed=9, level=2))
         with mock.patch.object(llm, "generate_dusk", side_effect=AssertionError("LLM used")):
@@ -71,8 +87,8 @@ class TestHowYouCouldHaveWon(unittest.TestCase):
         self.assertIsNone(analysis.analyse(g))
 
     def test_ui_has_new_analysis_and_team_optimum_label(self):
-        for needle in ("How you could have won", "Best for village", "Best for you", "You (best)",
-                       "Villagers alive", "hw-crown", "hw-strip", "Team optimum"):
+        for needle in ("How you could have won", "paretoCompareSvg", "pa-compare", "pa-drop",
+                       "pa-crown", "hw-strip", "Team optimum"):
             self.assertIn(needle, HTML)
         self.assertNotIn("\u2605 Optimal", HTML)
 

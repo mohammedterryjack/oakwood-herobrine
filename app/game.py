@@ -1334,7 +1334,7 @@ Lv 7 keeps its single Beacon: unlit means both crash, no warning.
                 front.append(a["id"])
         order = {p["id"]: p for p in pts}
         front.sort(key=lambda pid: (order[pid]["given"], order[pid]["kept"]))
-        return {
+        result = {
             "mode": "chicken" if self.chicken else "public_goods",
             "points": pts,
             "frontier": front,
@@ -1348,6 +1348,10 @@ Lv 7 keeps its single Beacon: unlit means both crash, no warning.
             "income_earned": NIGHTLY_INCOME * income_nights,
             "fair_bonus_total": fair_bonus,
         }
+        if not self.chicken:
+            board = self.leaderboard()
+            result["first_place"] = board[0]["id"] if board else None
+        return result
 
 
     # ------------------------------------------------------------------

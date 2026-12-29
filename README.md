@@ -75,9 +75,9 @@ Pick **Steve** or **Alex**. Only Lv 1 starts open. Each level adds a villager. T
 |---|---|
 | ![Game Over summary on Lv 1 showing Level 1 Aced, Lv 2 Unlocked, the Summary and Game Theory tabs, and the Next Lv 2 button](docs/screenshots/9_ace_victory.png) | ![Herobrine Wins banner after the Beacons go dark and every villager falls](docs/screenshots/10_herobrine_defeat.png) |
 
-| 1-on-1 Duel Lock: Barnaby challenged you | How you could have won |
+| 1-on-1 Duel Lock: Barnaby challenged you | Everyone against the optimal frontier |
 |---|---|
-| ![Lv 4 Midnight Reveal with a 1-on-1 Duel Lock: Barnaby challenged you and you held, 4 vs 3, plus 3 Emeralds](docs/screenshots/13_duel_lock.png) | ![Game Over Game Theory tab, How you could have won: your finish against the best-for-you and best-for-village lines, with the night-by-night pledges that would have finished 1st](docs/screenshots/12_game_theory.png) |
+| ![Lv 4 Midnight Reveal with a 1-on-1 Duel Lock: Barnaby challenged you and you held, 4 vs 3, plus 3 Emeralds](docs/screenshots/13_duel_lock.png) | ![Game Over Game Theory tab: every player's Emeralds given against Emeralds kept, with the optimal frontier, dotted gaps to it, the Fair share line and Team optimum; below, How you could have won with night-by-night pledges](docs/screenshots/12_game_theory.png) |
 
 | Lv 7 · Boss: The Brink: 1v1 face-off and Dusk tell | Lv 7: 🔥 Lock 0 committed |
 |---|---|
@@ -145,7 +145,7 @@ These runs use the built-in villagers, not live LLM bids. Smart play means Chall
 
 </details>
 
-**How you could have won (v29, Lv 1–6).** Game over? Open Game Theory. The game replays your seed with the rule-based villagers, so copycats still follow, and tries about 1,200 other ways you could have pledged. You see every outcome as a faint dot, the frontier from "Best for village" to "Best for you", and your avatar where you really finished. 👑 marks where you would have come 1st. One line tells you what to give instead. Lv 7 keeps its Chicken graph.
+**How you could have won (v29, Lv 1–6).** Game over? Open Game Theory. The game replays your seed with the rule-based villagers, so copycats still follow, and tries about 1,200 other ways you could have pledged. The Pareto graph shows every player against the optimal frontier, with dotted lines marking the gap to it. 👑 marks whoever finished 1st. One line tells you what to give instead. Lv 7 keeps its Chicken graph.
 
 ## How it fits together
 
@@ -232,6 +232,8 @@ python3 -m unittest discover -s tests -p 'test_*.py' -v
 MIT. See [LICENSE](LICENSE).
 
 ## Changelog
+
+- **v31** — **See where everyone finished.** On Lv 1–6, the Game Theory tab opens again with every player on one Pareto graph: Emeralds Given against Emeralds Kept. A clear frontier joins the players nobody beat on both counts, and faint dotted lines show how far everyone else is from it. 👑 goes to 1st place, 💀 marks the fallen, and the Fair share line and ★ Team optimum are back too. Below it, a compact "How you could have won" still gives you the better pledge line, night by night. Lv 7 keeps its Chicken graph. The same version carries the "...you Lazy Git!" tagline onto the title screen.
 
 - **v29** — **Wait for the villagers. Then see how you could have won.** Submit stays locked, with a quiet "Villagers speaking…", until every villager has finished talking. Mash buttons? The server says no (409) while a Dusk is still being written, so the LLM never gets a pile of requests. After Game Over on Lv 1–6, the Game Theory tab replays your seed and tries about 1,200 other pledge lines in the background. Faint dots for every outcome. A frontier from "Best for village" to "Best for you". Your avatar where you finished. 👑 where you would have come 1st. A ghost "You (best)", one line telling you what to give instead, and a night strip with the costliest night marked. Lv 7 keeps its Chicken graph, and its ★ now reads "★ Team optimum". `/debug` shows how long the replay took.
 
