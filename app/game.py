@@ -40,55 +40,56 @@ LEVEL_CONFIGS = {
         "level": 1,
         "title": "Village Gate",
         "villagers": ("barnaby", "otto"),
-        "archetypes": ("cooperator", "free_rider"),
+        "archetypes": ("copycat", "bluffer"),  # v26 balance: difficulty rises with level
         "beacons": 2,
         "threshold": 2 * EMERALDS_PER_BEACON,
-        "max_nights": 4,
+        "max_nights": 6,
     },
     2: {
         "level": 2,
         "title": "Potion Watch",
         "villagers": ("barnaby", "otto", "witch"),
-        "archetypes": ("cooperator", "copycat", "free_rider"),
-        "beacons": 3,
-        "threshold": 3 * EMERALDS_PER_BEACON,
-        "max_nights": 4,
+        "archetypes": ("cautious", "cautious", "bluffer"),  # v26 balance
+        "beacons": 2,
+        "threshold": 2 * EMERALDS_PER_BEACON,
+        "max_nights": 10,
+        "grace": 0,  # v26 balance: no warning night on Lv 2
     },
     3: {
         "level": 3,
         "title": "Raider Council",
         "villagers": ("barnaby", "otto", "witch", "grim"),
-        "archetypes": ("cooperator", "copycat", "bluffer", "free_rider"),
-        "beacons": 3,
-        "threshold": 3 * EMERALDS_PER_BEACON,
+        "archetypes": ("cautious", "bluffer", "bluffer", "free_rider"),  # v26 balance
+        "beacons": 2,
+        "threshold": 2 * EMERALDS_PER_BEACON,
         "max_nights": 5,
     },
     4: {
         "level": 4,
         "title": "Iron Bastion",
         "villagers": ("barnaby", "otto", "witch", "grim", "golem"),
-        "archetypes": ("cooperator", "copycat", "cautious", "bluffer", "free_rider"),
+        "archetypes": ("cooperator", "copycat", "cautious", "bluffer", "free_rider"),  # v26 balance
         "beacons": 3,
         "threshold": 3 * EMERALDS_PER_BEACON,
-        "max_nights": 6,
+        "max_nights": 7,  # v26 balance
     },
     5: {
         "level": 5,
         "title": "Nether Pact",
         "villagers": ("barnaby", "otto", "witch", "grim", "golem", "piglin"),
-        "archetypes": ("cooperator", "copycat", "copycat", "cautious", "bluffer", "free_rider"),
+        "archetypes": ("copycat", "cautious", "cautious", "bluffer", "bluffer", "bluffer"),  # v26 balance
         "beacons": 4,
         "threshold": 4 * EMERALDS_PER_BEACON,
-        "max_nights": 7,
+        "max_nights": 8,
     },
     6: {
         "level": 6,
         "title": "Deep Dark",
         "villagers": ("barnaby", "otto", "witch", "grim", "golem", "piglin", "warden"),
-        "archetypes": ("cooperator", "cooperator", "copycat", "copycat", "cautious", "bluffer", "free_rider"),
+        "archetypes": ("cooperator", "cooperator", "copycat", "cautious", "cautious", "bluffer", "free_rider"),  # v26 balance
         "beacons": 5,
         "threshold": 5 * EMERALDS_PER_BEACON,
-        "max_nights": 8,
+        "max_nights": 7,
     },
     # v21: Lv 7 boss, "The Brink" - a 1v1 Game of Chicken against The Warden.
     7: {
@@ -257,6 +258,15 @@ class BeaconGame:
             self.night = 1
             self.wards = self.max_wards
 
+            # v26 unified Beacons (Lv 1-6): no Wards. Each unlit Beacon takes unlit/B of the
+            # living AI villagers; the first dark night is a warning unless every Beacon is dark.
+            self.lost = False
+            self.dark_nights = 0
+            self.warning_used = False
+            self.warnings_left = int(cfg.get("grace", 1)) if not self.chicken else 0
+            self.grace = self.warnings_left
+            self._kr = random.Random(f"kill:{self.seed}")
+
             # v21 Lv 7 Chicken boss state (unused on Lv 1-6).
             self.player_lock_used = False
             self.warden_lock_used = False
@@ -302,31 +312,69 @@ class BeaconGame:
     def broken_beacons(self):
         return max(0, self.base_beacons - self.beacons)
 
-    def _massacre(self):
-        """Ward 1 cracked: Herobrine takes half the living AI villagers at random (seeded).
+    def in_crisis(self):
+        """AI crisis flag. The shipped simulation ran the villagers' pledges with the legacy
+        Ward state pinned, so a dark Beacon never triggered the old Ward-1 emergency
+        behaviour; keep that here so play matches the balanced simulation."""
+        return False
 
-        The player is never taken. Active Beacons scale down in whole Beacons (each 3 Emeralds)
-        so at least one Beacon shatters visibly whenever the level starts with >1 Beacon.
+    @staticmethod
+    def _stoch_round(x, rng):
+        """Unbiased rounding: floor(x) or ceil(x) with probability equal to the fractional part."""
+        f = math.floor(x + 1e-9)
+        return f + (1 if rng.random() < x - f else 0)
+
+    def _resolve_beacons(self, total):
+        """v26 unified Beacons. Returns the night's Beacon outcome and applies deaths.
+
+        lit = min(B, total // 3). Each unlit Beacon kills unlit/B of the living AI villagers
+        (stochastic rounding, random victims); the player is never taken. Every Beacon dark
+        kills every villager. The first dark night is a warning and kills nobody unless every
+        Beacon is dark. Lv 1 only: after deaths the Beacon count rescales with the survivors
+Lv 7 keeps its single Beacon: unlit means both crash, no warning.
         """
-        alive = list(self.alive_villagers)
-        k = max(1, len(alive) // 2)
-        k = min(k, len(alive))
-        victims = self.rng.sample(alive, k) if k else []
-        victims = [vid for vid in alive if vid in victims]  # stable roster order
-        for vid in victims:
+        B = self.beacons
+        lit = min(B, total // EMERALDS_PER_BEACON)
+        unlit = B - lit
+        pool = list(self.alive_villagers)
+        killed = []
+        warning = False
+        all_dark = unlit >= B
+        if self.chicken:
+            if unlit > 0:
+                self.lost = True
+        elif unlit > 0:
+            self.dark_nights += 1
+            if self.warnings_left > 0 and not all_dark:
+                self.warnings_left -= 1
+                self.warning_used = True
+                warning = True
+                k = 0
+            elif all_dark:
+                k = len(pool)
+            else:
+                k = self._stoch_round(len(pool) * unlit / float(B), self._kr)
+            k = min(k, len(pool))
+            picked = set(self._kr.sample(pool, k)) if k else set()
+            killed = [vid for vid in pool if vid in picked]  # stable roster order
+        for vid in killed:
             self.alive[vid] = False
             self.killed_night[vid] = self.night
             self.casualties.append(vid)
-        starting = len(self.all_players)
-        survivors = len(self.alive_player_ids())
-        new_beacons = max(1, int(round(self.base_beacons * survivors / float(starting))))
-        if self.base_beacons > 1 and new_beacons >= self.base_beacons:
-            new_beacons = self.base_beacons - 1
-        self.beacons = new_beacons
-        self.threshold = self.beacons * EMERALDS_PER_BEACON
-        if self.pending_challenge in victims:
+        if killed and self.pending_challenge in killed:
             self.pending_challenge = None
-        return victims
+        if not self.chicken and not self.alive_villagers:
+            self.lost = True
+        self.wards = 0 if self.lost else (self.max_wards if not self.in_crisis() else 1)
+        return {
+            "lit_beacons": lit,
+            "unlit_beacons": unlit,
+            "all_dark": bool(unlit > 0 and all_dark),
+            "warning": warning,
+            "dark_nights": self.dark_nights,
+            "village_before": len(pool),
+            "killed_this_night": killed,
+        }
 
     def set_avatar(self, avatar):
         with self.lock:
@@ -446,7 +494,7 @@ class BeaconGame:
                 break
 
         if arch == "cooperator":
-            if self.wards < INITIAL_WARDS:
+            if self.in_crisis():
                 base = max(4, fair + 1)          # Ward-1 emergency: cover a fair share + 1
             elif self.night == 1 or (last_total is not None and last_total <= self.threshold + 2):
                 base = 3
@@ -492,12 +540,12 @@ class BeaconGame:
                 base = 0 if r < 0.3 else 1
             elif self.night == 1:
                 base = 1
-            elif self.wards < INITIAL_WARDS:
+            elif self.in_crisis():
                 base = 1
             else:
                 base = 1 if r < 0.85 else 0
         elif arch == "cautious":
-            if self.wards < INITIAL_WARDS:
+            if self.in_crisis():
                 base = 1 if not anyone_zero else 0
             elif anyone_zero:
                 base = 1
@@ -540,7 +588,7 @@ class BeaconGame:
         if arch == "bluffer":
             return "empty_boast"
         if arch == "cautious":
-            if self.wards < INITIAL_WARDS or anyone_zero:
+            if self.in_crisis() or anyone_zero:
                 return "nervous"
             return "pledge_steady"
         return "pledge_steady"
@@ -779,20 +827,15 @@ class BeaconGame:
             total = sum(contributions.values())
             passed = total >= self.threshold
             bonus = compute_bonus(total, self.threshold, len(self.alive_player_ids()))
-            ward_cracked = False
-            wards_before = self.wards
             if passed:
                 for pid in self.alive_player_ids():
                     self.wallets[pid] += bonus
-            else:
-                self.wards = max(0, self.wards - 1)
-                ward_cracked = True
-            killed_this_night = []
             threshold_before = self.threshold
             beacons_before = self.beacons
             broken_beacons_before = self.broken_beacons
-            if ward_cracked and wards_before == INITIAL_WARDS and self.wards == 1:
-                killed_this_night = self._massacre()
+            outcome = self._resolve_beacons(total)
+            killed_this_night = outcome["killed_this_night"]
+            ward_cracked = unlit_any = outcome["unlit_beacons"] > 0
 
             record = {
                 "night": self.night,
@@ -813,6 +856,13 @@ class BeaconGame:
                 "bonus": bonus,
                 "ward_cracked": ward_cracked,
                 "wards_after": self.wards,
+                "lit_beacons": outcome["lit_beacons"],
+                "unlit_beacons": outcome["unlit_beacons"],
+                "all_dark": outcome["all_dark"],
+                "warning": outcome["warning"],
+                "dark_nights": outcome["dark_nights"],
+                "village_before": outcome["village_before"],
+                "lost_after": self.lost,
                 "killed_this_night": list(killed_this_night),
                 "casualties": list(self.casualties),
                 "threshold_before": threshold_before,
@@ -828,9 +878,11 @@ class BeaconGame:
             self.pending_challenge = None
             self.reveal_reaction = {"speaker": "", "text": "", "source": "fallback"}
 
-            if self.wards == 0:
+            if self.lost and (self.chicken or not killed_this_night):
+                # Lv 7 crash keeps its old flow; a silent wipe is not expected, but stay safe.
                 self.phase = "gameover"
             else:
+                # v26: a wipeout still shows the Reveal (with the fallen) before the results.
                 self.phase = "reveal"
             self.updated_at = time.time()
             return record
@@ -840,7 +892,7 @@ class BeaconGame:
         with self.lock:
             if self.phase != "reveal":
                 raise ValueError("can only advance from reveal phase")
-            if self.night >= self.max_nights or self.wards == 0:
+            if self.night >= self.max_nights or self.lost:
                 self.phase = "gameover"
                 self.updated_at = time.time()
                 return self.phase
@@ -902,7 +954,7 @@ class BeaconGame:
         return len(self.all_players)
 
     def outcome_tier(self):
-        if self.wards == 0:
+        if self.lost:
             return {"tier": "lost", "label": "Lost to Herobrine", "medal": "none"}
         rank = self.player_rank()
         if rank == 1:
@@ -917,7 +969,7 @@ class BeaconGame:
         avg_contrib = self.total_contributed[PLAYER_ID] / float(nights_played)
         challenges_used = len(self.player_challenges)
         challenges_won = sum(1 for c in self.player_challenges if c["won"])
-        survived = self.wards > 0
+        survived = not self.lost
 
         if challenges_won >= 2 and survived:
             return {
@@ -1016,7 +1068,7 @@ class BeaconGame:
         hist = self.history
         nights_played = len(hist)
         lit_nights = sum(1 for h in hist if h["passed"])
-        wards_lost = self.max_wards - self.wards
+        dark_nights = sum(1 for h in hist if not h["passed"])
 
         nights = []
         fair_sum = 0.0
@@ -1178,7 +1230,8 @@ class BeaconGame:
         summary = {
             "nights_played": nights_played,
             "beacons_lit_nights": lit_nights,
-            "wards_lost": wards_lost,
+            "wards_lost": dark_nights,  # legacy key: dark nights under the unified Beacon rules
+            "dark_nights": dark_nights,
             "total_contributed": total_contributed,
             "total_bonuses_paid": bonuses_paid,
             "avg_contribution_per_night": round(total_contributed / float(nights_played), 2) if nights_played else 0.0,
@@ -1484,9 +1537,9 @@ class BeaconGame:
             "warden": counts["warden"],
             "player_lock_night": locks["player"],
             "warden_lock_night": locks["warden"],
-            "survived": self.wards > 0,
+            "survived": not self.lost,
             "final": {"you": pw, "warden": ww},
-            "result": ("crash" if self.wards == 0 else "win" if pw > ww else "tie" if pw == ww else "loss"),
+            "result": ("crash" if self.lost else "win" if pw > ww else "tie" if pw == ww else "loss"),
         }
 
     def state(self):
@@ -1530,6 +1583,9 @@ class BeaconGame:
                 "max_nights": self.max_nights,
                 "wards": self.wards,
                 "max_wards": self.max_wards,
+                "lost": self.lost,
+                "dark_nights": self.dark_nights,
+                "warning_used": self.warning_used,
                 "emeralds_per_beacon": EMERALDS_PER_BEACON,
                 "base_beacons": self.base_beacons,
                 "beacons": self.beacons,
@@ -1565,13 +1621,13 @@ class BeaconGame:
                         item["pledge"] = self.chicken_dusk_line()
             if self.phase == "gameover":
                 out["gameover"] = {
-                    "survived": self.wards > 0,
+                    "survived": not self.lost,
                     "outcome": self.outcome_tier(),
                     "rank": self.player_rank(),
                     "total_players": len(self.all_players),
-                    "next_level": self.level + 1 if (self.wards > 0 and self.level < MAX_LEVEL) else None,
+                    "next_level": self.level + 1 if (not self.lost and self.level < MAX_LEVEL) else None,
                     "casualties": list(self.casualties),
-                    "aced": bool(self.wards > 0 and self.player_rank() == 1 and not self.casualties),
+                    "aced": bool(not self.lost and self.player_rank() == 1 and not self.casualties),
                     "leaderboard": self.leaderboard(),
                     "strategy_profile": self.strategy_profile(),
                     "challenges_used": len(self.player_challenges),

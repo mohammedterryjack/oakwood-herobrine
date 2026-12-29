@@ -145,6 +145,8 @@
     padding: 7px 10px; border-radius: 10px; border: 1px solid rgba(248,113,113,0.45); background: rgba(69,10,10,0.35);
     color: #fecaca; font-size: 13px; font-weight: 800; }
   .taken-box .taken-one { display: inline-flex; align-items: center; gap: 5px; color: #fee2e2; }
+  .taken-box .death-roll { flex-basis: 100%; text-align: center; font-weight: 700; color: #fecaca; }
+  .taken-box.warn .death-roll { color: #fde68a; }
   .taken-box .mini-av { filter: grayscale(1) brightness(0.6); }
   .vcard.called { border-color: var(--gold); background: linear-gradient(180deg, #211d15 0%, var(--panel) 100%); }
   .portrait { width: 52px; height: 52px; border-radius: 10px; background: #0d111a; border: 1px solid var(--border);
@@ -476,7 +478,7 @@
   <div id="hud" class="hud hidden">
     <span id="hudLevel" class="hpill lv">Lv 1/7</span>
     <span id="hudNight" class="hpill">Night 1/5</span>
-    <span id="hudWards" class="hpill gold">Wards ♥♥</span>
+    <span id="hudWards" class="hpill gold">Beacons</span>
     <span id="hudGoal" class="hpill">Beacon 5+</span>
     <span id="hudWallet" class="hpill em"></span>
     <span id="llmDot" class="llm-dot" title="Local LLM"></span>
@@ -506,12 +508,13 @@
     </div>
     <ul id="rulesBox" class="rules hidden">
       <li><b>Beacon holds</b> → everyone splits a 1.5× 💎 bonus</li>
-      <li><b>Each Beacon needs 3 💎</b> · fall short → 1 Ward cracks, half the village &amp; their Beacons fall (2 cracks = Herobrine wins)</li>
+      <li><b>Each Beacon needs 3 💎</b> · each dark Beacon takes that share of the village (1 of 3 dark → a third fall) · all dark = all fall</li>
+      <li><b>⚠️ First dark night is a warning</b> · nobody falls · later dark nights take lives · no villagers left = Herobrine wins</li>
       <li><b>Pledge any 💎</b> from 0 up to your wallet into the Beacons</li>
       <li><b>⚔️ Challenge (free)</b> → give strictly more than them to win their 💎 · draw or less = you pay · counts max 4 💎</li>
       <li><b>1-on-1 Duel Lock</b> → one Challenge a night · skip yours and a villager may Challenge you</li>
       <li><b>Hidden roles</b> shuffle randomly every run · most 💎 wins</li>
-      <li><b>Lv 7 · Boss: The Brink</b> → 1v1 Chicken vs The Warden · 1 Ward · no Challenges · strictly more 💎 to win</li>
+      <li><b>Lv 7 · Boss: The Brink</b> → 1v1 Chicken vs The Warden · 1 Beacon, dark = both crash · no Challenges · strictly more 💎 to win</li>
       <li><b>🔥 Lock 0</b> → once per match, commit to 0 💎 and The Warden must pay 3 💎</li>
     </ul>
     <button id="startBtn" class="primary-btn">Start Lv 1</button>
@@ -749,7 +752,7 @@ const AUDIO = (() => {
 
   function syncForState(st) {
     if (!st || st.phase === "title") return;
-    const want = st.wards === 2 ? "dusk" : (st.wards === 1 ? "fog" : null);
+    const want = st.lost ? null : (st.warning_used && !isChicken(st) ? "fog" : "dusk");
     if (desiredTrack !== want) setAmbience(want, want ? 1200 : 800);
   }
 
@@ -1047,7 +1050,7 @@ const bCnt = cfg.beacons || Math.max(1, Math.round(cfg.threshold / 3));
     if (cfg.boss) {
       $("levelPreview").innerHTML =
         '<span class="cast-strip">' + strip + "</span>" +
-        "<span>Lv 7 \u00B7 Boss: The Brink (1v1 Chicken) \u00B7 " + cfg.max_nights + " nights \u00B7 1 Ward</span>";
+        "<span>Lv 7 \u00B7 Boss: The Brink (1v1 Chicken) \u00B7 " + cfg.max_nights + " nights \u00B7 1 Beacon</span>";
       $("objectiveText").textContent = "Boss: outlast The Warden \u2014 finish strictly richer.";
     } else {
     $("levelPreview").innerHTML =
@@ -1095,7 +1098,7 @@ function buildFuelClusters(slotsEl, activeBeacons, brokenBeacons, per) {
   for (let b = 0; b < brokenBeacons; b++) {
     const cl = document.createElement("div");
     cl.className = "bcluster broken";
-    cl.title = "Shattered Beacon (lost when Ward 1 cracked)";
+    cl.title = "Beacon gone (the village shrank)";
     for (let k = 0; k < per; k++) {
       const d = document.createElement("span");
       d.className = "fslot dead";
@@ -1104,6 +1107,19 @@ function buildFuelClusters(slotsEl, activeBeacons, brokenBeacons, per) {
     }
     slotsEl.appendChild(cl);
   }
+}
+
+// v26: canvas mood. 2 = calm, 1 = a Beacon has gone dark (fog), 0 = lost.
+function moodOf(st) {
+  if (!st) return 2;
+  if (st.lost) return 0;
+  if (st.warning_used && !isChicken(st)) return 1;
+  return 2;
+}
+function shareWords(u, b) {
+  const names = { "1/2": "half", "1/3": "a third", "2/3": "two thirds", "1/4": "a quarter", "2/4": "half",
+    "3/4": "three quarters", "1/5": "a fifth", "2/5": "two fifths", "3/5": "three fifths", "4/5": "four fifths" };
+  return names[u + "/" + b] || (u + "/" + b);
 }
 
 function syncBeaconCanvas(baseB, activeB, litB, partial, wards) {
@@ -1126,8 +1142,8 @@ function renderFuel(st) {
   if (!show) {
     cancelFuelAnim();
     FUEL_ANIM_KEY = null;
-    syncBeaconCanvas(baseB, activeB, activeB, 0, st.wards);
-    $("beaconCanvas").classList.toggle("snuffed", st.wards === 0);
+    syncBeaconCanvas(baseB, activeB, activeB, 0, moodOf(st));
+    $("beaconCanvas").classList.toggle("snuffed", !!st.lost);
     return;
   }
 
@@ -1154,8 +1170,8 @@ function renderFuel(st) {
     });
     const litB = Math.floor(you / per);
     const partial = you % per;
-    syncBeaconCanvas(baseB, activeB, litB, partial, st.wards);
-    $("beaconCanvas").classList.toggle("snuffed", st.wards === 0);
+    syncBeaconCanvas(baseB, activeB, litB, partial, moodOf(st));
+    $("beaconCanvas").classList.toggle("snuffed", !!st.lost);
     read.textContent = you + "/" + thr + " \uD83D\uDC8E";
     if (you > thr) { box.classList.add("over"); read.classList.add("over"); }
     note.textContent = activeB + " Beacon" + (activeB === 1 ? "" : "s") + " \u00D7 " + per + (brokenB ? " \u00B7 " + brokenB + " shattered" : " \u00B7 council adds at midnight");
@@ -1164,7 +1180,7 @@ function renderFuel(st) {
   }
 
   const rec = st.last_night;
-  if (!rec) { syncBeaconCanvas(baseB, activeB, 0, 0, st.wards); return; }
+  if (!rec) { syncBeaconCanvas(baseB, activeB, 0, 0, moodOf(st)); return; }
   const recBase = rec.base_beacons || baseB;
   const recActive = rec.beacons_before || rec.beacons || activeB;
   const recBrokenBefore = Math.max(0, recBase - recActive);
@@ -1179,7 +1195,7 @@ function renderFuel(st) {
     if (!reduce && total > 0 && st.phase === "reveal") {
       let shown = 0;
       const myGen = FUEL_ANIM_GEN;
-      const preWards = rec.ward_cracked ? Math.min(2, st.wards + 1) : st.wards;
+      const preWards = moodOf(st);
       syncBeaconCanvas(recBase, recActive, 0, 0, preWards);
       paintFuelClusters(slots, rec, shown, per, false);
       FUEL_ANIM = setInterval(() => {
@@ -1238,9 +1254,9 @@ function finishFuel(st, rec, per) {
   const newlyBroken = Math.max(0, beforeB - afterB);
 
   // If Ward 1 cracked and shattered Beacons, show the newly broken cluster(s) on the canvas right away
-  const litFinal = st.wards === 0 ? 0 : (rec.passed ? afterB : Math.min(afterB, Math.floor(rec.total / per)));
-  syncBeaconCanvas(baseB, afterB, litFinal, 0, st.wards);
-  if (newlyBroken > 0 && st.wards > 0) {
+  const litFinal = st.lost ? 0 : Math.min(afterB, rec.lit_beacons !== undefined ? rec.lit_beacons : Math.floor(rec.total / per));
+  syncBeaconCanvas(baseB, afterB, litFinal, 0, moodOf(st));
+  if (newlyBroken > 0 && !st.lost) {
     // Visually mark the last newlyBroken cluster(s) as shattered in the gauge too
     const allCl = Array.from(slots.querySelectorAll(".bcluster"));
     for (let i = afterB; i < baseB && i < allCl.length; i++) {
@@ -1259,12 +1275,11 @@ function finishFuel(st, rec, per) {
       : "all " + beforeB + " Beacons lit \u00B7 fog retreats";
   } else {
     read.classList.add("short");
-    note.textContent = "short by " + (rec.threshold - rec.total) + (
-      st.wards === 0
-        ? " \u00B7 Beacons snuffed out"
-        : (newlyBroken > 0 ? " \u00B7 " + newlyBroken + " Beacon" + (newlyBroken === 1 ? "" : "s") + " shattered" : " \u00B7 a Ward cracked")
-    );
-    if (st.wards > 0) {
+    const unlitN = rec.unlit_beacons !== undefined ? rec.unlit_beacons : Math.max(0, beforeB - Math.floor(rec.total / per));
+    note.textContent = unlitN + " of " + beforeB + " Beacon" + (beforeB === 1 ? "" : "s") + " dark"
+      + (rec.warning ? " · ⚠️ warning" : "")
+      + (newlyBroken > 0 ? " · now " + afterB + " Beacon" + (afterB === 1 ? "" : "s") : "");
+    if (!st.lost) {
       BEACON_VIEW.flicker = true;
       const myGen = FUEL_ANIM_GEN;
       if (FUEL_FLICKER_TIMER) clearTimeout(FUEL_FLICKER_TIMER);
@@ -1274,7 +1289,7 @@ function finishFuel(st, rec, per) {
       }, 1400);
     }
   }
-  $("beaconCanvas").classList.toggle("snuffed", st.wards === 0);
+  $("beaconCanvas").classList.toggle("snuffed", !!st.lost);
 }
 
 // ===== v24: smooth word-by-word streaming reveal =====
@@ -1461,8 +1476,16 @@ function render(st) {
   $("hud").classList.toggle("hidden", st.phase === "title");
   $("hudLevel").textContent = "Lv " + st.level + "/" + st.max_level;
   $("hudNight").textContent = "Night " + st.night + "/" + st.max_nights;
-  const hw = $("hudWards"); hw.textContent = "Wards " + hearts(st.wards, st.max_wards);
-  hw.className = "hpill " + (st.wards === st.max_wards ? "gold" : "danger");
+  const hw = $("hudWards");
+  const lastRec = st.last_night;
+  if (isChicken(st)) {
+    hw.textContent = st.lost ? "Beacon ✕" : "Beacon ●";
+  } else if (lastRec && !lastRec.passed) {
+    hw.textContent = (lastRec.lit_beacons || 0) + " lit · " + (lastRec.unlit_beacons || 0) + " dark";
+  } else {
+    hw.textContent = (st.beacons || 1) + " Beacon" + ((st.beacons || 1) === 1 ? "" : "s");
+  }
+  hw.className = "hpill " + (st.lost ? "danger" : (st.warning_used ? "danger" : "gold"));
   const pAv = (st.player && st.player.avatar) || SELECTED_AVATAR;
   const pName = (st.player && st.player.name) || (pAv === "alex" ? "Alex" : "Steve");
   $("hudWallet").innerHTML = '<img class="mini-av" src="/img/' + esc(pAv) + '.webp' + IMG_V + '" alt="' + esc(pName) + '" />' + esc(pName) + " \uD83D\uDC8E " + st.player.wallet;
@@ -1478,7 +1501,7 @@ function render(st) {
     triggerViewEnter($(viewMap[st.phase]));
   }
   AUDIO.syncForState(st);
-  if (st.phase !== "reveal") { BEACON_VIEW.wards = st.wards; BEACON_VIEW.flicker = false; $("beaconCanvas").classList.toggle("snuffed", st.wards === 0); }
+  if (st.phase !== "reveal") { BEACON_VIEW.wards = moodOf(st); BEACON_VIEW.flicker = false; $("beaconCanvas").classList.toggle("snuffed", !!st.lost); }
   renderFuel(st);
   // Top banner subtitle: Lv 7 is 1v1 Chicken, so say so during play (also after a mid-game reload).
   if (st.phase !== "title" && isChicken(st)) {
@@ -1657,7 +1680,7 @@ function renderReveal(st) {
   const revealKey = st.seed + ":" + st.level + ":" + rec.night;
   if (revealKey !== LAST_REVEAL_KEY) {
     LAST_REVEAL_KEY = revealKey;
-    const lost = rec.ward_cracked && st.wards === 0;
+    const lost = !!rec.lost_after || !!st.lost;
     if (rec.passed) AUDIO.stingHeld();
     else if (!lost) {
       AUDIO.stingCrack();
@@ -1672,7 +1695,10 @@ function renderReveal(st) {
       setTimeout(() => rec.ai_challenge.player_won ? AUDIO.sfxCaught() : AUDIO.sfxMissed(), lost ? 200 : 900);
     }
   }
-  $("revealTitle").textContent = rec.passed ? "Beacon Held" : (st.wards === 0 ? "Beacon Out" : "Ward Cracked");
+  const unlitR = rec.unlit_beacons !== undefined ? rec.unlit_beacons : 0;
+  const bTotR = (unlitR + (rec.lit_beacons || 0)) || (rec.beacons_before || 1);
+  $("revealTitle").textContent = rec.passed ? "Beacon Held"
+    : (rec.warning ? "⚠️ Warning" : ((lost || rec.all_dark) ? "Beacons Out" : unlitR + " of " + bTotR + " Beacons Dark"));
   $("revealTotal").textContent = rec.total + "/" + rec.threshold + (rec.passed ? "  +\u2009" + rec.bonus : "");
   const grid = $("tallyGrid"); grid.innerHTML = "";
   const pAv = (st.player && st.player.avatar) || SELECTED_AVATAR;
@@ -1695,16 +1721,34 @@ function renderReveal(st) {
   }
   const taken = $("takenBox");
   const killed = rec.killed_this_night || [];
-  if (killed.length) {
+  const unlitT = rec.unlit_beacons !== undefined ? rec.unlit_beacons : 0;
+  const bTotT = ((rec.lit_beacons || 0) + unlitT) || (rec.beacons_before || 1);
+  let roll = "";
+  if (!isChicken(st) && unlitT > 0) {
+    if (rec.warning) roll = "⚠️ A Beacon went dark — next time it takes lives";
+    else if (rec.all_dark) roll = "All " + bTotT + " Beacons dark → the village fell";
+    else roll = unlitT + " of " + bTotT + " Beacons dark → " + shareWords(unlitT, bTotT) + " of the village fell";
+  }
+  if (killed.length || roll) {
     const byId = {};
     for (const v of st.villagers) byId[v.id] = v;
-    taken.innerHTML = "<span>\uD83D\uDC80 Taken by Herobrine:</span>" + killed.map(id => {
-      const nm = (byId[id] && byId[id].name) || names[id] || id;
-      return '<span class="taken-one"><img class="mini-av" src="/img/' + esc(id) + '.webp' + IMG_V + '" alt="" />' + esc(nm) + "</span>";
-    }).join("") + (rec.threshold_after && rec.threshold_after !== rec.threshold
-      ? (() => { const nb = Math.max(1, (rec.beacons_before || 0) - (rec.beacons_after || 0)); const ab = rec.beacons_after || 1; return "<span>\u00B7 " + nb + " Beacon" + (nb === 1 ? "" : "s") + " shattered \u00B7 now " + ab + " Beacon" + (ab === 1 ? "" : "s") + " (" + rec.threshold_after + " \uD83D\uDC8E)</span>"; })()
-      : "");
+    let html = roll ? '<span class="death-roll">' + esc(roll) + "</span>" : "";
+    if (killed.length) {
+      html += "<span>💀 Taken by Herobrine:</span>" + killed.map(id => {
+        const nm = (byId[id] && byId[id].name) || names[id] || id;
+        return '<span class="taken-one"><img class="mini-av" src="/img/' + esc(id) + '.webp' + IMG_V + '" alt="" />' + esc(nm) + " 💀</span>";
+      }).join("");
+      if (rec.threshold_after && rec.threshold_after !== rec.threshold) {
+        const ab = rec.beacons_after || 1;
+        html += "<span>· now " + ab + " Beacon" + (ab === 1 ? "" : "s") + " (" + rec.threshold_after + " 💎)</span>";
+      }
+    } else if (!rec.warning && unlitT > 0 && !rec.all_dark) {
+      html += "<span>· nobody fell this time</span>";
+    }
+    if (rec.lost_after && !isChicken(st)) html += "<span>· no villagers left · Herobrine wins</span>";
+    taken.innerHTML = html;
     taken.classList.remove("hidden");
+    taken.classList.toggle("warn", !!rec.warning);
   } else {
     taken.innerHTML = "";
     taken.classList.add("hidden");
@@ -1738,7 +1782,7 @@ function renderReveal(st) {
     crEl.textContent = "";
     crEl.className = "challenge-result hidden";
   }
-  $("nextNightBtn").textContent = (st.night >= st.max_nights || st.wards === 0) ? "Results" : "Next Night";
+  $("nextNightBtn").textContent = (st.night >= st.max_nights || st.lost) ? "Results" : "Next Night";
 }
 
 
@@ -1770,8 +1814,8 @@ function renderCamp(st) {
   hero.classList.add("camp-on");
   const duel = isChicken(st);
   stage.classList.toggle("duel", duel);
-  stage.classList.toggle("dim", st.wards === 1 && !duel);
-  stage.classList.toggle("dark", st.wards === 0);
+  stage.classList.toggle("dim", !!st.warning_used && !st.lost && !duel);
+  stage.classList.toggle("dark", !!st.lost);
   const phone = window.innerWidth <= 520;
   const speaker = campSpeakerId(st);
   const pAv = (st.player && st.player.avatar) || SELECTED_AVATAR;
@@ -2114,7 +2158,7 @@ function renderGoStats(st) {
   const s = gt.summary;
   kpis.innerHTML =
     '<div class="kpi ' + (s.beacons_lit_nights === s.nights_played ? "good" : "") + '"><b>' + s.beacons_lit_nights + "/" + s.nights_played + '</b><span>Nights lit</span></div>' +
-    '<div class="kpi ' + (s.wards_lost ? "bad" : "good") + '"><b>' + s.wards_lost + '</b><span>Wards lost</span></div>' +
+    '<div class="kpi ' + (s.wards_lost ? "bad" : "good") + '"><b>' + (s.dark_nights !== undefined ? s.dark_nights : s.wards_lost) + '</b><span>Dark nights</span></div>' +
     '<div class="kpi"><b>' + s.group_cooperation_pct + '%</b><span>Cooperation</span></div>' +
     '<div class="kpi"><b>' + s.public_goods_efficiency_pct + '%</b><span>Efficiency</span></div>';
   kpis.classList.remove("hidden");
@@ -2402,9 +2446,6 @@ var BEACON_VIEW = { wards: 2, flicker: false, baseBeacons: 2, activeBeacons: 2, 
       drawBeacon(bx, i, mode, wards, flickerFail, pFill);
     }
 
-    // Ward crystals on the far left and right flanks
-    crystal(26, wards >= 2 ? "ok" : (wards === 1 ? "cracked" : "gone"));
-    crystal(W - 26, wards >= 1 ? "ok" : "gone");
 
     if (wards === 1) {
       for (let i = 0; i < 6; i++) {

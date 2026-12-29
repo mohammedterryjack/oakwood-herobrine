@@ -106,7 +106,7 @@ FALLBACK_PLEDGES = {
         ],
         "nervous": [
             "My llama is spooked by freeloaders! I am holding my Emeralds tight!",
-            "If the Wards crack, I am packing up my wares—I dare not risk much!",
+            "If the Beacons go dark, I am packing up—I dare not risk much!",
         ],
         "shamed": [
             "Alright, alright! Stop glaring at my llama—I will toss a bit in!",
@@ -182,7 +182,7 @@ FALLBACK_PLEDGES = {
         ],
         "nervous": [
             "Slackers at the table make me tighten my belt. Expect little from me.",
-            "The Wards are shaky and someone is coasting. I am holding back.",
+            "The Beacons are flickering and someone is coasting. I am holding back.",
         ],
         "shamed": [
             "Tch. You won that Challenge—fine, I will toss a little in tonight.",
@@ -219,7 +219,7 @@ FALLBACK_PLEDGES = {
             "I guard the gate with muscle, not Emeralds. Cover my share.",
         ],
         "nervous": [
-            "Cracks in the Ward and empty hands make even stone hesitate.",
+            "Dark Beacons and empty hands make even stone hesitate.",
             "I see slackers in the shadows; I will hold my Emeralds close.",
         ],
         "shamed": [
@@ -295,7 +295,7 @@ FALLBACK_PLEDGES = {
             "My hands stay still in the dark. Others can feed the fire.",
         ],
         "nervous": [
-            "I hear hollow pockets and trembling Wards... I will hold my stash.",
+            "I hear hollow pockets and dying Beacons... I will hold my stash.",
             "Someone gave nothing last night. My sculk heart tells me to wait.",
         ],
         "shamed": [
@@ -478,10 +478,10 @@ def build_pledge_messages(game):
     vids = getattr(game, "alive_villagers", game.villagers)
     beacons = getattr(game, "beacons", max(1, game.threshold // G.EMERALDS_PER_BEACON))
     broken = getattr(game, "broken_beacons", 0)
-    broken_txt = f" ({broken} Beacon{'s' if broken != 1 else ''} shattered when the Ward cracked.)" if broken else ""
+    broken_txt = f" ({broken} Beacon{'s' if broken != 1 else ''} gone as the village shrank.)" if broken else ""
     if last is None:
         context = (
-            f"Lv {game.level} Night 1/{game.max_nights}. Wards: {game.wards}/{G.INITIAL_WARDS}. "
+            f"Lv {game.level} Night 1/{game.max_nights}. Beacons: {beacons}. "
             f"Everyone starts with {G.INITIAL_EMERALDS} Emeralds and gets +{G.NIGHTLY_INCOME} each new night. {beacons} Beacons × {G.EMERALDS_PER_BEACON} = {game.threshold} Emeralds needed."
         )
     else:
@@ -493,12 +493,12 @@ def build_pledge_messages(game):
         ]
         zero_txt = f" Paid 0 last night: {', '.join(zeros)}." if zeros else " Nobody paid 0 last night."
         ward_txt = (
-            " A Ward CRACKED!"
+            (" A Beacon went dark as a WARNING; nobody fell." if last.get("warning") else f" {last.get('unlit_beacons', 1)} Beacon(s) went DARK!")
             if last["ward_cracked"]
             else f" Beacon held (+{last['bonus']} bonus each)."
         )
         context = (
-            f"Lv {game.level} Night {game.night}/{game.max_nights}. Wards: {game.wards}/{G.INITIAL_WARDS}. "
+            f"Lv {game.level} Night {game.night}/{game.max_nights}. Beacons: {beacons}. "
             f"Active Beacons: {beacons} × {G.EMERALDS_PER_BEACON} = {game.threshold} Emeralds.{broken_txt} "
             f"Last night total: {last['total']}/{last['threshold']}.{ward_txt}{zero_txt}"
         )
@@ -524,9 +524,9 @@ def build_pledge_messages(game):
 
 
 ARCHETYPE_PLAY = {
-    "cooperator": "Cooperator: loyal to the Beacon, usually gives 2-3, more when a Ward is down.",
+    "cooperator": "Cooperator: loyal to the Beacon, usually gives 2-3, more when a Beacon has gone dark.",
     "copycat": "Conditional Cooperator: mirrors what the group gave last night.",
-    "cautious": "Cautious: gives 2-3 when things feel safe, holds back after freeloading or a cracked Ward.",
+    "cautious": "Cautious: gives 2-3 when things feel safe, holds back after freeloading or a dark Beacon.",
     "bluffer": "Bluffer: boasts about carrying Oakwood but secretly gives 0-1.",
     "free_rider": "Free-Rider: gives 0-1 and keeps the Emeralds; after losing a Challenge may give 2-3 once to bait a repeat Challenge.",
 }
@@ -566,7 +566,7 @@ def _history_lines(game):
             ch = f"; {names.get(G.PLAYER_ID)} Challenged {names.get(h['challenge'], h['challenge'])} and " + (
                 "won" if cr.get("won") else "lost"
             )
-        outcome = "Beacon held" if h["passed"] else "Ward cracked"
+        outcome = "all Beacons lit" if h["passed"] else ("Beacon dark (warning)" if h.get("warning") else "Beacon dark")
         lines.append(f"Night {h['night']}: {gave}; total {h['total']}/{h['threshold']} {outcome}{ch}")
     return lines
 
@@ -579,7 +579,7 @@ def build_dusk_messages(game):
     broken = getattr(game, "broken_beacons", 0)
     broken_note = f" ({broken} shattered)" if broken else ""
     head = (
-        f"Lv {game.level} Night {game.night}/{game.max_nights}. Wards left: {game.wards}/{G.INITIAL_WARDS}. "
+        f"Lv {game.level} Night {game.night}/{game.max_nights}. Beacons: {beacons}. "
         f"Active Beacons: {beacons} × {G.EMERALDS_PER_BEACON} = {game.threshold} Emeralds{broken_note}. "
         f"{player_name} (the human) has {game.wallets[G.PLAYER_ID]} Emeralds."
     )
@@ -600,7 +600,7 @@ def build_dusk_messages(game):
         "against the fog. For EACH member decide tonight's secret bid and say their Dusk pledge. "
         "The bid is a whole number of Emeralds from 0 up to that member's own wallet (anyone may pledge any "
         "amount 0..wallet into the Beacons), chosen in character "
-        "from their secret persona, wallet, Wards left, the Beacon goal and the recent history. "
+        "from their secret persona, wallet, dark Beacons so far, the Beacon goal and the recent history. "
         "A Challenge compares and pays out at most 4 Emeralds per side, so pledging more than 4 helps the Beacons "
         "but never wins a Challenge by itself. "
         "The pledge is 1 punchy sentence, max 10 words, no numbers, in that character's voice, "
@@ -610,7 +610,7 @@ def build_dusk_messages(game):
         "Each value is {\"amount\": <int 0..wallet>, \"pledge\": \"<line>\"}."
     )
     fallen = [G.VILLAGER_META[v]["name"] for v in getattr(game, "casualties", [])]
-    dread = ("\nHerobrine took " + ", ".join(fallen) + " when the Ward cracked. The survivors are afraid.") if fallen else ""
+    dread = ("\nHerobrine took " + ", ".join(fallen) + " when a Beacon went dark. The survivors are afraid.") if fallen else ""
     usermsg = head + "\nCouncil tonight:\n" + "\n".join(rows) + "\nRecent nights:\n" + hist_txt + dread
     return [{"role": "system", "content": sysmsg}, {"role": "user", "content": usermsg}]
 
@@ -794,7 +794,7 @@ def _coerce_amount(value):
 
 
 def _strip_numbers(text):
-    """Drop digit tokens from a pledge ("Hrmm, 2 more for our Ward's safety.") so the line can be kept."""
+    """Drop digit tokens from a pledge ("Hrmm, 2 more for our Beacon's safety.") so the line can be kept."""
     if not isinstance(text, str) or not re.search(r"\d", text):
         return ""
     t = re.sub(r"\s*\d+(?:\.\d+)?\s*", " ", text)
@@ -901,7 +901,7 @@ def _choose_reactor(game, record):
     vids = getattr(game, "alive_villagers", game.villagers)
     zeros = [v for v in vids if record["contributions"].get(v) == 0]
     if record["ward_cracked"]:
-        if record["wards_after"] == 0:
+        if record.get("lost_after", record["wards_after"] == 0):
             for cand in ("warden", "grim", "otto", "barnaby"):
                 if cand in vids:
                     return cand
@@ -933,11 +933,11 @@ def fallback_reveal_reaction(game, record):
         for pid, amt in record["contributions"].items()
         if amt == 0
     ]
-    if record["wards_after"] == 0:
+    if record.get("lost_after", record["wards_after"] == 0):
         text = f"{total}/{thr}. The Beacon is out. White eyes are here."
     elif record["ward_cracked"]:
         who = f" {zeros[0]} paid 0." if zeros else ""
-        text = f"Only {total}/{thr}. A Ward cracked.{who}"
+        text = f"Only {total}/{thr}. A Beacon went dark.{who}"
     elif record["contributions"].get(G.PLAYER_ID) == 0:
         text = f"{total}/{thr} held, +{record['bonus']} each. Nice coasting, councilor."
     elif zeros:
@@ -1010,7 +1010,7 @@ def generate_reveal_reaction(game, record, use_llm=True):
         mood = "React with relief or pride."
     else:
         shatter = f" and {b_broken} Beacon{'s' if b_broken != 1 else ''} shattered" if b_broken else ""
-        outcome = f"The Beacons FAILED tonight, a Ward cracked{shatter}."
+        outcome = f"The Beacons FAILED tonight, some Beacons went dark{shatter}."
         mood = "React with worry or anger. Do not celebrate."
     sysmsg = (
         f"You are {PERSONAS[speaker]} in Oakwood. Write ONLY a short 5-9 word punchy emotional "
@@ -1045,15 +1045,15 @@ def fallback_debrief(game):
     challenges = len(game.player_challenges)
     won = sum(1 for c in game.player_challenges if c["won"])
     wallet = game.wallets[G.PLAYER_ID]
-    if game.wards == 0:
-        text = f"Lv {game.level} {profile['title']}: {contrib} given, won {won} of {challenges} Challenges, and the Wards fell."
+    if getattr(game, "lost", game.wards == 0):
+        text = f"Lv {game.level} {profile['title']}: {contrib} given, won {won} of {challenges} Challenges, and the village fell."
     else:
         text = f"Lv {game.level} {profile['title']}: #{rank}/{len(game.all_players)} with {wallet} Emeralds, {contrib} given."
     return {"text": clip(text, MAX_DEBRIEF_CHARS), "source": "fallback"}
 
 
 def debrief_facts(game):
-    nights_survived = len(game.history) if game.wards > 0 else max(0, len(game.history) - 1)
+    nights_survived = len(game.history) if not getattr(game, "lost", game.wards == 0) else max(0, len(game.history) - 1)
     return {
         "level": game.level,
         "nights_survived": nights_survived,
@@ -1065,6 +1065,7 @@ def debrief_facts(game):
         "total_players": len(game.all_players),
         "final_wallet": game.wallets[G.PLAYER_ID],
         "wards": game.wards,
+        "dark_nights": getattr(game, "dark_nights", 0),
         "profile": game.strategy_profile()["title"],
     }
 
@@ -1106,7 +1107,7 @@ def generate_debrief(game, use_llm=True):
         return fb
 
     facts = debrief_facts(game)
-    outcome = "survived" if game.wards > 0 else "lost to Herobrine"
+    outcome = "survived" if not getattr(game, "lost", game.wards == 0) else "lost to Herobrine"
     sysmsg = (
         "You are a concise game-theory commentator wrapping up a Public Goods / Free-Rider game in Oakwood. "
         "Write exactly 1 punchy sentence of at most 12 words. Use only the integers given in the summary. "
@@ -1123,7 +1124,7 @@ def generate_debrief(game, use_llm=True):
         f"challenges_won: {facts['challenges_won']}\n"
         f"rank: {facts['rank']} of {facts['total_players']}\n"
         f"final_wallet: {facts['final_wallet']}\n"
-        f"wards: {facts['wards']}\n"
+        f"dark_nights: {facts['dark_nights']}\n"
         f"profile: {facts['profile']}"
     )
     try:

@@ -29,7 +29,7 @@ A social deduction game that runs entirely on a **Jetson Orin Nano Super**. **Qw
   <img src="docs/game-loop.svg" alt="One night in Oakwood: Dusk, where you secretly pledge any amount from 0 up to your wallet in Emeralds and may Challenge one villager; Midnight, where every 3 Emeralds lights 1 Beacon and a missed goal cracks a Ward; Dawn, survive the level or Ace it with 1st place and 0 casualties to unlock the next level" width="920">
 </p>
 
-**Keep the lights on, and finish richest.** Miss the goal and a Ward cracks. The first crack lets Herobrine take half the villagers. The second crack, and he takes Oakwood.
+**Keep the lights on, and finish richest.** Every 3 Emeralds lights one Beacon. Each unlit Beacon lets Herobrine take that share of the villagers. The first night a Beacon goes dark is a warning and takes nobody, unless every Beacon is dark. If every villager falls, Herobrine wins.
 
 ## Read the HUD
 
@@ -43,7 +43,7 @@ A social deduction game that runs entirely on a **Jetson Orin Nano Super**. **Qw
   <img src="docs/level-ladder.svg" alt="Level ladder from Lv 1 to Lv 7: Beacons go 2, 3, 3, 3, 4, 5, each Beacon wants 3 Emeralds, nights go 4, 4, 5, 6, 7, 8, and each level adds one villager from Barnaby and Otto up to The Warden; Lv 7 Boss: The Brink is a 1v1 Game of Chicken against The Warden with 1 Ward, 5 nights, 1 Beacon for 3 Emeralds, no Challenges, and a 1-use Lock 0" width="920">
 </p>
 
-**Lv 7 · Boss: The Brink** is a 1v1 **Game of Chicken** against The Warden: 1 Ward, 5 nights, no Challenges, and you must finish with strictly more 💎 than him. Each night he gives a Dusk tell (75% honest) or burns his 1-use **🔥 Lock 0**; you have one Lock 0 too, which commits you to 0 and makes him pay 3.
+**Lv 7 · Boss: The Brink** is a 1v1 **Game of Chicken** against The Warden: 1 Beacon, 5 nights, no Challenges, and you must finish with strictly more 💎 than him. Each night he gives a Dusk tell (75% honest) or burns his 1-use **🔥 Lock 0**; you have one Lock 0 too, which commits you to 0 and makes him pay 3.
 
 Pick **Steve** or **Alex**. Only Lv 1 starts open. **Ace = survive, finish 1st, and lose nobody.** Hidden roles reshuffle every run.
 
@@ -125,7 +125,10 @@ Measured on the Jetson Orin Nano Super, `ghcr.io/mohammedterryjack/oakwood-herob
 - Start with **3 Emeralds**. **+2** each new night. Pledge **any amount from 0 up to your wallet** into the Beacons.
 - ⚔️ Challenge: each side's pledge counts as **at most 4 💎** when comparing and paying out.
 - Every Beacon wants **3 Emeralds**. Hit the goal and the pot pays **1.5×**, split evenly.
-- Miss it: **1 Ward cracks**. First crack: Herobrine takes half the villagers, and Beacons shatter with them. **0 Wards: Herobrine wins.**
+- Miss it: each **unlit Beacon** lets Herobrine take **unlit / B** of the living villagers (B is that level's Beacon count). You are never taken.
+- The **first** night any Beacon goes dark is a **warning** and takes nobody, unless every Beacon is dark. Later dark nights take lives. **Lv 2 has no warning night.**
+- If **every Beacon is dark**, every villager falls. If every villager is gone, **Herobrine wins**. Otherwise you win by surviving every night.
+- Beacons per level: **2, 2, 2, 3, 4, 5**. Nights: **6, 10, 5, 7, 8, 7**. Lv 7 is unchanged: 1 Beacon, 5 nights, and an unlit Beacon crashes both.
 - Hidden roles: Cooperator, Copycat, Free-Rider, Bluffer, Cautious.
 - Survivors rank by Emeralds. First place is *Master of Oakwood*.
 
@@ -222,6 +225,7 @@ MIT. See [LICENSE](LICENSE).
 
 ## Changelog
 
+- **v26** — **Unified Beacons replace Wards.** Ward crystals and the Ward-1 crack massacre are gone. Each night, every 3 💎 lights one Beacon, filled in order. Each unlit Beacon takes that fraction of the living AI villagers, with random victims; the player is never taken. The first partial dark night is a warning and takes nobody, unless every Beacon is dark. If every Beacon is dark, every villager falls. The village is lost only when every AI villager has fallen. Lv 2 has no warning night. Level tuning makes fair-share survival fall as the level rises: nights 6, 10, 5, 7, 8, 7 and Beacons 2, 2, 2, 3, 4, 5, with each level's hidden archetype pool retuned. Named villagers, income 2, starting 3 💎, Challenges, Ace and unlocks are unchanged. Lv 7 stays pure Chicken.
 - **v25** — **Instant Reveal, Pareto graph**: the night-end Reveal no longer asks the LLM to make a villager speak, and the reaction bubble is gone, so results show instantly (the Game Over debrief is still generated when the game ends). The **Game Theory** tab is now a single Pareto graph: every player (avatar + name, 💀 if fallen) is plotted by **Emeralds Given** (total put into the Beacon) against **Emeralds Kept** (final wallet), with the non-dominated frontier, a dashed **Fair share** line and a **★ Optimal** marker at the fair-share cooperative point (Lv 7: the even split of the 3 💎 Beacon). Labels avoid overlaps, on desktop and phone.
 - **v24** — **Back to Qwen2.5-3B with the 0.5B draft, plus word streaming**: the Jetson image again runs **Qwen2.5-3B-Instruct (Q4_K_M)** with the **Qwen2.5-0.5B-Instruct** speculative draft (`-md`, `-ngld 99`, `--spec-draft-n-max 6`), keeping Flash Attention, the q8_0 KV cache, the 2048-token context, prompt caching (`cache_prompt: true`), and the stable pledge system prompt. Villager lines are a touch tighter: Dusk pledges aim for at most 10 words, Reveal reactions 5–9 words, and the debrief at most 12 words, with modestly smaller reaction/debrief token caps (48 and 76) and the generous Dusk JSON headroom kept. The UI now reveals Dusk pledges, Reveal reactions, and the Game Over debrief **word by word** (28–45 ms per word), lighting up each villager around the campfire while they speak; streaming never blocks clicks and its timers are cleared on phase or level changes.
 - **v23** — **Qwen2.5-1.5B on the Jetson**: swapped the Jetson GPU model from Qwen2.5-3B-Instruct to **Qwen2.5-1.5B-Instruct (Q4_K_M)**, dropping the 0.5B draft model while keeping Flash Attention, the q8_0 KV cache, the 2048-token context, and prompt caching (`cache_prompt: true`), for ~2× faster generation and a ~1.4 GB smaller container image. Speculative decoding remains optional if `DRAFT_MODEL_PATH` is set. Pi/CPU defaults are unchanged.
