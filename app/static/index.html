@@ -740,21 +740,185 @@ const AUDIO = (() => {
   }
   function kickFade() { if (!fadeRaf) { lastTs = 0; fadeRaf = requestAnimationFrame(stepFade); } }
 
-  function setAmbience(trackName, durationMs = 1200) {
-    desiredTrack = trackName;
+  // ===== v31: 80s soundtrack. Decoded buffers give sample-accurate seamless loops. =====
+  const MUSIC_URL = {
+    menu: "/audio/beacon_80s_menu_loop.ogg",
+    main: "/audio/beacon_80s_main_loop.ogg"
+  };
+  const MUSIC_VOL = 0.34;
+  const musicBuffers = {};
+  const musicVoices = {};
+  let musicMaster = null;
+  let musicCurrent = null;
+  let briefTimer = null;
+  const musicLog = [];
+  window.__oakwoodMusic = () => ({
+    desired: desiredTrack,
+    current: musicCurrent,
+    muted,
+    context: ctx ? ctx.state : null,
+    master: musicMaster ? musicMaster.gain.value : 0,
+    voices: Object.keys(musicVoices).filter(k => musicVoices[k]).map(k => ({
+      name: k, loop: musicVoices[k].source.loop, gain: musicVoices[k].gain.gain.value,
+      duration: musicVoices[k].source.buffer.duration, started: musicVoices[k].started
+    })),
+    ambience: Object.keys(tracks).filter(k => tracks[k] && !tracks[k].paused),
+    transitions: musicLog.slice()
+  });
+
+  function rampMusic(param, value, seconds) {
+    const t = ctx.currentTime;
+    if (param.cancelAndHoldAtTime) param.cancelAndHoldAtTime(t);
+    else {
+      const current = param.value;
+      param.cancelScheduledValues(t);
+      param.setValueAtTime(current, t);
+    }
+    param.linearRampToValueAtTime(value, t + Math.max(0.01, seconds));
+  }
+
+  function loadMusic(name, c) {
+    if (!musicBuffers[name]) {
+      musicBuffers[name] = fetch(MUSIC_URL[name])
+        .then(r => { if (!r.ok) throw new Error("music " + r.status); return r.arrayBuffer(); })
+        .then(data => new Promise((resolve, reject) => {
+          const p = c.decodeAudioData(data, resolve, reject);
+          if (p && p.then) p.then(resolve, reject);
+        }))
+        .catch(e => { delete musicBuffers[name]; throw e; });
+    }
+    return musicBuffers[name];
+  }
+
+  function silenceMusic() {
+    for (const k of Object.keys(musicVoices)) {
+      const v = musicVoices[k];
+      if (!v) continue;
+      clearTimeout(v.timer);
+      try { v.gain.gain.cancelScheduledValues(ctx.currentTime); v.gain.gain.setValueAtTime(0, ctx.currentTime); } catch (_) {}
+      try { v.source.stop(); } catch (_) {}
+      try { v.source.disconnect(); v.gain.disconnect(); } catch (_) {}
+      musicOffsets[k] = (v.offset + Math.max(0, ctx.currentTime - v.started)) % v.source.buffer.duration;
+      delete musicVoices[k];
+    }
+    musicCurrent = null;
+  }
+  // Offsets preserve each track's position across mute and screen changes.
+  const musicOffsets = { menu: 0, main: 0 };
+
+  function retireMusic(k, seconds) {
+    const v = musicVoices[k];
+    if (!v) return;
+    clearTimeout(v.timer);
+    rampMusic(v.gain.gain, 0, seconds);
+    v.retiring = true;
+    v.timer = setTimeout(() => {
+      if (musicVoices[k] !== v) return;
+      musicOffsets[k] = (v.offset + Math.max(0, ctx.currentTime - v.started)) % v.source.buffer.duration;
+      try { v.source.stop(); } catch (_) {}
+      try { v.source.disconnect(); v.gain.disconnect(); } catch (_) {}
+      delete musicVoices[k];
+    }, seconds * 1000 + 30);
+  }
+
+  function setAmbience(trackName, durationMs = 1000) {
+    const want = trackName === "dusk" || trackName === "fog" || trackName === "main" ? "main"
+      : trackName === "menu" ? "menu" : null;
+    desiredTrack = want;
     if (muted || !unlocked) return;
-    ensureTracks();
-    for (const k of ["dusk", "fog"]) {
-      targetVol[k] = k === trackName ? VOL[k] : 0;
-      fadeRate[k] = Math.max(VOL[k], 0.36) / Math.max(150, durationMs);
-      if (k === trackName && tracks[k] && tracks[k].paused) {
-        try { const p = tracks[k].play(); if (p && p.catch) p.catch(() => {}); } catch (_) {}
+    const c = ensureCtx();
+    if (!c) return;
+    if (!musicMaster) {
+      musicMaster = c.createGain();
+      musicMaster.gain.value = 1;
+      musicMaster.connect(c.destination);
+    }
+    if (!want) {
+      for (const k of Object.keys(musicVoices)) retireMusic(k, durationMs / 1000);
+      musicCurrent = null;
+      return;
+    }
+    const existing = musicVoices[want];
+    if (existing && musicCurrent === want && !existing.retiring) return;
+
+    loadMusic(want, c).then(buffer => {
+      // A slower download must never override a newer screen or the Sound toggle.
+      if (muted || !unlocked || desiredTrack !== want) return;
+      let v = musicVoices[want];
+      if (v && musicCurrent === want && !v.retiring) return;
+      if (!v) {
+        const source = c.createBufferSource();
+        const gain = c.createGain();
+        source.buffer = buffer;
+        source.loop = true;
+        source.loopStart = 0;
+        source.loopEnd = buffer.duration;
+        gain.gain.value = 0;
+        source.connect(gain);
+        gain.connect(musicMaster);
+        const offset = musicOffsets[want] || 0;
+        source.start(0, offset);
+        v = musicVoices[want] = { source, gain, offset, started: c.currentTime, timer: null, retiring: false };
       }
+      clearTimeout(v.timer);
+      v.retiring = false;
+      const seconds = Math.max(0.15, durationMs / 1000);
+      rampMusic(v.gain.gain, MUSIC_VOL, seconds);
+      for (const k of Object.keys(musicVoices)) {
+        if (k !== want && !musicVoices[k].retiring) retireMusic(k, seconds);
+      }
+      musicCurrent = want;
+      musicLog.push({ to: want, t: Math.round(performance.now()) });
+      if (musicLog.length > 20) musicLog.shift();
+      // Warm the other track after the first one starts, for a prompt crossfade.
+      const other = want === "menu" ? "main" : "menu";
+      setTimeout(() => { if (!muted && ctx) loadMusic(other, ctx).catch(() => {}); }, 1500);
+    }).catch(() => note("music", "unavailable"));
+  }
+
+  // Old spooky ambience now plays only as a short overlay on the Reveal.
+  function clearBriefAmbience() {
+    clearTimeout(briefTimer);
+    briefTimer = null;
+    for (const k of ["dusk", "fog"]) {
+      targetVol[k] = 0;
+      fadeRate[k] = VOL[k] / 1000;
     }
     kickFade();
   }
+  function briefAmbience(k) {
+    if (muted || !unlocked) return;
+    ensureTracks();
+    clearTimeout(briefTimer);
+    for (const name of ["dusk", "fog"]) {
+      targetVol[name] = name === k ? 0.20 : 0;
+      fadeRate[name] = VOL[name] / 500;
+      const a = tracks[name];
+      if (name === k && a) {
+        a.loop = false;
+        try {
+          a.currentTime = 0;
+          const p = a.play();
+          if (p && p.catch) p.catch(() => {});
+        } catch (_) {}
+      }
+    }
+    kickFade();
+    briefTimer = setTimeout(clearBriefAmbience, 2500);
+  }
+
   function stopSting() { if (activeSting) { safePause(activeSting); activeSting = null; } }
-  function duck(ms) { if (ms > 0) { duckFactor = 0.34; duckUntil = performance.now() + ms; kickFade(); } }
+  let musicDuckTimer = null;
+  function duck(ms) {
+    if (ms > 0) {
+      duckFactor = 0.34; duckUntil = performance.now() + ms; kickFade();
+      if (musicMaster && ctx) {
+        rampMusic(musicMaster.gain, 0.6, 0.15);
+        clearTimeout(musicDuckTimer);
+        musicDuckTimer = setTimeout(() => { if (musicMaster && ctx) rampMusic(musicMaster.gain, 1, 0.8); }, ms);
+      }
+    }
+  }
 
   // Play an MP3 sting; if blocked, missing or failing, play the synthesized fallback instead.
   function playSting(name, url, vol, duckMs, fallback) {
@@ -774,10 +938,25 @@ const AUDIO = (() => {
     } catch (_) { fb(); }
   }
 
+  let musicRevealKey = null;
   function syncForState(st) {
-    if (!st || st.phase === "title") return;
-    const want = st.lost ? null : (st.warning_used && !isChicken(st) ? "fog" : "dusk");
-    if (desiredTrack !== want) setAmbience(want, want ? 1200 : 800);
+    if (!st) return;
+    const menu = st.phase === "title" || st.phase === "gameover";
+    const want = menu ? "menu" : "main";
+    if (desiredTrack !== want) setAmbience(want, 1000);
+    else if (!muted && unlocked && musicCurrent !== want) setAmbience(want, 1000);
+
+    if (st.phase === "reveal" || (st.phase === "gameover" && st.lost)) {
+      const key = st.seed + ":" + st.level + ":" + st.night;
+      if (musicRevealKey !== key) {
+        musicRevealKey = key;
+        const rec = st.last_night;
+        briefAmbience(st.lost || (rec && !rec.passed) ? "fog" : "dusk");
+      }
+    } else if (st.phase === "title") {
+      musicRevealKey = null;
+      if (briefTimer) clearBriefAmbience();
+    }
   }
 
   // iOS Safari unlock: must run inside a user gesture. Resumes the AudioContext,
@@ -793,19 +972,10 @@ const AUDIO = (() => {
         src.buffer = buf; src.connect(c.destination); src.start(0);
       } catch (_) {}
     }
-    if (first && !muted) {
-      ensureTracks();
-      for (const k of ["dusk", "fog"]) {
-        const a = tracks[k];
-        if (!a) continue;
-        try {
-          const p = a.play();
-          const settle = () => { if (targetVol[k] === 0) safePause(a); };
-          if (p && p.then) p.then(settle).catch(() => {}); else settle();
-        } catch (_) {}
-      }
+    if (!muted) {
+      if (st) syncForState(st);
+      else setAmbience(desiredTrack || "menu", 1000);
     }
-    if (!muted && st) syncForState(st);
   }
 
   function toggle(st) {
@@ -814,12 +984,15 @@ const AUDIO = (() => {
     updateBtn();
     if (muted) {
       stopSting();
+      silenceMusic();
+      clearTimeout(briefTimer);
+      briefTimer = null;
       for (const k of ["dusk", "fog"]) {
         targetVol[k] = 0; curVol[k] = 0;
         if (tracks[k]) { try { tracks[k].volume = 0; } catch (_) {} safePause(tracks[k]); }
       }
     } else {
-      unlock(st && st.phase !== "title" ? st : null);
+      unlock(st || null);
     }
   }
 
@@ -2588,7 +2761,6 @@ function renderGameOver(st) {
     LAST_GAMEOVER_KEY = goKey;
     if (!go.survived) {
       triggerViewEnter(hr);
-      AUDIO.setAmbience(null, 800);
       AUDIO.stingLoss();
     } else if ((go.casualties && go.casualties.length) || go.aced === false && go.rank === 1) {
       AUDIO.sfxSomberDawn();
@@ -2916,7 +3088,7 @@ $("startBtn").addEventListener("click", () => {
   LAST_REVEAL_KEY = null; LAST_GAMEOVER_KEY = null;
   AUDIO.unlock(STATE);
   AUDIO.sfxTorch();
-  AUDIO.setAmbience("dusk", 900);
+  AUDIO.setAmbience("main", 1000);
   let lv = STATE ? STATE.level : 1;
   if (!isLevelUnlocked(lv)) lv = highestUnlocked();
   api("/api/start", { level: lv, avatar: SELECTED_AVATAR });
@@ -2933,7 +3105,7 @@ function startFreshGame(level) {
   let lv = typeof level === "number" ? level : (STATE ? STATE.level : 1);
   if (!isLevelUnlocked(lv)) lv = highestUnlocked();
   SELECTED_AMT = 2; LAST_REVEAL_KEY = null; LAST_GAMEOVER_KEY = null;
-  AUDIO.stopSting(); AUDIO.unlock(STATE); AUDIO.sfxTorch(); AUDIO.setAmbience("dusk", 900);
+  AUDIO.stopSting(); AUDIO.unlock(STATE); AUDIO.sfxTorch(); AUDIO.setAmbience("main", 1000);
   $("rulesBox").classList.add("hidden"); $("rulesToggle").setAttribute("aria-expanded", "false");
   api("/api/new-game", { start: true, level: lv, avatar: SELECTED_AVATAR });
 }

@@ -1,0 +1,54 @@
+Keep the Beacon Lit... you Lazy Git! - 80s instrumental music
+
+Model: ACE-Step 1.5 Turbo (2B DiT + 1.7B LM), generated locally.
+Licence: The official ACE-Step 1.5 model card lists MIT (not Apache-2.0):
+https://huggingface.co/ACE-Step/Ace-Step1.5
+It states that the generated music can be used for commercial purposes.
+The Comfy-Org repackaging of ACE-Step 1.5 lists Apache-2.0:
+https://huggingface.co/Comfy-Org/ACE-Step-1.5
+
+Format: 44.1 kHz stereo. OGG Vorbis quality 5; MP3 160 kbps CBR.
+All generation requests used instrumental=true and a length of 124 seconds.
+
+MAIN GAMEPLAY: beacon_80s_main_loop.ogg / .mp3
+Seed: 19802
+Tempo: 120 BPM, 4/4
+Prompt: 80s retro darksynth, synthwave techno, A minor, minor key, 120 BPM, instrumental only, driving LinnDrum four-on-the-floor kick, big gated snare, pulsing octave analog bass, shimmering bright 16th-note synthesizer arpeggios, eerie mysterious night atmosphere, spooky horror undertones, consistent energy throughout, no vocals
+Duration: 96.000 seconds (48 bars, 4233600 samples)
+Loop: Taken from 20.012 s to 116.013 s of the generated track,
+between detected bar boundaries. The final 2 seconds crossfade into the audio
+immediately preceding the start, so the end flows directly into the beginning.
+OGG: -14.17 LUFS, true peak -2.70 dBTP
+MP3: -14.16 LUFS, true peak -1.64 dBTP
+
+MENU: beacon_80s_menu_loop.ogg / .mp3
+Seed: 19812
+Tempo: 80 BPM, 4/4
+Prompt: 80s retro ambient synthwave, A minor, minor key, 80 BPM, instrumental only, calm relaxing melancholic menu music, slow gentle analog synthesizer arpeggios, warm lush analog pads, subtle pulsing bass, no drums, eerie mysterious night, soft spooky undertone, dreamy dark fantasy
+Duration: 96.000 seconds (32 bars, 4233600 samples)
+Loop: Taken from 9.009 s to 105.009 s of the generated track,
+between detected bar boundaries. The final 3 seconds crossfade into the audio
+immediately preceding the start, so the end flows directly into the beginning.
+OGG: -14.14 LUFS, true peak -1.88 dBTP
+MP3: -14.11 LUFS, true peak -1.18 dBTP
+
+Loop playback: Loop the entire file from start to end. OGG is preferred because it
+stores exact sample boundaries. The MP3 includes gapless metadata, but some MP3
+players may still add a short encoder delay or padding at the loop point.
+The decoded files were checked for discontinuities at the wrap point and clipping.
+
+Candidate comparison (three per track):
+Name   Seed   Vocal stem vs mix
+main1  19801  -77.71 dB
+main2  19802  -37.53 dB
+main3  19803  -41.79 dB
+menu1  19811  -59.76 dB
+menu2  19812  -75.86 dB
+menu3  19813  -37.86 dB
+
+Vocal check: Mel-Band RoFormer separation; a reference mix containing vocals measured
+-8.44 dB. Whisper voice-activity detection found no speech in any candidate.
+
+Key note: The prompts requested minor keys, but the generation gateway does not
+expose a key setting and defaults its key field to C major. Automated key estimates
+were ambiguous, so a consistently minor key could not be confirmed.

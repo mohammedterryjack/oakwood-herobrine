@@ -231,6 +231,8 @@ Three historical balance simulations are skipped because their win-rate threshol
 └── LICENSE                MIT
 ```
 
+Music generated locally with ACE-Step 1.5 ([credits](docs/music-credits.txt)).
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
@@ -240,6 +242,8 @@ MIT. See [LICENSE](LICENSE).
 - **v31** — **See where everyone finished.** On Lv 1–6, the Game Theory tab opens again with every player on one Pareto graph: Emeralds Given against Emeralds Kept. A clear frontier joins the players nobody beat on both counts, and faint dotted lines show how far everyone else is from it. 👑 goes to 1st place, 💀 marks the fallen, and the Fair share line and ★ Team optimum are back too. Below it, a compact "How you could have won" still gives you the better pledge line, night by night. The same version carries the "...you Lazy Git!" tagline onto the title screen.
 
   **Challenges are a read now.** Free-Riders who sense trouble sting back 35% of the time. Bluffers set bait 30% of the time. **Mabel the Shepherd** joins the council on Lv 6, and The Warden now waits only at the end, on Lv 7. That final **Brink** is a three-night stand-off: one Beacon costing 3, 4, then 5 💎. Lock 0 is gone. The Warden uses the local LLM and remembers every night, with a rule-based safety net underneath.
+
+  **A new 80s soundtrack.** A calm synthwave loop plays on the title and level-select screens, and a faster darksynth loop takes over in the game, with a one-second crossfade between them. The old spooky sounds stay as short stings, and the Sound toggle still controls everything.
 
 - **v29** — **Wait for the villagers. Then see how you could have won.** Submit stays locked, with a quiet "Villagers speaking…", until every villager has finished talking. Mash buttons? The server says no (409) while a Dusk is still being written, so the LLM never gets a pile of requests. After Game Over on Lv 1–6, the Game Theory tab replays your seed and tries about 1,200 other pledge lines in the background. Faint dots for every outcome. A frontier from "Best for village" to "Best for you". Your avatar where you finished. 👑 where you would have come 1st. A ghost "You (best)", one line telling you what to give instead, and a night strip with the costliest night marked. Lv 7 keeps its Chicken graph, and its ★ now reads "★ Team optimum". `/debug` shows how long the replay took.
 
