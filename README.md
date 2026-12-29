@@ -13,11 +13,11 @@ A social deduction game that runs entirely on a **Jetson Orin Nano Super**. **Qw
 
 <p>
   <a href="https://github.com/mohammedterryjack/oakwood-herobrine/releases/download/v1.0.0-bakeoff/oakwood-herobrine-demo.mp4">
-    <img src="docs/demo.gif" alt="Oakwood v23 demo: title screen, Lv 1 and Lv 6 Dusk around the campfire semicircle, a 1-on-1 Duel Lock Challenge, the Ward-1 massacre with fallen villagers, the Game-Theory Analysis tab, and Lv 7 Boss: The Brink 1v1 against The Warden with Lock 0" width="800">
+    <img src="docs/demo.gif" alt="Oakwood highlight reel: title screen and premise, campfire Dusk with villager dialogue and the pledge trade-off, the instant night-end Reveal, Lv 7 Boss: The Brink with Lock 0, and the Game-Theory Pareto graph" width="800">
   </a>
 </p>
 
-**[▶ Watch the 74 second demo with sound (1280×720 MP4)](https://github.com/mohammedterryjack/oakwood-herobrine/releases/download/v1.0.0-bakeoff/oakwood-herobrine-demo.mp4)** · [Release v1.0.0-bakeoff](https://github.com/mohammedterryjack/oakwood-herobrine/releases/tag/v1.0.0-bakeoff)
+**[▶ Watch the 37 second highlight reel with sound (1280×720 MP4)](https://github.com/mohammedterryjack/oakwood-herobrine/releases/download/v1.0.0-bakeoff/oakwood-herobrine-demo.mp4)** · [Release v1.0.0-bakeoff](https://github.com/mohammedterryjack/oakwood-herobrine/releases/tag/v1.0.0-bakeoff)
 
 </div>
 
@@ -57,9 +57,9 @@ Pick **Steve** or **Alex**. Only Lv 1 starts open. **Ace = survive, finish 1st, 
 |---|---|
 | ![Lv 6 Dusk with the full council seated around the campfire semicircle, five Beacons, 3-Emerald fuel clusters, and Barnaby, Otto, Vesper, Grim, Bouldor, Bram and The Warden](docs/screenshots/3_lv6_dusk.png) | ![Lv 1 Dusk with Barnaby challenged and a pledge of 3](docs/screenshots/4_challenge_dusk.png) |
 
-| Challenge won: 3 vs 0, +3 Emeralds | Midnight Reveal: speaking villager highlighted |
+| Challenge won: 3 vs 0, +3 Emeralds | Instant night-end Reveal |
 |---|---|
-| ![Midnight Reveal showing Challenge WON vs Barnaby 3 vs 0 plus 3 Emeralds, with Otto speaking beside the campfire](docs/screenshots/5_challenge_won.png) | ![Night-end Reveal with Beacon Held, mini villager icons showing each pledge, and Otto highlighted as the speaker around the campfire](docs/screenshots/6_reveal.png) |
+| ![Midnight Reveal showing Challenge WON vs Barnaby 3 vs 0 plus 3 Emeralds, with Otto speaking beside the campfire](docs/screenshots/5_challenge_won.png) | ![Instant night-end Reveal with Beacon Held, each player's pledge shown at once, and no villager reaction bubble](docs/screenshots/6_reveal.png) |
 
 | Ward-1 massacre: Beacons shattered | Next Dusk: fallen villagers marked with skulls |
 |---|---|
@@ -69,9 +69,9 @@ Pick **Steve** or **Alex**. Only Lv 1 starts open. **Ace = survive, finish 1st, 
 |---|---|
 | ![Game Over summary on Lv 1 showing Level 1 Aced, Lv 2 Unlocked, the Summary and Game Theory tabs, and the Next Lv 2 button](docs/screenshots/9_ace_victory.png) | ![Herobrine Wins banner after both Beacon Wards crack](docs/screenshots/10_herobrine_defeat.png) |
 
-| 1-on-1 Duel Lock: Barnaby challenged you | Game-Theory Analysis: who carried, who took |
+| 1-on-1 Duel Lock: Barnaby challenged you | Game-Theory Analysis: Pareto graph |
 |---|---|
-| ![Lv 4 Midnight Reveal with a 1-on-1 Duel Lock: Barnaby challenged you and you held, 4 vs 3, plus 3 Emeralds](docs/screenshots/13_duel_lock.png) | ![Game Over Game-Theory Analysis tab with carried-or-took KPIs, Contributed vs Bonuses Extracted bars, and the Night-by-Night matrix](docs/screenshots/12_game_theory.png) |
+| ![Lv 4 Midnight Reveal with a 1-on-1 Duel Lock: Barnaby challenged you and you held, 4 vs 3, plus 3 Emeralds](docs/screenshots/13_duel_lock.png) | ![Game Over Game-Theory Analysis tab with the Pareto graph: Emeralds given vs Emeralds kept for You, Barnaby and Otto, the fair-share line, and the ★ Pareto Optimal point](docs/screenshots/12_game_theory.png) |
 
 | Lv 7 · Boss: The Brink: 1v1 face-off and Dusk tell | Lv 7: 🔥 Lock 0 committed |
 |---|---|
@@ -81,9 +81,9 @@ Pick **Steve** or **Alex**. Only Lv 1 starts open. **Ace = survive, finish 1st, 
 |---|---|
 | ![Lv 7 Midnight Reveal: Beacon Held, Steve locked 0 and The Warden paid 3](docs/screenshots/16_lv7_lock_reveal.png) | ![Lv 7 Game Over summary, You Beat The Warden, with hold and swerve counts, Lock 0 counts, and Level 7 Aced](docs/screenshots/17_lv7_gameover.png) |
 
-| Lv 7 Game Theory: night-by-night Chicken matrix | Phone: Lv 7 face-off and Lock 0 |
+| Lv 7 Game Theory: Chicken Pareto graph | Phone: Lv 7 face-off and Lock 0 |
 |---|---|
-| ![Lv 7 Game-Theory Analysis tab with hold and swerve counts, Lock 0 counts, and the night-by-night Chicken matrix of tells, pledges and outcomes](docs/screenshots/18_lv7_theory.png) | ![Phone view at 390px: Lv 7 Boss The Brink 1v1 face-off against The Warden, his Dusk tell, and the Lock 0 button](docs/screenshots/19_phone_lv7.png) |
+| ![Lv 7 Game-Theory Analysis tab with the Chicken Pareto graph: Emeralds given vs Emeralds kept for You and The Warden, the fair-share line, and the ★ Pareto Optimal point](docs/screenshots/18_lv7_theory.png) | ![Phone view at 390px: Lv 7 Boss The Brink 1v1 face-off against The Warden, his Dusk tell, and the Lock 0 button](docs/screenshots/19_phone_lv7.png) |
 
 <p align="center">
   <img src="docs/screenshots/11_phone_dusk.png" alt="Phone view at 390px: Lv 1 Dusk with the campfire semicircle, Ward crystals, two Beacons, the 3-Emerald fuel clusters, villager cards and the pledge picker" width="280">
