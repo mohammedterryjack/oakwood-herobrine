@@ -2,6 +2,8 @@
 
 # Keep the Beacon Lit
 
+### *...you Lazy Git!*
+
 **Bluff. Pledge. Keep the Beacons burning. Don't let Herobrine in.**
 
 An offline AI game of greed and trust. It runs entirely on a **Jetson Orin Nano Super**, and a tiny local model, **Qwen2.5-3B-Instruct (Q4_K_M)**, plays the villagers on the GPU. One Docker container on **AdmiralOS**. No cloud.
