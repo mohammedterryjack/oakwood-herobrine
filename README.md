@@ -1,10 +1,10 @@
 <div align="center">
 
-# Oakwood: Keep the Beacon Lit
+# Keep the Beacon Lit
 
 **Bluff. Pledge. Keep the Beacons burning. Don't let Herobrine in.**
 
-A social deduction game that runs entirely on a **Jetson Orin Nano Super**. **Qwen2.5-3B-Instruct (Q4_K_M)** plays the villagers on the GPU, inside one Docker container on **AdmiralOS**.
+An offline AI game of greed and trust. It runs entirely on a **Jetson Orin Nano Super**, and a tiny local model, **Qwen2.5-3B-Instruct (Q4_K_M)**, plays the villagers on the GPU. One Docker container on **AdmiralOS**. No cloud.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![AdmiralOS · Jetson Orin Nano](https://img.shields.io/badge/AdmiralOS-Jetson%20Orin%20Nano-76B900?logo=nvidia&logoColor=white)](https://docs.admrl.co/core-concepts/jetson-orin-cuda/)
@@ -13,7 +13,7 @@ A social deduction game that runs entirely on a **Jetson Orin Nano Super**. **Qw
 
 <p>
   <a href="https://github.com/mohammedterryjack/oakwood-herobrine/releases/download/v1.0.0-bakeoff/oakwood-herobrine-demo.mp4">
-    <img src="docs/demo.gif" alt="Oakwood highlight reel: title screen and premise, campfire Dusk with villager dialogue and the pledge trade-off, the instant night-end Reveal, Lv 7 Boss: The Brink with Lock 0, and the Game-Theory Pareto graph" width="800">
+    <img src="docs/demo.gif" alt="Highlight reel: title screen and premise, campfire Dusk with villager dialogue and the pledge trade-off, the instant night-end Reveal, Lv 7 Boss: The Brink with Lock 0, and the Game-Theory Pareto graph" width="800">
   </a>
 </p>
 
@@ -26,10 +26,12 @@ A social deduction game that runs entirely on a **Jetson Orin Nano Super**. **Qw
 ## The loop
 
 <p align="center">
-  <img src="docs/game-loop.svg" alt="One night in Oakwood: Dusk, where you secretly pledge any amount from 0 up to your wallet in Emeralds and may Challenge one villager; Midnight, where every 3 Emeralds lights 1 Beacon and a missed goal cracks a Ward; Dawn, survive the level or Ace it with 1st place and 0 casualties to unlock the next level" width="920">
+  <img src="docs/game-loop.svg" alt="One night: Dusk, where you secretly pledge any amount from 0 up to your wallet in Emeralds and may Challenge one villager; Midnight, where every 3 Emeralds lights 1 Beacon and a missed goal cracks a Ward; Dawn, survive the level or Ace it with 1st place and 0 casualties to unlock the next level" width="920">
 </p>
 
-**Keep the lights on, and finish richest.** Every 3 Emeralds lights one Beacon. Each unlit Beacon lets Herobrine take that share of the villagers. The first night a Beacon goes dark is a warning and takes nobody, unless every Beacon is dark. If every villager falls, Herobrine wins.
+Here's the trap. A freeloader ends up richest. But if too many freeload, everyone fails.
+
+Keep the lights on, and finish richest. Every 3 Emeralds lights one Beacon. Each unlit Beacon lets Herobrine take that share of the villagers. The first dark night is a warning and takes nobody, unless every Beacon goes dark. If every villager falls, Herobrine wins.
 
 ## Read the HUD
 
@@ -43,9 +45,13 @@ A social deduction game that runs entirely on a **Jetson Orin Nano Super**. **Qw
   <img src="docs/level-ladder.svg" alt="Level ladder from Lv 1 to Lv 7: Beacons go 2, 3, 3, 3, 4, 5, each Beacon wants 3 Emeralds, nights go 4, 4, 5, 6, 7, 8, and each level adds one villager from Barnaby and Otto up to The Warden; Lv 7 Boss: The Brink is a 1v1 Game of Chicken against The Warden with 1 Ward, 5 nights, 1 Beacon for 3 Emeralds, no Challenges, and a 1-use Lock 0" width="920">
 </p>
 
-**Lv 7 · Boss: The Brink** is the ultimate freeloader face-off. The Warden wants *you* to pay for the light while he keeps his 💎, and he's smart enough to pay up only when he must. It's a 1v1 **Game of Chicken**: 1 Beacon, 5 nights, no Challenges, and you must finish with strictly more 💎 than him. Each night he gives a Dusk tell (75% honest) or burns his 1-use **🔥 Lock 0**; you have one Lock 0 too, which commits you to 0 and makes him pay 3.
+**Lv 7 · Boss: The Brink.** The ultimate freeloader face-off.
 
-Pick **Steve** or **Alex**. Only Lv 1 starts open. **Ace = survive, finish 1st, and lose nobody.** Hidden roles reshuffle every run.
+The Warden wants *you* to pay for the light while he keeps his 💎. He's smart, though. He pays up when he has to. It's a 1v1 **Game of Chicken**: neither of you wants to give in, but if neither does, you both lose. One Beacon. Five nights. No Challenges. Finish with strictly more 💎 than him.
+
+Each night he gives a Dusk tell, honest 75% of the time, or burns his one **🔥 Lock 0**. You get one Lock 0 too. It commits you to 0 and makes him pay 3.
+
+Pick **Steve** or **Alex**. Only Lv 1 starts open. Each level adds a villager. To climb, you need an **Ace**: survive, finish 1st, and lose nobody. Hidden roles reshuffle every run.
 
 ## Screenshots
 
@@ -93,7 +99,7 @@ Pick **Steve** or **Alex**. Only Lv 1 starts open. **Ace = survive, finish 1st, 
 
 ## The Challenge
 
-Free to call. One Challenge a night (**1-on-1 Duel Lock**). If you skip yours, one villager may Challenge you.
+Freeloaders, beware. A Challenge is free to call, and there's one a night (**1-on-1 Duel Lock**). Skip yours, and one villager may Challenge you.
 
 | You gave… | Result |
 |---|---|
@@ -102,13 +108,13 @@ Free to call. One Challenge a night (**1-on-1 Duel Lock**). If you skip yours, o
 
 For the Challenge only, each pledge counts as **at most 4 💎**: a pledge of 7 counts as 4, so 7 vs 4 is a tie (you lose) and 6 vs 3 wins but pays 4. Everything you pledge still goes into the Beacons.
 
-Being cheap never wins a Challenge. And villagers remember: catch a freeloader and the next night they chip in, hoping you come back and tie.
+Being cheap never wins a Challenge. And villagers remember. Catch a freeloader, and next night they chip in, hoping you come back and tie.
 
 ## The villagers are a local LLM
 
-**Qwen2.5-3B-Instruct (Q4_K_M)** runs on the Jetson GPU through `llama.cpp`. No cloud, no API keys. It uses Flash Attention, a q8_0 KV cache, a 2048-token context, and prompt caching (`cache_prompt: true`).
+The villagers are played by **Qwen2.5-3B-Instruct (Q4_K_M)**, running on the Jetson GPU through `llama.cpp`. No cloud. No API keys. It uses Flash Attention, a q8_0 KV cache, a 2048-token context, and prompt caching (`cache_prompt: true`).
 
-Each Dusk, one batched call returns every villager's secret bid **and** the line they say out loud, so the bluff comes from the same decision as the bid. Python is the referee: bids stay within each villager's wallet (0 up to their wallet), and if the model is slow or offline that villager falls back to a deterministic strategy. The game never stalls.
+At Dusk, the villagers talk. One batched call gives every villager's secret bid **and** the line they say out loud, so the bluff comes from the same decision as the bid. Python is the referee. Bids stay inside each villager's wallet. If the model is slow or offline, that villager falls back to a fixed strategy. The game never stalls.
 
 ### Speed on the Jetson
 
@@ -130,23 +136,23 @@ Measured on the Jetson Orin Nano Super, `ghcr.io/mohammedterryjack/oakwood-herob
 - If **every Beacon is dark**, every villager falls. If every villager is gone, **Herobrine wins**. Otherwise you win by surviving every night.
 - Beacons per level: **2, 2, 2, 3, 4, 5**. Nights: **6, 10, 5, 7, 8, 7**. Lv 7 is unchanged: 1 Beacon, 5 nights, and an unlit Beacon crashes both.
 - Hidden roles: Cooperator, Copycat, Free-Rider, Bluffer, Cautious.
-- Survivors rank by Emeralds. First place is *Master of Oakwood*.
+- Survivors rank by Emeralds. First place takes the crown.
 
 <details>
 <summary>Balance notes from 100 simulated games per level</summary>
 
-Built-in villagers, not live LLM bids. Smart play (Challenge a recent 0 or 1 giver, then back off a night) aces Lv 1–6 in **100%, 100%, 94%, 95%, 78%, 75%**. Hoarding almost always ends with Herobrine. Playing nice and never challenging keeps the lights on, but freeloaders finish ahead. Hammering the same freeloader every night walks into their bait.
+These runs use the built-in villagers, not live LLM bids. Smart play means Challenge a recent 0 or 1 giver, then back off a night. It aces Lv 1–6 in **100%, 100%, 94%, 95%, 78%, 75%**. Hoarding almost always ends with Herobrine. Playing nice and never challenging keeps the lights on, but the freeloaders finish ahead. Hammer the same freeloader every night, and you walk into their bait.
 
 </details>
 
-**How you could have won (v29, Lv 1-6).** When the game ends, a background replay checks other pledge lines against the same seed, using the rule-based villagers so copycats and the rest react to what you give. The Game Theory tab shows those outcomes as faint dots, the frontier between saving the village and finishing rich, your avatar where you actually ended, a crown where you would have finished 1st, and the better line to try next time. Lv 7 keeps the Chicken Pareto graph.
+**How you could have won (v29, Lv 1–6).** Game over? Open Game Theory. The game replays your seed with the rule-based villagers, so copycats still follow, and tries about 1,200 other ways you could have pledged. You see every outcome as a faint dot, the frontier from "Best for village" to "Best for you", and your avatar where you really finished. 👑 marks where you would have come 1st. One line tells you what to give instead. Lv 7 keeps its Chicken graph.
 
 ## How it fits together
 
-One `linux/arm64` Docker container on the Jetson, run by AdmiralOS. Python serves the game and the voxel art, and asks local `llama-server`, running Qwen2.5-3B-Instruct (Q4_K_M) on the GPU, for the villagers' bids and lines.
+One `linux/arm64` Docker container on the Jetson, run by AdmiralOS. Python serves the game and the voxel art. It asks the local `llama-server`, running Qwen2.5-3B-Instruct (Q4_K_M) on the GPU, for the villagers' bids and lines.
 
 <p align="center">
-  <img src="docs/architecture.svg" alt="Oakwood architecture: AdmiralOS deploys the linux/arm64 container running the Python HTTP server, local llama.cpp CUDA server, and Pillow sprite renderer, serving the Beacon Council web UI" width="880">
+  <img src="docs/architecture.svg" alt="Architecture: AdmiralOS deploys the linux/arm64 container running the Python HTTP server, local llama.cpp CUDA server, and Pillow sprite renderer, serving the Beacon Council web UI" width="880">
 </p>
 
 ## Run it on a Jetson with AdmiralOS
@@ -227,7 +233,7 @@ MIT. See [LICENSE](LICENSE).
 
 ## Changelog
 
-- **v29** - **No spam-skipping, and "How you could have won"**: Submit stays locked, with a quiet "Villagers speaking...", until every villager has finished their Dusk line, and the server answers 409 to any pledge or Next Night while a Dusk is still being generated, so mashing buttons cannot pile up LLM calls. After Game Over on Lv 1-6, the Game Theory tab replays your seed with the rule-based villagers and tries about 1,200 other pledge lines in the background. It plots villagers alive against your final Emeralds, draws the frontier from "Best for village" to "Best for you", marks your real game with your avatar, crowns frontier spots where you finish 1st, and shows a ghost "You (best)" with one line saying what to give instead, plus a night strip with the costliest night highlighted. Lv 7 keeps its Chicken Pareto graph, and its star is now labelled "Team optimum". The debug endpoint reports the analysis time.
+- **v29** — **Wait for the villagers. Then see how you could have won.** Submit stays locked, with a quiet "Villagers speaking…", until every villager has finished talking. Mash buttons? The server says no (409) while a Dusk is still being written, so the LLM never gets a pile of requests. After Game Over on Lv 1–6, the Game Theory tab replays your seed and tries about 1,200 other pledge lines in the background. Faint dots for every outcome. A frontier from "Best for village" to "Best for you". Your avatar where you finished. 👑 where you would have come 1st. A ghost "You (best)", one line telling you what to give instead, and a night strip with the costliest night marked. Lv 7 keeps its Chicken graph, and its ★ now reads "★ Team optimum". `/debug` shows how long the replay took.
 
 - **Complete Dusk lines** — Dusk grammar requires 6–10 words and terminal punctuation, with a distinct voice hint for each villager. Incomplete or mangled lines fall back for that villager only, and /debug reports parse, repair and fallback counters.
 
