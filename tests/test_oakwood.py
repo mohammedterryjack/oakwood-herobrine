@@ -2360,7 +2360,7 @@ class TestV22JetsonLLMSpeedups(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
 
     def test_entrypoint_cpu_defaults_unchanged_without_jetson_env(self):
-        args = self._entrypoint_args({})
+        args = TestV22JetsonLLMSpeedups()._entrypoint_args({})
         self.assertIn("-c 4096", args)
         for flag in ("-fa", "-md", "-ctk", "--spec-draft-n-max", "--draft-max"):
             self.assertNotIn(flag, args.split())
@@ -2368,7 +2368,7 @@ class TestV22JetsonLLMSpeedups(unittest.TestCase):
     def test_entrypoint_jetson_speedup_flags(self):
         import tempfile
         with tempfile.NamedTemporaryFile(suffix=".gguf") as draft:
-            args = self._entrypoint_args({
+            args = TestV22JetsonLLMSpeedups()._entrypoint_args({
                 "LLAMA_FLASH_ATTN": "1", "LLM_CTX": "2048", "LLAMA_NGL": "99",
                 "DRAFT_MODEL_PATH": draft.name,
             }).split()
@@ -2384,7 +2384,7 @@ class TestV22JetsonLLMSpeedups(unittest.TestCase):
         self.assertNotIn("--draft-max", args)
 
     def test_entrypoint_skips_missing_draft_model(self):
-        args = self._entrypoint_args({"LLAMA_FLASH_ATTN": "1", "DRAFT_MODEL_PATH": "/nonexistent/draft.gguf"}).split()
+        args = TestV22JetsonLLMSpeedups()._entrypoint_args({"LLAMA_FLASH_ATTN": "1", "DRAFT_MODEL_PATH": "/nonexistent/draft.gguf"}).split()
         self.assertNotIn("-md", args)
         self.assertIn("-fa", args)
 
@@ -2834,3 +2834,40 @@ class TestCompactDuskAndSpec(unittest.TestCase):
             except Exception:
                 proc.kill()
         self.assertTrue(started, "app did not start while llama was still unhealthy")
+
+
+    def test_llama_knobs_are_env_overridable(self):
+        import tempfile
+        with tempfile.NamedTemporaryFile(suffix=".gguf") as draft:
+            args = TestV22JetsonLLMSpeedups()._entrypoint_args({
+                "LLAMA_FLASH_ATTN": "1",
+                "DRAFT_MODEL_PATH": draft.name,
+                "LLAMA_SPEC_TYPE": "none",
+                "LLAMA_KV_TYPE": "f16",
+                "LLAMA_UBATCH": "256",
+                "LLAMA_THREADS": "6",
+                "LLAMA_PARALLEL": "2",
+                "APP_SERVER": "/bin/true",
+            }).split()
+        self.assertNotIn("--spec-type", args)
+        self.assertNotIn("-md", args)
+        self.assertEqual(args[args.index("-ctk") + 1], "f16")
+        self.assertEqual(args[args.index("-ub") + 1], "256")
+        self.assertEqual(args[args.index("-t") + 1], "6")
+        self.assertEqual(args[args.index("-np") + 1], "2")
+
+    def test_ngram_simple_does_not_load_draft_model(self):
+        import tempfile
+        with tempfile.NamedTemporaryFile(suffix=".gguf") as draft:
+            args = TestV22JetsonLLMSpeedups()._entrypoint_args({
+                "DRAFT_MODEL_PATH": draft.name,
+                "LLAMA_SPEC_TYPE": "ngram-simple",
+                "APP_SERVER": "/bin/true",
+            }).split()
+        self.assertEqual(args[args.index("--spec-type") + 1], "ngram-simple")
+        self.assertNotIn("-md", args)
+
+    def test_default_jetson_draft_max_is_3(self):
+        df = (ROOT / "Dockerfile.jetson").read_text(encoding="utf-8")
+        self.assertIn("LLAMA_DRAFT_MAX=3", df)
+        self.assertNotIn("LLAMA_DRAFT_MAX=6", df)

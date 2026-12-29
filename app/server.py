@@ -344,6 +344,15 @@ class Handler(BaseHTTPRequestHandler):
                 "uptime_s": round(time.time() - START_TIME, 1),
             }))
 
+        if path == "/debug":
+            lc = get_llm_status()
+            return self.send(200, json.dumps({
+                "ok": True,
+                "llm": lc["alive"],
+                "model": lc["model"],
+                "timings": dict(getattr(llm, "LAST_TIMINGS", {})),
+            }))
+
         if path == "/api/state":
             return self.send(200, json.dumps(self._enriched_state()))
 

@@ -396,6 +396,9 @@ def _valid_line(text, limit):
 PARSE_STATS = {"strict": 0, "salvage": 0, "repair": 0, "fail": 0}
 
 
+LAST_TIMINGS = {}
+
+
 def _log_timings(out, kind="llm"):
     """One compact server-side line with llama.cpp timings, including draft stats when present."""
     timings = out.get("timings") if isinstance(out, dict) else None
@@ -410,6 +413,14 @@ def _log_timings(out, kind="llm"):
             return
     keys = ("prompt_n", "predicted_n", "predicted_per_second", "prompt_per_second", "draft_n", "draft_n_accepted")
     bits = [f"{k}={timings[k]}" for k in keys if k in timings and timings[k] is not None]
+    draft_n = timings.get("draft_n") or 0
+    accepted = timings.get("draft_n_accepted") or 0
+    if draft_n:
+        bits.append("draft_accept=%.3f" % (float(accepted) / float(draft_n)))
+    LAST_TIMINGS.clear()
+    LAST_TIMINGS.update({"kind": kind, **{k: timings[k] for k in keys if k in timings}})
+    if draft_n:
+        LAST_TIMINGS["draft_accept"] = round(float(accepted) / float(draft_n), 3)
     print(f"{kind}_timings " + " ".join(bits), flush=True)
 
 

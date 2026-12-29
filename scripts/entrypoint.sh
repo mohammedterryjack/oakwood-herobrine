@@ -13,6 +13,12 @@ set -eu
 export LLAMA_URL="${LLAMA_URL:-http://127.0.0.1:8092}"
 LLAMA_PORT="${LLAMA_URL##*:}"
 MODEL_PATH="${MODEL_PATH:-${LLM_MODEL_PATH:-/app/models/llm/qwen2.5-1.5b-instruct-q4_k_m.gguf}}"
+# LLAMA_MODEL_QUANT is reserved for a Q4_0 file. The image ships Q4_K_M only.
+if [ "${LLAMA_MODEL_QUANT:-}" = "q4_0" ] && [ -f /app/models/llm/qwen2.5-3b-instruct-q4_0.gguf ]; then
+  MODEL_PATH=/app/models/llm/qwen2.5-3b-instruct-q4_0.gguf
+elif [ "${LLAMA_MODEL_QUANT:-}" = "q4_0" ]; then
+  echo "ERROR LLAMA_MODEL_QUANT=q4_0 requested but q4_0 file is not in the image; using ${MODEL_PATH}"
+fi
 LLAMA_PID=""
 APP_PID=""
 SPEC_WATCH_PID=""
@@ -103,13 +109,33 @@ if [ "${START_LLAMA:-1}" = "1" ]; then
   fi
   if [ "${LLAMA_FLASH_ATTN:-0}" = "1" ]; then
     BASE_ARGS="$BASE_ARGS -fa on"
-    if [ "${LLAMA_KV_Q8:-1}" = "1" ]; then
-      BASE_ARGS="$BASE_ARGS -ctk q8_0 -ctv q8_0"
+  fi
+  # KV cache: default stays q8_0 when flash attention is on. LLAMA_KV_TYPE=f16 or q8_0 overrides.
+  KV_TYPE="${LLAMA_KV_TYPE:-}"
+  if [ -z "$KV_TYPE" ] && [ "${LLAMA_FLASH_ATTN:-0}" = "1" ] && [ "${LLAMA_KV_Q8:-1}" = "1" ]; then
+    KV_TYPE="q8_0"
+  fi
+  if [ -n "$KV_TYPE" ]; then
+    if [ "$KV_TYPE" = "q8_0" ] && [ "${LLAMA_FLASH_ATTN:-0}" != "1" ]; then
+      echo "ERROR LLAMA_KV_TYPE=q8_0 needs flash attention; leaving KV cache at f16"
+    else
+      BASE_ARGS="$BASE_ARGS -ctk $KV_TYPE -ctv $KV_TYPE"
     fi
   fi
-  if [ -n "${DRAFT_MODEL_PATH:-}" ] && [ -f "$DRAFT_MODEL_PATH" ] && [ "$SPEC_TYPE" != "none" ]; then
+  if [ -n "${LLAMA_UBATCH:-}" ]; then
+    BASE_ARGS="$BASE_ARGS -ub ${LLAMA_UBATCH}"
+  fi
+  if [ -n "${LLAMA_PARALLEL:-}" ]; then
+    BASE_ARGS="$BASE_ARGS -np ${LLAMA_PARALLEL}"
+  fi
+  if [ "$SPEC_TYPE" = "none" ]; then
+    SPEC_ARGS=""
+  elif [ "$SPEC_TYPE" = "ngram-simple" ]; then
+    SPEC_ARGS="--spec-type ngram-simple"
+  elif [ -n "${DRAFT_MODEL_PATH:-}" ] && [ -f "$DRAFT_MODEL_PATH" ]; then
     SPEC_ARGS="-md $DRAFT_MODEL_PATH -ngld ${LLAMA_NGLD:-99} --spec-type $SPEC_TYPE --spec-draft-n-max ${LLAMA_DRAFT_MAX:-3} --spec-draft-p-min ${LLAMA_DRAFT_PMIN:-0.6}"
   fi
+  echo "llama_knobs spec=${SPEC_TYPE} draft_max=${LLAMA_DRAFT_MAX:-3} p_min=${LLAMA_DRAFT_PMIN:-0.6} kv=${KV_TYPE:-f16} ub=${LLAMA_UBATCH:-default} threads=${LLAMA_THREADS:-4} np=${LLAMA_PARALLEL:-default} model=${MODEL_PATH}"
   start_llama "$BASE_ARGS $SPEC_ARGS"
   if [ -n "$SPEC_ARGS" ]; then
     watch_spec &
