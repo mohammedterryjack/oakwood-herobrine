@@ -2666,3 +2666,22 @@ class TestArchetypeBandsAndDarkClaims(unittest.TestCase):
         self.assertFalse(llm._dark_happened(g))
         msgs = llm.build_dusk_messages(g)
         self.assertIn("No Beacon has gone dark yet", msgs[1]["content"])
+
+    def test_recovered_night_rejects_dark_claim(self):
+        g = self._game(4, seed=1)
+        g.apply_llm_bids({v: 0 for v in g.alive_villagers}, g.night)
+        g.submit_contribution(3)
+        self.assertFalse(g.lost)
+        if g.phase == "reveal":
+            g.advance_night()
+        self.assertGreater(g.history[-1].get("unlit_beacons", 0), 0)
+        self.assertTrue(llm._dark_happened(g))
+        bids = {v: g.clamp_llm_bid(v, 9) for v in g.alive_villagers}
+        g.apply_llm_bids(bids, g.night)
+        g.submit_contribution(g.wallets[G.PLAYER_ID])
+        self.assertEqual(g.history[-1].get("unlit_beacons", 0), 0)
+        if g.phase == "reveal" and not g.lost:
+            g.advance_night()
+        self.assertGreater(g.dark_nights, 0)
+        self.assertFalse(llm._dark_happened(g))
+        self.assertIn("No Beacon went dark last night", llm.build_dusk_messages(g)[1]["content"])

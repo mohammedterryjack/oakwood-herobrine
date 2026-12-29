@@ -446,9 +446,14 @@ _ROLE_BREAK = re.compile(r"\b(golem|pillager|wandering trader|witch|piglin|warde
 
 
 def _dark_happened(game):
+    """True only when last night actually left a Beacon unlit.
+
+    An earlier dark night does not make a later "went dark" line true: the prompt
+    states last night's result, and a recovered night must not be described as dark.
+    """
     if not getattr(game, "history", None):
         return False
-    return int(game.history[-1].get("unlit_beacons", 0) or 0) > 0 or bool(getattr(game, "dark_nights", 0))
+    return int(game.history[-1].get("unlit_beacons", 0) or 0) > 0
 
 
 def _claims_darkness(text):
