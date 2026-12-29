@@ -139,6 +139,8 @@ Built-in villagers, not live LLM bids. Smart play (Challenge a recent 0 or 1 giv
 
 </details>
 
+**How you could have won (v29, Lv 1-6).** When the game ends, a background replay checks other pledge lines against the same seed, using the rule-based villagers so copycats and the rest react to what you give. The Game Theory tab shows those outcomes as faint dots, the frontier between saving the village and finishing rich, your avatar where you actually ended, a crown where you would have finished 1st, and the better line to try next time. Lv 7 keeps the Chicken Pareto graph.
+
 ## How it fits together
 
 One `linux/arm64` Docker container on the Jetson, run by AdmiralOS. Python serves the game and the voxel art, and asks local `llama-server`, running Qwen2.5-3B-Instruct (Q4_K_M) on the GPU, for the villagers' bids and lines.
@@ -224,6 +226,8 @@ python3 -m unittest discover -s tests -p 'test_*.py' -v
 MIT. See [LICENSE](LICENSE).
 
 ## Changelog
+
+- **v29** - **No spam-skipping, and "How you could have won"**: Submit stays locked, with a quiet "Villagers speaking...", until every villager has finished their Dusk line, and the server answers 409 to any pledge or Next Night while a Dusk is still being generated, so mashing buttons cannot pile up LLM calls. After Game Over on Lv 1-6, the Game Theory tab replays your seed with the rule-based villagers and tries about 1,200 other pledge lines in the background. It plots villagers alive against your final Emeralds, draws the frontier from "Best for village" to "Best for you", marks your real game with your avatar, crowns frontier spots where you finish 1st, and shows a ghost "You (best)" with one line saying what to give instead, plus a night strip with the costliest night highlighted. Lv 7 keeps its Chicken Pareto graph, and its star is now labelled "Team optimum". The debug endpoint reports the analysis time.
 
 - **Complete Dusk lines** — Dusk grammar requires 6–10 words and terminal punctuation, with a distinct voice hint for each villager. Incomplete or mangled lines fall back for that villager only, and /debug reports parse, repair and fallback counters.
 

@@ -24,6 +24,7 @@ sys.path.insert(0, str(APP))
 import game as G  # noqa: E402
 import llm  # noqa: E402
 import sprites  # noqa: E402
+import analysis  # noqa: E402
 
 PORT = int(os.environ.get("PORT", "8091"))
 STATIC = APP / "static"
@@ -38,6 +39,24 @@ _SPRITE_CACHE = {}
 _SPRITE_LOCK = threading.Lock()
 _GEN_COUNTER = 0
 _GEN_LOCK = threading.Lock()
+
+# v29: Next-button spam guard. While a Dusk generation is in flight, requests that would
+# start another Dusk (or submit the pledge early) get 409, so LLM requests never queue.
+_DUSK_GATE = threading.Lock()
+_DUSK_RUNNING = False
+_DUSK_PENDING = None  # (game, sync) of the newest Dusk asked for while one was running
+DUSK_REJECTS = {"count": 0}
+
+
+def dusk_in_flight():
+    with _DUSK_GATE:
+        return _DUSK_RUNNING
+
+
+def _dusk_reject(self):
+    DUSK_REJECTS["count"] += 1
+    return self.send(409, json.dumps({"error": "Villagers are still speaking", "dusk_busy": True,
+                                      "state": self._enriched_state()}))
 
 
 def _next_gen():
@@ -96,6 +115,15 @@ def _populate_pledges(game_obj, sync_llm=False):
     if not alive or chicken:
         return
 
+    global _DUSK_RUNNING, _DUSK_PENDING
+    with _DUSK_GATE:
+        if _DUSK_RUNNING:
+            # A previous Dusk call is still on the LLM (e.g. a restart). Run this one after it,
+            # keeping only the newest request so nothing piles up.
+            _DUSK_PENDING = (game_obj, sync_llm)
+            return
+        _DUSK_RUNNING = True
+
     def _worker():
         try:
             pledges, src, bids = llm.generate_dusk(game_obj, use_llm=True)
@@ -111,11 +139,69 @@ def _populate_pledges(game_obj, sync_llm=False):
                 if _current_gen() == gen:
                     game_obj.llm_busy = False
                     game_obj.updated_at = time.time()
+            _dusk_finished()
 
     if sync_llm:
         _worker()
     else:
         threading.Thread(target=_worker, daemon=True).start()
+
+
+def _dusk_finished():
+    global _DUSK_RUNNING, _DUSK_PENDING
+    with _DUSK_GATE:
+        pending = _DUSK_PENDING
+        _DUSK_PENDING = None
+        _DUSK_RUNNING = False
+    if pending is not None:
+        g, sync = pending
+        with g.lock:
+            still_dusk = g.phase == "dusk"
+        if still_dusk:
+            _populate_pledges(g, sync_llm=sync)
+
+
+# ---- v29: "How you could have won" analysis, computed in the background at Game Over ----
+_ANALYSIS_LOCK = threading.Lock()
+_ANALYSIS = {"key": None, "result": None, "running": False, "failed": False, "ms": None, "rollouts": None}
+
+
+def _analysis_key(game_obj):
+    return (game_obj.seed, game_obj.level, game_obj.avatar, len(game_obj.history))
+
+
+def _start_analysis(game_obj):
+    with game_obj.lock:
+        if game_obj.phase != "gameover" or game_obj.chicken or not game_obj.history:
+            return
+        key = _analysis_key(game_obj)
+    with _ANALYSIS_LOCK:
+        if _ANALYSIS["key"] == key:
+            return
+        _ANALYSIS.update({"key": key, "result": None, "running": True, "failed": False})
+
+    def _worker():
+        try:
+            res = analysis.analyse(game_obj)
+        except Exception as e:
+            print("analysis_error %s" % e, flush=True)
+            res = None
+        with _ANALYSIS_LOCK:
+            if _ANALYSIS["key"] == key:
+                _ANALYSIS["result"] = res
+                _ANALYSIS["running"] = False
+                _ANALYSIS["failed"] = res is None
+                if res:
+                    _ANALYSIS["ms"] = res["ms"]
+                    _ANALYSIS["rollouts"] = res["rollouts"]
+                    print("analysis_ms=%s rollouts=%s" % (res["ms"], res["rollouts"]), flush=True)
+
+    threading.Thread(target=_worker, daemon=True).start()
+
+
+def analysis_debug():
+    with _ANALYSIS_LOCK:
+        return {"ms": _ANALYSIS["ms"], "rollouts": _ANALYSIS["rollouts"], "running": _ANALYSIS["running"]}
 
 
 def _populate_reveal_and_maybe_debrief(game_obj, record):
@@ -131,6 +217,7 @@ def _populate_reveal_and_maybe_debrief(game_obj, record):
             game_obj.llm_busy = False
     if is_over:
         _populate_debrief(game_obj)
+        _start_analysis(game_obj)
 
 
 def _populate_debrief(game_obj):
@@ -241,6 +328,24 @@ class Handler(BaseHTTPRequestHandler):
         lc = get_llm_status()
         st["llm"] = lc["alive"]
         st["model"] = lc["model"]
+        st["dusk_busy"] = dusk_in_flight()
+        if st.get("phase") == "gameover" and not st.get("chicken"):
+            with _ANALYSIS_LOCK:
+                key = _ANALYSIS["key"]
+                res = _ANALYSIS["result"]
+                running = _ANALYSIS["running"]
+                failed = _ANALYSIS["failed"]
+            with GAME.lock:
+                cur = _analysis_key(GAME)
+            if key == cur and res is not None:
+                st["how_you_could_have_won"] = res
+            elif key == cur and running:
+                st["how_you_could_have_won"] = {"pending": True}
+            elif key == cur and failed:
+                st["how_you_could_have_won"] = None
+            else:
+                _start_analysis(GAME)
+                st["how_you_could_have_won"] = {"pending": True}
         return st
 
     def _serve_art(self, path):
@@ -352,6 +457,9 @@ class Handler(BaseHTTPRequestHandler):
                 "model": lc["model"],
                 "timings": dict(getattr(llm, "LAST_TIMINGS", {})),
                 "dusk": llm.dusk_stats(),
+                "dusk_busy": dusk_in_flight(),
+                "dusk_rejects": DUSK_REJECTS["count"],
+                "analysis": analysis_debug(),
             }))
 
         if path == "/api/state":
@@ -386,6 +494,9 @@ class Handler(BaseHTTPRequestHandler):
             d = self.body_json()
         except ValueError as e:
             return self.send(400, json.dumps({"error": str(e)}))
+
+        if path in ("/api/contribute", "/api/next-night") and dusk_in_flight():
+            return _dusk_reject(self)
 
         if path in ("/api/new-game", "/api/reset"):
             seed = d.get("seed")
@@ -499,6 +610,7 @@ class Handler(BaseHTTPRequestHandler):
                 _populate_pledges(GAME)
             elif new_phase == "gameover":
                 _populate_debrief(GAME)
+                _start_analysis(GAME)
             return self.send(200, json.dumps(self._enriched_state()))
 
         return self.send(404, json.dumps({"error": "not found"}))

@@ -361,6 +361,22 @@
     .camp-seat img, .camp-seat .rim { border-radius: 7px; }
   }
 
+  .speaking-note { margin: 6px 0 0; text-align: center; font-size: 11.5px; font-weight: 700; color: var(--muted); letter-spacing: 0.02em; opacity: 0.85; }
+  .hw-title { margin: 2px 0 4px; text-align: center; font-size: 12.5px; font-weight: 900; color: #e2e8f0; letter-spacing: 0.03em; }
+  .hw-summary { margin: 6px 2px 4px; text-align: center; font-size: 12.5px; font-weight: 800; color: #fde68a; }
+  .hw-lbl { font-weight: 800; paint-order: stroke; stroke: #0f1320; stroke-width: 3px; stroke-linejoin: round; }
+  .hw-lbl-vill { fill: #c4b5fd; } .hw-lbl-you { fill: #fcd34d; } .hw-lbl-me { fill: #a7f3d0; } .hw-lbl-ghost { fill: #f8fafc; }
+  .hw-strip { display: flex; gap: 3px; justify-content: center; margin: 4px 0 2px; }
+  .hw-strip-keys, .hw-night { display: flex; flex-direction: column; align-items: center; min-width: 0; flex: 1 1 0; max-width: 44px; font-size: 10.5px; font-weight: 800; border-radius: 6px; padding: 2px 0; }
+  .hw-night { background: #151b2b; border: 1px solid #2a3348; color: #cbd5e1; }
+  .hw-night b { font-size: 9px; color: #93a1bf; }
+  .hw-night .hw-best, .hw-strip-keys .hw-best { color: #f8fafc; }
+  .hw-night .hw-you, .hw-strip-keys .hw-you { color: #6ee7b7; }
+  .hw-strip-keys { color: var(--muted); font-size: 9.5px; flex: 0 0 auto; padding-right: 2px; }
+  .hw-night.costly { border-color: #f87171; box-shadow: 0 0 0 1px rgba(248,113,113,0.6) inset; background: rgba(248,113,113,0.12); }
+  .hw-k-front { width: 14px; height: 0; border-top: 2px solid #a78bfa; }
+  .hw-k-ghost { width: 10px; height: 10px; border-radius: 50%; border: 1.5px dashed #f8fafc; }
+  @media (max-width: 420px) { .hw-night, .hw-strip-keys { font-size: 9.5px; } .hw-strip { gap: 2px; } }
   /* ===== v25: Pareto graph (Game Theory tab) ===== */
   .pareto-card { background: #0f1320; border: 1px solid var(--border); border-radius: 14px; padding: 8px 8px 6px; }
   .pareto-chart { width: 100%; }
@@ -977,6 +993,7 @@ async function apiNow(path, body) {
       : { method: "GET" };
     const r = await fetch(path, opts);
     const data = await r.json();
+    if (r.status === 409) { if (data.state) render(data.state); return; }
     if (!r.ok) { showErr(data.error || "Request failed"); return; }
     render(data);
   } catch (e) { showErr("Connection error: " + e.message); }
@@ -984,7 +1001,7 @@ async function apiNow(path, body) {
 }
 function schedulePoll() {
   if (POLL_TIMER) clearTimeout(POLL_TIMER);
-  if (STATE && STATE.llm_busy) {
+  if (STATE && (STATE.llm_busy || (STATE.how_you_could_have_won && STATE.how_you_could_have_won.pending))) {
     POLL_TIMER = setTimeout(async () => {
       try { const r = await fetch("/api/state"); if (r.ok) render(await r.json()); } catch (_) {}
     }, 450);
@@ -1458,6 +1475,43 @@ function streamSingleLine(kind, sig, el, skip, speaker) {
   streamLater(step, st.delay);
 }
 
+
+// ===== v29: Next-button spam guard =====
+var SPEAK_TIMER = null;
+function duskSpeechDone(st) {
+  // Every villager's Dusk line has arrived (LLM done) and fully streamed.
+  if (!st || st.phase !== "dusk") return true;
+  if (st.llm_busy && !isChicken(st)) return false;
+  if (st.dusk_busy && !isChicken(st)) return false;
+  const d = WORD_STREAM.dusk;
+  const key = st.seed + ":" + st.level + ":" + st.night;
+  if (!d || d.key !== key) return false;
+  return !!d.done && !d.waiting;
+}
+function syncSpeakGate(st) {
+  const btn = $("submitBtn");
+  if (!btn) return;
+  let note = $("speakingNote");
+  if (!note) {
+    note = document.createElement("p");
+    note.id = "speakingNote";
+    note.className = "speaking-note hidden";
+    note.setAttribute("aria-live", "polite");
+    note.textContent = "Villagers speaking\u2026";
+    btn.insertAdjacentElement("afterend", note);
+  }
+  if (SPEAK_TIMER) { clearTimeout(SPEAK_TIMER); SPEAK_TIMER = null; }
+  if (!st || st.phase !== "dusk") { note.classList.add("hidden"); return; }
+  const ready = duskSpeechDone(st);
+  btn.disabled = !ready;
+  btn.setAttribute("aria-disabled", String(!ready));
+  note.classList.toggle("hidden", ready);
+  if (!ready) {
+    // Streaming finishes on timers without a re-render, so re-check shortly.
+    SPEAK_TIMER = setTimeout(() => { SPEAK_TIMER = null; if (STATE) syncSpeakGate(STATE); }, 120);
+  }
+}
+
 function render(st) {
   const phaseChanged = st.phase !== LAST_PHASE;
   // v24: a phase or level change stops any word-streaming timers from the previous screen.
@@ -1512,6 +1566,7 @@ function render(st) {
   if (st.phase === "reveal") renderReveal(st);
   if (st.phase === "gameover") renderGameOver(st);
   renderCamp(st);
+  syncSpeakGate(st);
 }
 
 function isChicken(st) { return !!(st && st.level === 7 && st.chicken); }
@@ -1934,6 +1989,190 @@ function fmtSigned(n) { return (n > 0 ? "+" : (n < 0 ? "\u2212" : "")) + Math.ab
 function chickenOutcomeLabel(o) {
   return { crash: "Crash \uD83D\uDCA5", you_held: "You held", warden_held: "Warden held", both_held: "Both held", both_swerved: "Both swerved" }[o] || o;
 }
+
+// ===== v29: "How you could have won" (Lv 1-6 Game Theory tab) =====
+function hwPlaceLabels(labels, obstacles, W, H) {
+  // Try candidate spots first, then a ring of offsets; keep the spot with the least overlap.
+  const placed = [];
+  for (const lb of labels) {
+    const cands = lb.cands.slice();
+    for (const c of lb.cands) {
+      for (const [dx, dy] of [[0, -16], [0, 16], [0, -30], [0, 30], [-22, 0], [22, 0], [-22, -16], [22, -16], [-22, 16], [22, 16], [0, 44], [0, -44]]) {
+        cands.push({ x: c.x + dx, y: c.y + dy });
+      }
+    }
+    let best = null, bestHits = Infinity;
+    for (const c of cands) {
+      const x = Math.max(2, Math.min(W - lb.w - 2, c.x));
+      const y = Math.max(2, Math.min(H - lb.h - 2, c.y));
+      const rect = { x: x, y: y, w: lb.w, h: lb.h };
+      let hits = 0;
+      for (const o of obstacles) if (paretoRectsHit(rect, o, 1)) hits++;
+      for (const o of placed) if (paretoRectsHit(rect, o, 2)) hits += 3;
+      // prefer staying near the preferred spot
+      const pref = lb.cands[0];
+      hits += Math.hypot(x - pref.x, y - pref.y) / 400;
+      if (hits < bestHits) { bestHits = hits; best = rect; }
+    }
+    lb.rect = best;
+    placed.push(best);
+  }
+  return labels;
+}
+function howWonSvg(hw, W, avatar) {
+  const phone = W < 420;
+  const H = Math.round(Math.max(250, Math.min(380, W * (phone ? 0.92 : 0.66))));
+  const fs = phone ? 9.5 : 11;
+  const m = { l: phone ? 30 : 40, r: phone ? 14 : 20, t: phone ? 26 : 28, b: phone ? 36 : 40 };
+  const pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const samples = hw.samples || [];
+  const act = hw.actual || { alive: 0, emeralds: 0 };
+  const best = hw.best;
+  const nVill = Math.max(1, hw.villagers_total || 0, ...samples.map(p => p[0]), act.alive);
+  const maxY = Math.max(1, ...samples.map(p => p[1]), act.emeralds, best ? best.emeralds : 0);
+  const sy = paretoNiceStep(maxY, 5);
+  const yMax = Math.ceil(maxY * 1.12 / sy) * sy;
+  const X = v => m.l + pw * (v + 0.0) / nVill * 0.94 + pw * 0.03;
+  const Y = v => m.t + ph - ph * v / yMax;
+  const out = [];
+  out.push('<svg class="pareto-svg hw-svg" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="How you could have won: villagers alive versus your final Emeralds">');
+  out.push('<defs><marker id="hwArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f8fafc"/></marker>' +
+    '<clipPath id="hwAv"><circle cx="0" cy="0" r="10"/></clipPath></defs>');
+  out.push('<rect x="0.5" y="0.5" width="' + (W - 1) + '" height="' + (H - 1) + '" rx="12" fill="#0f1320" stroke="#2a3348"/>');
+  for (let v = 0; v <= nVill; v++) {
+    const x = X(v).toFixed(1);
+    out.push('<line x1="' + x + '" y1="' + m.t + '" x2="' + x + '" y2="' + (m.t + ph) + '" stroke="rgba(148,163,184,0.10)"/>');
+    out.push('<text x="' + x + '" y="' + (m.t + ph + 13) + '" text-anchor="middle" class="pa-tick">' + v + '</text>');
+  }
+  for (let v = 0; v <= yMax + 1e-9; v += sy) {
+    const y = Y(v).toFixed(1);
+    out.push('<line x1="' + m.l + '" y1="' + y + '" x2="' + (m.l + pw) + '" y2="' + y + '" stroke="rgba(148,163,184,0.13)"/>');
+    out.push('<text x="' + (m.l - 5) + '" y="' + (Number(y) + 3.5).toFixed(1) + '" text-anchor="end" class="pa-tick">' + paretoFmt(v) + '</text>');
+  }
+  out.push('<line x1="' + m.l + '" y1="' + m.t + '" x2="' + m.l + '" y2="' + (m.t + ph) + '" stroke="#475569"/>');
+  out.push('<line x1="' + m.l + '" y1="' + (m.t + ph) + '" x2="' + (m.l + pw) + '" y2="' + (m.t + ph) + '" stroke="#475569"/>');
+  out.push('<text x="' + (m.l + pw / 2).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle" class="pa-axis">Villagers alive \u2192</text>');
+  out.push('<text transform="translate(' + (phone ? 10 : 12) + ',' + (m.t + ph / 2).toFixed(1) + ') rotate(-90)" text-anchor="middle" class="pa-axis">Your final \uD83D\uDC8E \u2192</text>');
+
+  // faint sampled outcomes
+  const seen = new Set();
+  for (const p of samples) {
+    const k = p[0] + ":" + p[1];
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push('<circle class="hw-dot" cx="' + X(p[0]).toFixed(1) + '" cy="' + Y(p[1]).toFixed(1) + '" r="' + (phone ? 3 : 3.6) + '" fill="#94a3b8" fill-opacity="0.28"/>');
+  }
+  // frontier staircase through non-dominated outcomes
+  const front = (hw.frontier || []).slice().sort((a, b) => a[0] - b[0]);
+  if (front.length >= 2) {
+    const d = [];
+    front.forEach((p, i) => {
+      const x = X(p[0]), y = Y(p[1]);
+      if (i === 0) d.push("M" + x.toFixed(1) + "," + y.toFixed(1));
+      else { d.push("L" + x.toFixed(1) + "," + Y(front[i - 1][1]).toFixed(1)); d.push("L" + x.toFixed(1) + "," + y.toFixed(1)); }
+    });
+    out.push('<path class="hw-front" d="' + d.join(" ") + '" fill="none" stroke="#a78bfa" stroke-width="1.8" stroke-opacity="0.9" stroke-linejoin="round"/>');
+  }
+  const obstacles = [];
+  for (const p of front) {
+    out.push('<circle cx="' + X(p[0]).toFixed(1) + '" cy="' + Y(p[1]).toFixed(1) + '" r="3.2" fill="#a78bfa"/>');
+    obstacles.push({ x: X(p[0]) - 4, y: Y(p[1]) - 4, w: 8, h: 8 });
+  }
+  // crowns on frontier points where you finish 1st
+  const wins = new Set((hw.win_points || []).map(p => p[0] + ":" + p[1]));
+  for (const p of front) {
+    if (!wins.has(p[0] + ":" + p[1])) continue;
+    const cx = X(p[0]), cy = Y(p[1]) - 12;
+    out.push('<text class="hw-crown" x="' + cx.toFixed(1) + '" y="' + (cy + 4).toFixed(1) + '" text-anchor="middle" font-size="' + (phone ? 10 : 12) + '">\uD83D\uDC51</text>');
+    obstacles.push({ x: cx - 7, y: cy - 6, w: 14, h: 12 });
+  }
+  // ghost "You (best)" with arrow to nearest winning frontier point
+  if (best) {
+    const gx = X(best.alive), gy = Y(best.emeralds);
+    if (best.arrow_to) {
+      const tx = X(best.arrow_to[0]), ty = Y(best.arrow_to[1]);
+      if (Math.hypot(tx - gx, ty - gy) > 14) {
+        const ang = Math.atan2(ty - gy, tx - gx);
+        const x1 = gx + Math.cos(ang) * 11, y1 = gy + Math.sin(ang) * 11;
+        const x2 = tx - Math.cos(ang) * 9, y2 = ty - Math.sin(ang) * 9;
+        out.push('<line class="hw-arrow" x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1) + '" stroke="#f8fafc" stroke-width="1.4" stroke-dasharray="3 2" marker-end="url(#hwArrow)"/>');
+      }
+    }
+    out.push('<circle class="hw-ghost" cx="' + gx.toFixed(1) + '" cy="' + gy.toFixed(1) + '" r="10" fill="rgba(248,250,252,0.10)" stroke="#f8fafc" stroke-width="1.6" stroke-dasharray="3 2"/>');
+    obstacles.push({ x: gx - 11, y: gy - 11, w: 22, h: 22 });
+  }
+  // actual game: solid avatar marker
+  const ax = X(act.alive), ay = Y(act.emeralds);
+  const av = avatar === "alex" ? "alex" : "steve";
+  out.push('<g class="hw-actual" transform="translate(' + ax.toFixed(1) + ',' + ay.toFixed(1) + ')">' +
+    '<circle r="12" fill="#0f1320" stroke="#34d399" stroke-width="2.4"/>' +
+    '<image href="/img/' + av + '.webp' + IMG_V + '" x="-10" y="-10" width="20" height="20" clip-path="url(#hwAv)" preserveAspectRatio="xMidYMid slice"/></g>');
+  obstacles.push({ x: ax - 13, y: ay - 13, w: 26, h: 26 });
+
+  // labels with collision avoidance
+  const labels = [];
+  const tw = t => t.length * fs * 0.58 + 4;
+  if (front.length) {
+    const vill = front[front.length - 1];
+    const you = front.reduce((a, b) => (b[1] > a[1] ? b : a), front[0]);
+    const vx = X(vill[0]), vy = Y(vill[1]);
+    labels.push({ text: "Best for village", cls: "hw-lbl-vill", w: tw("Best for village"), h: fs + 4, cands: [
+      { x: vx - tw("Best for village") - 6, y: vy - fs - 8 }, { x: vx - tw("Best for village") + 4, y: vy + 8 },
+      { x: vx - tw("Best for village") - 6, y: vy + 8 }, { x: vx - tw("Best for village") / 2, y: vy - fs - 20 }] });
+    if (you !== vill || front.length === 1) {
+      const ux = X(you[0]), uy = Y(you[1]);
+      labels.push({ text: "Best for you", cls: "hw-lbl-you", w: tw("Best for you"), h: fs + 4, cands: [
+        { x: ux + 8, y: uy - fs - 6 }, { x: ux - tw("Best for you") - 8, y: uy - fs - 6 },
+        { x: ux + 8, y: uy + 6 }, { x: ux - tw("Best for you") / 2, y: uy - fs - 18 }] });
+    } else {
+      const ux = X(you[0]), uy = Y(you[1]);
+      labels.push({ text: "Best for you", cls: "hw-lbl-you", w: tw("Best for you"), h: fs + 4, cands: [
+        { x: ux + 8, y: uy - fs - 6 }, { x: ux - tw("Best for you") - 8, y: uy - fs - 6 }, { x: ux + 8, y: uy + 6 }] });
+    }
+  }
+  labels.push({ text: "You", cls: "hw-lbl-me", w: tw("You"), h: fs + 4, cands: [
+    { x: ax - tw("You") / 2, y: ay + 14 }, { x: ax + 14, y: ay - fs / 2 }, { x: ax - tw("You") - 14, y: ay - fs / 2 }, { x: ax - tw("You") / 2, y: ay - fs - 16 }] });
+  if (best) {
+    const gx = X(best.alive), gy = Y(best.emeralds);
+    labels.push({ text: "You (best)", cls: "hw-lbl-ghost", w: tw("You (best)"), h: fs + 4, cands: [
+      { x: gx - tw("You (best)") / 2, y: gy + 13 }, { x: gx + 13, y: gy - fs / 2 }, { x: gx - tw("You (best)") - 13, y: gy - fs / 2 },
+      { x: gx - tw("You (best)") / 2, y: gy - fs - 15 }, { x: gx - tw("You (best)") / 2, y: gy + 26 }] });
+  }
+  hwPlaceLabels(labels, obstacles, W, H);
+  for (const lb of labels) {
+    out.push('<text class="hw-lbl ' + lb.cls + '" x="' + (lb.rect.x + 2).toFixed(1) + '" y="' + (lb.rect.y + fs + 1).toFixed(1) + '" font-size="' + fs + '">' + esc(lb.text) + '</text>');
+  }
+  out.push("</svg>");
+  return out.join("");
+}
+function howWonStrip(best) {
+  if (!best || !best.nights) return "";
+  const cells = best.nights.map(n => {
+    const you = n.you == null ? "\u2013" : n.you;
+    const alt = n.best == null ? "\u2013" : n.best;
+    return '<div class="hw-night' + (n.costly ? " costly" : "") + '" title="Night ' + n.night + '"><b>N' + n.night + '</b><span class="hw-you">' + you + '</span><span class="hw-best">' + alt + '</span></div>';
+  }).join("");
+  return '<div class="hw-strip"><div class="hw-strip-keys"><b></b><span class="hw-you">You</span><span class="hw-best">Best</span></div>' + cells + '</div>';
+}
+function renderHowWon(st, hw) {
+  const pane = $("goTheoryPane");
+  if (!hw || hw.pending) {
+    pane.innerHTML = '<div class="pareto-card"><p class="pareto-take">Checking other lines\u2026</p></div>';
+    return;
+  }
+  const best = hw.best;
+  const summary = best ? best.summary : "No better line found \u2014 well played.";
+  pane.innerHTML =
+    '<div class="pareto-card hw-card"><p class="hw-title">How you could have won</p><div id="howWonChart" class="pareto-chart"></div>' +
+    '<p class="hw-summary">' + esc(summary) + '</p>' + howWonStrip(best) +
+    '<p class="pareto-legend hw-legend"><span>\uD83D\uDC51 1st</span><span><b class="hw-k-front"></b> Frontier</span><span><b class="hw-k-ghost"></b> You (best)</span></p></div>';
+  const chart = $("howWonChart");
+  const W = Math.max(260, Math.floor(chart.clientWidth || pane.clientWidth || 320));
+  const avatar = (st.player && st.player.avatar) || SELECTED_AVATAR;
+  chart.innerHTML = howWonSvg(hw, W, avatar);
+  chart.dataset.w = String(W);
+}
+
 // ===== v25: Game Theory tab = one clean Pareto graph =====
 var PARETO_COLORS = { you: "#34d399", barnaby: "#a3e635", otto: "#38bdf8", witch: "#c084fc", grim: "#f87171",
   golem: "#cbd5e1", piglin: "#fb923c", warden: "#2dd4bf" };
@@ -2088,7 +2327,7 @@ function paretoBuildSvg(pa, W) {
     obstacles.push(best.rect);
   }
   // "\u2605 Optimal" tag beside the star, placed where it covers nothing.
-  const optTxt = "\u2605 Optimal";
+  const optTxt = "\u2605 Team optimum";
   const ow = optTxt.length * fs * 0.62 + 10, oh = fs + 6;
   const optCands = [[ox + 17, oy - oh / 2], [ox - 17 - ow, oy - oh / 2], [ox - ow / 2, oy - 14 - oh], [ox - ow / 2, oy + 14],
     [ox + 10, oy - 12 - oh], [ox - 10 - ow, oy - 12 - oh], [ox + 10, oy + 12], [ox - 10 - ow, oy + 12]];
@@ -2137,12 +2376,13 @@ function paretoTakeaway(pa) {
   return pos === "below" ? "You gave less than your fair share." : pos === "above" ? "You gave more than your fair share." : "You gave your fair share.";
 }
 function renderPareto(st, gt) {
+  if (!isChicken(st)) { renderHowWon(st, st.how_you_could_have_won); return; }
   const pane = $("goTheoryPane");
   const pa = gt.pareto;
   if (!pa) { pane.innerHTML = ""; return; }
   pane.innerHTML =
     '<div class="pareto-card"><div id="paretoChart" class="pareto-chart"></div>' +
-    '<p class="pareto-legend"><span><b class="pa-k-star">\u2605</b> Optimal</span><span><b class="pa-k-fair"></b> Fair share</span><span><b class="pa-k-front"></b> Frontier</span><span>\uD83D\uDC80 Fallen</span></p>' +
+    '<p class="pareto-legend"><span><b class="pa-k-star">\u2605</b> Team optimum</span><span><b class="pa-k-fair"></b> Fair share</span><span><b class="pa-k-front"></b> Frontier</span><span>\uD83D\uDC80 Fallen</span></p>' +
     '<p class="pareto-take">' + esc(paretoTakeaway(pa)) + '</p></div>';
   const chart = $("paretoChart");
   const W = Math.max(260, Math.floor(chart.clientWidth || pane.clientWidth || 320));
@@ -2514,8 +2754,14 @@ $("startBtn").addEventListener("click", () => {
   if (!isLevelUnlocked(lv)) lv = highestUnlocked();
   api("/api/start", { level: lv, avatar: SELECTED_AVATAR });
 });
-$("submitBtn").addEventListener("click", () => { AUDIO.unlock(STATE); AUDIO.sfxSubmit(); api("/api/contribute", { amount: SELECTED_AMT }); });
-$("nextNightBtn").addEventListener("click", () => { cancelFuelAnim(); AUDIO.unlock(STATE); api("/api/next-night", {}); });
+$("submitBtn").addEventListener("click", () => { if (!duskSpeechDone(STATE) || $("submitBtn").disabled) return; AUDIO.unlock(STATE); AUDIO.sfxSubmit(); api("/api/contribute", { amount: SELECTED_AMT }); });
+$("nextNightBtn").addEventListener("click", () => {
+  const nb = $("nextNightBtn");
+  if (nb.disabled || (STATE && STATE.dusk_busy)) return;
+  nb.disabled = true;
+  cancelFuelAnim(); AUDIO.unlock(STATE);
+  Promise.resolve(api("/api/next-night", {})).finally(() => { nb.disabled = false; });
+});
 function startFreshGame(level) {
   let lv = typeof level === "number" ? level : (STATE ? STATE.level : 1);
   if (!isLevelUnlocked(lv)) lv = highestUnlocked();
