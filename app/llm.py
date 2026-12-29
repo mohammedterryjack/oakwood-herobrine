@@ -469,6 +469,9 @@ def valid_pledge(vid, text):
         return ""
     if len(t.split()) > 14:
         return ""
+    # Drop garbled fragments the 3B model sometimes emits; the fallback line is used instead.
+    if re.match(r"^[^A-Za-z]+", t) or re.search(r"\bems\b", t, re.I):
+        return ""
     return t
 
 
@@ -600,7 +603,7 @@ def build_dusk_messages(game):
         "against the fog. For EACH member decide tonight's secret bid and say their Dusk pledge. "
         "The bid is a whole number of Emeralds from 0 up to that member's own wallet (anyone may pledge any "
         "amount 0..wallet into the Beacons), chosen in character "
-        "from their secret persona, wallet, dark Beacons so far, the Beacon goal and the recent history. "
+        "from their secret persona, wallet, dark Beacons so far, the Beacon goal and the recent history. Do not pledge far more than the Beacon goal. "
         "A Challenge compares and pays out at most 4 Emeralds per side, so pledging more than 4 helps the Beacons "
         "but never wins a Challenge by itself. "
         "The pledge is 1 punchy sentence, max 10 words, no numbers, in that character's voice, "

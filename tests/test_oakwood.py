@@ -2585,3 +2585,27 @@ class TestV25InstantRevealAndPareto(unittest.TestCase):
             self.assertIn(needle, html)
         for gone in ("Who carried, who took", "Night by night", "1v1 Game of Chicken</span>"):
             self.assertNotIn(gone, html)
+
+
+class TestLivePledgeGuardrails(unittest.TestCase):
+    def test_wallet_dump_far_above_the_goal_is_pulled_back(self):
+        g = G.BeaconGame(seed=3, level=1)
+        g.start_game()
+        vid = g.villagers[0]
+        g.wallets[vid] = 20
+        stored = g.apply_llm_bids({vid: 19}, g.night)
+        self.assertLessEqual(stored[vid], 4)
+        self.assertLessEqual(stored[vid], g.wallets[vid])
+
+    def test_bid_near_the_goal_stays_uncapped(self):
+        g = G.BeaconGame(seed=3, level=2)
+        g.start_game()
+        vid = g.villagers[0]
+        g.wallets[vid] = 8
+        stored = g.apply_llm_bids({vid: 8}, g.night)
+        self.assertEqual(stored[vid], 8)
+
+    def test_garbled_dusk_lines_are_rejected(self):
+        self.assertEqual(llm.valid_pledge("otto", ", just a bit, to keep trading"), "")
+        self.assertEqual(llm.valid_pledge("barnaby", "Hrmm, ems tonight, feels safe"), "")
+        self.assertTrue(llm.valid_pledge("barnaby", "Hrmm, let's keep the Beacon lit."))

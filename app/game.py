@@ -429,6 +429,14 @@ Lv 7 keeps its single Beacon: unlit means both crash, no warning.
             self.llm_bid_night = None
             self.bid_sources = {}
 
+
+    def _sane_llm_bid(self, vid, amt):
+        """Light guardrail: stop an LLM bid that dumps far more than tonight's Beacon goal."""
+        if amt > self.threshold + 3:
+            planned = self._planned_base_contribution(vid)
+            amt = min(amt, max(4, planned))
+        return max(0, min(self.wallets[vid], amt))
+
     def apply_llm_bids(self, bids, night):
         """Store LLM-proposed bids for `night`, clamped to 0..wallet (pledges are uncapped).
 
@@ -445,7 +453,7 @@ Lv 7 keeps its single Beacon: unlit means both crash, no warning.
                 amt = bids[vid]
                 if isinstance(amt, bool) or not isinstance(amt, int):
                     continue
-                stored[vid] = max(0, min(self.wallets[vid], amt))
+                stored[vid] = self._sane_llm_bid(vid, max(0, min(self.wallets[vid], amt)))
             self.llm_bids = stored
             self.llm_bid_night = night
             self.bid_sources = {
