@@ -2172,7 +2172,7 @@ function renderHowWon(st, hw, pa) {
   chart.innerHTML = graph.svg;
   chart.dataset.w = String(W);
   $("paretoLegend").innerHTML =
-    '<span><b class="pa-k-hero"></b> Optimal frontier</span><span><b class="pa-k-drop"></b> Gap to frontier</span><span><b class="pa-k-star">\u2605</b> Team optimum</span><span><b class="pa-k-fair"></b> Fair share</span>';
+    '<span><b class="pa-k-hero"></b> Optimal frontier</span><span><b class="pa-k-drop"></b> Gap to frontier</span><span><b class="pa-k-star">\u2605</b> Team optimum</span>';
 }
 
 
@@ -2394,8 +2394,13 @@ function paretoCompareLayout(pa, W) {
   const m = { l: phone ? 38 : 46, r: phone ? 18 : 24, t: 28, b: phone ? 38 : 44 };
   const pw = W - m.l - m.r, ph = H - m.t - m.b;
   const opt = pa.optimal || { given: 0, kept: 0 };
+  const livesMode = pa.x_axis === "lives" || (pa.mode !== "chicken" && pts.some(p => p.lives != null));
+  const xv = p => livesMode ? Number(p.lives || 0) : Number(p.given || 0);
+  const optX = livesMode ? Number(opt.lives || 0) : Number(opt.given || 0);
   const fair = Number(pa.fair_share_total != null ? pa.fair_share_total : opt.given) || 0;
-  const maxX = Math.max(1, fair, opt.given, ...pts.map(p => p.given));
+  const maxX = livesMode
+    ? Math.max(1, optX, ...pts.map(p => xv(p)))
+    : Math.max(1, fair, opt.given, ...pts.map(p => p.given));
   const maxY = Math.max(1, opt.kept, ...pts.map(p => p.kept));
   const sx0 = paretoNiceStep(maxX, phone ? 4 : 6), sy0 = paretoNiceStep(maxY, 5);
   const xMax = Math.ceil(maxX * 1.08 / sx0) * sx0, yMax = Math.ceil(maxY * 1.1 / sy0) * sy0;
@@ -2405,7 +2410,7 @@ function paretoCompareLayout(pa, W) {
   const f = n => Number(n).toFixed(1);
   const out = [];
   const R = phone ? (pts.length >= 6 ? 8 : 9) : 11;
-  const markers = pts.map(p => ({ p: p, x: X(p.given), y: Y(p.kept), ox: X(p.given), oy: Y(p.kept) }));
+  const markers = pts.map(p => ({ p: p, x: X(xv(p)), y: Y(p.kept), ox: X(xv(p)), oy: Y(p.kept) }));
   // Spread only overlapping avatars so every player remains visible.
   for (let iter = 0; iter < 100; iter++) {
     let moved = false;
@@ -2432,7 +2437,7 @@ function paretoCompareLayout(pa, W) {
     }
     if (!moved) break;
   }
-  out.push('<svg class="pareto-svg pa-compare" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="Pareto graph: Emeralds given versus Emeralds kept for every player">');
+  out.push('<svg class="pareto-svg pa-compare" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="' + (livesMode ? "Pareto graph: lives on your hands versus Emeralds kept for every player" : "Pareto graph: Emeralds given versus Emeralds kept for every player") + '">');
   out.push('<defs>' + markers.map((mk, i) => '<clipPath id="paCompareClip' + i + '"><circle cx="' + f(mk.x) + '" cy="' + f(mk.y) + '" r="' + R + '"/></clipPath>').join("") +
     '<filter id="paGlow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>');
   out.push('<rect x="0.5" y="0.5" width="' + (W - 1) + '" height="' + (H - 1) + '" rx="12" fill="#0f1320" stroke="#2a3348"/>');
@@ -2453,23 +2458,26 @@ function paretoCompareLayout(pa, W) {
   }
   out.push('<line x1="' + m.l + '" y1="' + m.t + '" x2="' + m.l + '" y2="' + (m.t + ph) + '" stroke="#475569"/>');
   out.push('<line x1="' + m.l + '" y1="' + (m.t + ph) + '" x2="' + (m.l + pw) + '" y2="' + (m.t + ph) + '" stroke="#475569"/>');
-  out.push('<text x="' + f(m.l + pw / 2) + '" y="' + (H - 7) + '" text-anchor="middle" class="pa-axis">Emeralds Given \u2192</text>');
+  out.push('<text x="' + f(m.l + pw / 2) + '" y="' + (H - 7) + '" text-anchor="middle" class="pa-axis">' + (livesMode ? 'Lives on your hands \uD83D\uDC80 \u2192' : 'Emeralds Given \u2192') + '</text>');
   out.push('<text transform="translate(' + (phone ? 11 : 13) + ',' + f(m.t + ph / 2) + ') rotate(-90)" text-anchor="middle" class="pa-axis">Emeralds Kept \u2192</text>');
 
   const fx = X(fair);
-  out.push('<line class="pa-fair" x1="' + f(fx) + '" y1="' + (m.t - 2) + '" x2="' + f(fx) + '" y2="' + (m.t + ph) + '" stroke="#fbbf24" stroke-opacity="0.38" stroke-width="1.2" stroke-dasharray="4 4"/>');
+  if (!livesMode) {
+    out.push('<line class="pa-fair" x1="' + f(fx) + '" y1="' + (m.t - 2) + '" x2="' + f(fx) + '" y2="' + (m.t + ph) + '" stroke="#fbbf24" stroke-opacity="0.38" stroke-width="1.2" stroke-dasharray="4 4"/>');
+  }
   const byId = {};
   for (const p of pts) byId[p.id] = p;
-  const front = (pa.frontier || []).map(id => byId[id]).filter(Boolean).sort((a, b) => a.given - b.given || a.kept - b.kept);
+  const front = (pa.frontier || []).map(id => byId[id]).filter(Boolean).sort((a, b) => xv(a) - xv(b) || a.kept - b.kept);
   const frontierLine = [];
   if (front.length) {
     frontierLine.push({ x: m.l, y: Y(front[0].kept) });
     front.forEach((p, i) => {
-      if (i > 0) frontierLine.push({ x: X(p.given), y: Y(front[i - 1].kept) });
-      frontierLine.push({ x: X(p.given), y: Y(p.kept) });
+      if (i > 0) frontierLine.push({ x: X(xv(p)), y: Y(front[i - 1].kept) });
+      frontierLine.push({ x: X(xv(p)), y: Y(p.kept) });
     });
     const last = front[front.length - 1];
-    frontierLine.push({ x: X(last.given), y: m.t + ph });
+    if (livesMode) frontierLine.push({ x: m.l + pw, y: Y(last.kept) });
+    else frontierLine.push({ x: X(last.given), y: m.t + ph });
     const d = frontierLine.map((p, i) => (i ? "L" : "M") + f(p.x) + "," + f(p.y)).join(" ");
     out.push('<path class="pa-front-halo" d="' + d + '" fill="none" stroke="#8b5cf6" stroke-opacity="0.18" stroke-width="8" stroke-linejoin="round"/>');
     out.push('<path class="pa-front" d="' + d + '" fill="none" stroke="#c4b5fd" stroke-width="' + (phone ? 2.4 : 3) + '" stroke-linejoin="round" stroke-linecap="round"/>');
@@ -2498,7 +2506,7 @@ function paretoCompareLayout(pa, W) {
     out.push('<circle cx="' + f(nearest.x) + '" cy="' + f(nearest.y) + '" r="2.2" fill="#c4b5fd"/>');
   }
 
-  const ox = X(opt.given), oy = Y(opt.kept);
+  const ox = X(optX), oy = Y(opt.kept);
   obstacles.push({ x: ox - 13, y: oy - 13, w: 26, h: 26 });
   for (const mk of markers) obstacles.push({ x: mk.x - R - 2, y: mk.y - R - 2, w: 2 * R + 4, h: 2 * R + 4 });
 
@@ -2532,7 +2540,7 @@ function paretoCompareLayout(pa, W) {
         if (covered) { cross += 12; break; }
       }
       // Prefer labels that do not straddle the Fair share line.
-      if (fx > r.x && fx < r.x + r.w) cross += 3;
+      if (!livesMode && fx > r.x && fx < r.x + r.w) cross += 3;
       let ambiguous = 0;
       if (distance < 60 && lx >= bounds.x && preferredMode) {
         const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
@@ -2570,6 +2578,7 @@ function paretoCompareLayout(pa, W) {
   const fairTxt = "Fair share " + paretoFmt(fair);
   const fw = paretoCompareTextWidth(fairTxt, 10) + 8, fh = 16;
   let fairRect = null;
+  if (!livesMode) {
   for (const yy of [m.t - 20, m.t - 4, m.t + 14, m.t + 34, m.t + 54, m.t + 76, m.t + 100]) {
     for (const xx of [fx + 4, fx - 4 - fw]) {
       const r = { x: xx, y: Math.max(4, yy), w: fw, h: fh };
@@ -2584,6 +2593,7 @@ function paretoCompareLayout(pa, W) {
     if (spot) fairRect = spot.rect;
   }
   if (fairRect) labels.push({ kind: "fair", rect: fairRect, x: fx, y: m.t, distance: 0 });
+  }
 
   const items = markers.map(mk => {
     const p = mk.p;
@@ -2629,7 +2639,7 @@ function paretoCompareLayout(pa, W) {
     const col = PARETO_COLORS[p.is_player ? "you" : p.id] || "#94a3b8";
     const fallen = p.alive === false;
     out.push('<g class="pa-pt' + (fallen ? " fallen" : "") + (p.is_player ? " me" : "") + '" data-id="' + esc(p.id) + '">' +
-      '<title>' + esc(p.name + (fallen ? " \uD83D\uDC80" : "") + (pa.first_place === p.id ? " \uD83D\uDC51" : "") + ": gave " + paretoFmt(p.given) + ", kept " + paretoFmt(p.kept)) + '</title>' +
+      '<title>' + esc(p.name + (fallen ? " \uD83D\uDC80" : "") + (pa.first_place === p.id ? " \uD83D\uDC51" : "") + ": " + (livesMode ? paretoFmt(p.lives || 0) + " lives on their hands" : "gave " + paretoFmt(p.given)) + ", kept " + paretoFmt(p.kept)) + '</title>' +
       '<circle cx="' + f(mk.x) + '" cy="' + f(mk.y) + '" r="' + (R + 1.5) + '" fill="#0f1320" stroke="' + col + '" stroke-width="' + (p.is_player ? 2.8 : 2.4) + '"/>' +
       '<image href="/img/' + esc(p.avatar || p.id) + '.webp' + IMG_V + '" x="' + f(mk.x - R) + '" y="' + f(mk.y - R) + '" width="' + 2 * R + '" height="' + 2 * R + '" clip-path="url(#paCompareClip' + i + ')" preserveAspectRatio="xMidYMid slice"' + (fallen ? ' opacity="0.75"' : "") + '/></g>');
   }

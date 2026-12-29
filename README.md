@@ -79,7 +79,7 @@ Pick **Steve** or **Alex**. Only Lv 1 starts open. Each level adds a villager. T
 
 | 1-on-1 Duel Lock: Barnaby challenged you | Everyone against the optimal frontier |
 |---|---|
-| ![Lv 4 Midnight Reveal with a 1-on-1 Duel Lock: Barnaby challenged you and you held, 4 vs 3, plus 3 Emeralds](docs/screenshots/13_duel_lock.png) | ![Game Over Game Theory tab: every player's Emeralds given against Emeralds kept, with the optimal frontier, dotted gaps to it, the Fair share line and Team optimum; below, How you could have won with night-by-night pledges](docs/screenshots/12_game_theory.png) |
+| ![Lv 4 Midnight Reveal with a 1-on-1 Duel Lock: Barnaby challenged you and you held, 4 vs 3, plus 3 Emeralds](docs/screenshots/13_duel_lock.png) | ![Game Over Game Theory tab: every player's lives on their hands against Emeralds kept, with the optimal frontier, dotted gaps to it and Team optimum; below, How you could have won with night-by-night pledges](docs/screenshots/12_game_theory.png) |
 
 | Lv 7 · Boss: The Brink: 1v1 face-off and Dusk tell | Phone: Lv 7 face-off |
 |---|---|
@@ -148,7 +148,7 @@ These are **v26 figures**, recorded before the v31 Challenge counterplay and the
 
 </details>
 
-**How you could have won (v29, Lv 1–6).** Game over? Open Game Theory. The game replays your seed with the rule-based villagers, so copycats still follow, and tries about 1,200 other ways you could have pledged. The Pareto graph shows every player against the optimal frontier, with dotted lines marking the gap to it. 👑 marks whoever finished 1st. One line tells you what to give instead. Lv 7 shows you and The Warden, plus a chart of all three nights against the rising price.
+**How you could have won (v29, Lv 1–6).** Game over? Open Game Theory. The game replays your seed with the rule-based villagers, so copycats still follow, and tries about 1,200 other ways you could have pledged. The Pareto graph shows every player by lives on their hands against Emeralds kept, against the optimal frontier, with dotted lines marking the gap to it. 👑 marks whoever finished 1st. One line tells you what to give instead. Lv 7 shows you and The Warden, plus a chart of all three nights against the rising price.
 
 ## How it fits together
 
@@ -238,6 +238,8 @@ Music generated locally with ACE-Step 1.5 ([credits](docs/music-credits.txt)).
 MIT. See [LICENSE](LICENSE).
 
 ## Changelog
+
+- **v32** — **Lives on your hands.** On Lv 1–6, the all-players Pareto graph now plots **Lives on your hands** (💀) against **Emeralds kept**. On each dark night that took villagers, that night's deaths are shared among the players in proportion to how far each pledge fell below the fair share. If nobody fell short, the deaths are split equally. A warning night, or any night with no deaths, adds nothing. The frontier is the best trade-off: fewer lives and more Emeralds kept. Avatars, 💀 for the fallen, 👑 for 1st place, ★ Team optimum at a fair share with 0 lives, and the dotted gap to the frontier stay. The Fair share line is gone from this graph, because fair share is no longer an axis. The compact "How you could have won" stays below. Lv 7 is unchanged.
 
 - **v31** — **See where everyone finished.** On Lv 1–6, the Game Theory tab opens again with every player on one Pareto graph: Emeralds Given against Emeralds Kept. A clear frontier joins the players nobody beat on both counts, and faint dotted lines show how far everyone else is from it. 👑 goes to 1st place, 💀 marks the fallen, and the Fair share line and ★ Team optimum are back too. Below it, a compact "How you could have won" still gives you the better pledge line, night by night. The same version carries the "...you Lazy Git!" tagline onto the title screen.
 

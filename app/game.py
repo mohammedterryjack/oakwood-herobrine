@@ -1371,6 +1371,36 @@ Lv 7 keeps its single Beacon: unlit means both crash, no warning.
         }
         return {"summary": summary, "nights": nights, "players": players, "pareto": self.pareto_stats(players)}
 
+
+    def lives_on_your_hands(self):
+        """v32: blame for deaths, summed over the game.
+
+        On each dark night that killed someone, split that night's deaths among the
+        players who pledged that night, in proportion to how far each pledge fell
+        below that night's fair share, max(0, fair - pledge). Fair share is the
+        night's threshold divided by the players who pledged. If nobody fell short,
+        split the deaths equally. Nights with no deaths, including a warning, add nothing.
+        """
+        blame = {pid: 0.0 for pid in self.all_players}
+        for h in self.history:
+            deaths = len(h.get("killed_this_night") or [])
+            if deaths <= 0:
+                continue
+            contrib = h.get("contributions") or {}
+            if not contrib:
+                continue
+            fair = h["threshold"] / float(len(contrib))
+            short = {pid: max(0.0, fair - float(amount)) for pid, amount in contrib.items()}
+            total_short = sum(short.values())
+            if total_short <= 1e-12:
+                share = deaths / float(len(contrib))
+                for pid in contrib:
+                    blame[pid] = blame.get(pid, 0.0) + share
+            else:
+                for pid, gap in short.items():
+                    blame[pid] = blame.get(pid, 0.0) + deaths * gap / total_short
+        return blame
+
     def pareto_stats(self, players):
         """v25: Pareto graph data for the post-game Game Theory tab.
 
@@ -1392,6 +1422,7 @@ Lv 7 keeps its single Beacon: unlit means both crash, no warning.
             fair_bonus += compute_bonus(h["threshold"], h["threshold"], n_alive)
         income_nights = max(0, nights_played - 1)
         kept = self.initial_emeralds + self.nightly_income * income_nights - fair_given + fair_bonus
+        blame = self.lives_on_your_hands()
         pts = [{
             "id": p["id"],
             "name": "You" if p["is_player"] else ("Warden" if p["id"] == "warden" else p["name"]),
@@ -1400,19 +1431,34 @@ Lv 7 keeps its single Beacon: unlit means both crash, no warning.
             "alive": p["alive"],
             "given": p["total_contributed"],
             "kept": p["final_wallet"],
+            "lives": round(blame.get(p["id"], 0.0), 4),
         } for p in players]
-        # Non-dominated envelope: more given (cooperation) and more kept (payoff) are both better.
-        front = []
-        for a in pts:
-            dominated = any(
-                b is not a and b["given"] >= a["given"] and b["kept"] >= a["kept"]
-                and (b["given"] > a["given"] or b["kept"] > a["kept"])
-                for b in pts
-            )
-            if not dominated:
-                front.append(a["id"])
-        order = {p["id"]: p for p in pts}
-        front.sort(key=lambda pid: (order[pid]["given"], order[pid]["kept"]))
+        if self.chicken:
+            # Lv 7 stays on Emeralds Given vs Emeralds Kept: more given and more kept are both better.
+            front = []
+            for a in pts:
+                dominated = any(
+                    b is not a and b["given"] >= a["given"] and b["kept"] >= a["kept"]
+                    and (b["given"] > a["given"] or b["kept"] > a["kept"])
+                    for b in pts
+                )
+                if not dominated:
+                    front.append(a["id"])
+            order = {p["id"]: p for p in pts}
+            front.sort(key=lambda pid: (order[pid]["given"], order[pid]["kept"]))
+        else:
+            # Lv 1-6: fewer lives on your hands and more Emeralds kept are both better.
+            front = []
+            for a in pts:
+                dominated = any(
+                    b is not a and b["lives"] <= a["lives"] and b["kept"] >= a["kept"]
+                    and (b["lives"] < a["lives"] or b["kept"] > a["kept"])
+                    for b in pts
+                )
+                if not dominated:
+                    front.append(a["id"])
+            order = {p["id"]: p for p in pts}
+            front.sort(key=lambda pid: (order[pid]["lives"], order[pid]["kept"]))
         result = {
             "mode": "chicken" if self.chicken else "public_goods",
             "points": pts,
@@ -1420,9 +1466,11 @@ Lv 7 keeps its single Beacon: unlit means both crash, no warning.
             "fair_share_total": round(fair_given, 2),
             "optimal": {
                 "given": round(fair_given, 2),
+                "lives": 0,
                 "kept": round(kept, 2),
                 "label": "Pareto Optimal",
             },
+            "x_axis": "given" if self.chicken else "lives",
             "nights_played": nights_played,
             "income_earned": self.nightly_income * income_nights,
             "fair_bonus_total": fair_bonus,

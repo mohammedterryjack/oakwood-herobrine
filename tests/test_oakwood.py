@@ -2355,13 +2355,20 @@ class TestV25InstantRevealAndPareto(unittest.TestCase):
                     self.assertEqual(pt["given"], by_id[pt["id"]]["total_contributed"])
                     self.assertEqual(pt["kept"], g.wallets[pt["id"]])
                     self.assertEqual(pt["alive"], by_id[pt["id"]]["alive"])
-                # Frontier = exactly the non-dominated players (more given and more kept are better).
+                # Lv 7: more given and more kept are better. Lv 1-6: fewer lives and more kept are better.
                 pts = pa["points"]
-                expect = sorted(
-                    a["id"] for a in pts
-                    if not any(b is not a and b["given"] >= a["given"] and b["kept"] >= a["kept"]
-                               and (b["given"] > a["given"] or b["kept"] > a["kept"]) for b in pts)
-                )
+                if level == 7:
+                    expect = sorted(
+                        a["id"] for a in pts
+                        if not any(b is not a and b["given"] >= a["given"] and b["kept"] >= a["kept"]
+                                   and (b["given"] > a["given"] or b["kept"] > a["kept"]) for b in pts)
+                    )
+                else:
+                    expect = sorted(
+                        a["id"] for a in pts
+                        if not any(b is not a and b["lives"] <= a["lives"] and b["kept"] >= a["kept"]
+                                   and (b["lives"] < a["lives"] or b["kept"] > a["kept"]) for b in pts)
+                    )
                 self.assertEqual(sorted(pa["frontier"]), expect)
                 self.assertTrue(pa["frontier"])
 
