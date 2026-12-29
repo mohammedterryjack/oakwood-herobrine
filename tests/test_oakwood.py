@@ -4,6 +4,7 @@ import math
 import random
 import sys
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.request
@@ -2430,8 +2431,128 @@ class TestV24WordStreamingAndTighterLines(unittest.TestCase):
     def test_ui_streams_words_and_cancels_timers(self):
         html = (ROOT / "app" / "static" / "index.html").read_text(encoding="utf-8")
         for needle in ("function streamDuskLines", "function streamSingleLine", "function cancelWordStreams",
-                       "function applyCampStreamSpeaker", "streamSingleLine(\"reveal\"", "streamSingleLine(\"gameover\"",
+                       "function applyCampStreamSpeaker", "streamSingleLine(\"gameover\"",
                        ".sw.on", "speaking-now"):
             self.assertIn(needle, html)
         self.assertIn("Math.max(28, Math.min(45", html)
+        # v25: the Reveal no longer has a spoken reaction, so nothing streams there.
+        self.assertNotIn("streamSingleLine(\"reveal\"", html)
 
+
+
+class TestV25InstantRevealAndPareto(unittest.TestCase):
+    """v25: no LLM reaction at the night-end Reveal, and a Pareto graph on the Game Theory tab."""
+
+    def _post(self, base, path, data):
+        req = urllib.request.Request(base + path, data=json.dumps(data).encode(),
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=5) as r:
+            return json.loads(r.read())
+
+    def _serve(self):
+        srv = server.ReusableThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        return "http://127.0.0.1:%d" % srv.server_address[1]
+
+    def test_reveal_never_calls_the_llm_for_a_reaction(self):
+        base = self._serve()
+        with mock.patch.object(server, "get_llm_status", return_value={"alive": True, "model": "mock"}), \
+             mock.patch.object(llm, "generate_reveal_reaction") as react, \
+             mock.patch.object(llm, "generate_debrief", return_value={"text": "Dawn.", "source": "llm"}) as deb, \
+             mock.patch.object(llm, "generate_dusk", return_value=({}, "fallback", {})), \
+             mock.patch.object(llm, "generate_pledges", return_value=({}, "fallback")):
+            self._post(base, "/api/new-game", {"seed": 3, "level": 1, "start": True})
+            st = self._post(base, "/api/contribute", {"amount": 2})
+            self.assertEqual(st["phase"], "reveal")
+            self.assertFalse(st["llm_busy"], "Reveal must not wait on the LLM")
+            self.assertEqual(st["reveal_reaction"]["text"], "")
+            self.assertEqual(st["reveal_reaction"]["speaker"], "")
+            time.sleep(0.2)
+            react.assert_not_called()
+            deb.assert_not_called()
+            # Play on until the game ends; the debrief is still generated at game over.
+            guard = 0
+            while st["phase"] != "gameover" and guard < 30:
+                guard += 1
+                if st["phase"] == "reveal":
+                    st = self._post(base, "/api/next-night", {})
+                elif st["phase"] == "dusk":
+                    st = self._post(base, "/api/contribute", {"amount": 0})
+            self.assertEqual(st["phase"], "gameover")
+            time.sleep(0.3)
+            react.assert_not_called()
+            self.assertGreaterEqual(deb.call_count, 1)
+
+    def test_reveal_ui_has_no_reaction_bubble(self):
+        html = (ROOT / "app" / "static" / "index.html").read_text(encoding="utf-8")
+        for gone in ("reaction-box", "reactorText", "reactorImg", "reveal_reaction ||"):
+            self.assertNotIn(gone, html)
+
+    def _finish(self, level, seed, pledge):
+        g = G.BeaconGame(seed=seed, level=level)
+        g.start_game()
+        guard = 0
+        while g.phase != "gameover" and guard < 40:
+            guard += 1
+            if g.phase == "dusk":
+                g.submit_contribution(min(pledge, g.wallets["you"]))
+            elif g.phase == "reveal":
+                g.advance_night()
+        self.assertEqual(g.phase, "gameover")
+        return g
+
+    def test_pareto_points_match_real_run_data(self):
+        for level in range(1, 8):
+            for seed in (1, 5, 9):
+                g = self._finish(level, seed, 2)
+                gt = g.state()["game_theory_stats"]
+                pa = gt["pareto"]
+                self.assertEqual(pa["mode"], "chicken" if level == 7 else "public_goods")
+                self.assertEqual(len(pa["points"]), len(g.all_players))
+                by_id = {p["id"]: p for p in gt["players"]}
+                for pt in pa["points"]:
+                    self.assertEqual(pt["given"], by_id[pt["id"]]["total_contributed"])
+                    self.assertEqual(pt["kept"], g.wallets[pt["id"]])
+                    self.assertEqual(pt["alive"], by_id[pt["id"]]["alive"])
+                # Frontier = exactly the non-dominated players (more given and more kept are better).
+                pts = pa["points"]
+                expect = sorted(
+                    a["id"] for a in pts
+                    if not any(b is not a and b["given"] >= a["given"] and b["kept"] >= a["kept"]
+                               and (b["given"] > a["given"] or b["kept"] > a["kept"]) for b in pts)
+                )
+                self.assertEqual(sorted(pa["frontier"]), expect)
+                self.assertTrue(pa["frontier"])
+
+    def test_pareto_optimal_is_the_fair_share_cooperative_point(self):
+        for level in range(1, 8):
+            g = self._finish(level, 4, 3)
+            pa = g.state()["game_theory_stats"]["pareto"]
+            n = len(g.history)
+            fair = sum(h["threshold"] / len(h["contributions"]) for h in g.history)
+            bonus = sum(G.compute_bonus(h["threshold"], h["threshold"], len(h["contributions"])) for h in g.history)
+            self.assertAlmostEqual(pa["optimal"]["given"], round(fair, 2))
+            self.assertAlmostEqual(pa["fair_share_total"], round(fair, 2))
+            self.assertAlmostEqual(pa["optimal"]["kept"], round(G.INITIAL_EMERALDS + G.NIGHTLY_INCOME * (n - 1) - fair + bonus, 2))
+            self.assertEqual(pa["income_earned"], G.NIGHTLY_INCOME * (n - 1))
+        # Lv 7: even split of the 3-Emerald Beacon = 1.5 each per night.
+        g = self._finish(7, 4, 3)
+        pa = g.state()["game_theory_stats"]["pareto"]
+        self.assertAlmostEqual(pa["optimal"]["given"], 1.5 * len(g.history))
+
+    def test_pareto_hidden_until_gameover(self):
+        g = G.BeaconGame(seed=2, level=6)
+        g.start_game()
+        self.assertNotIn("game_theory_stats", g.state())
+        g.submit_contribution(2)
+        self.assertIsNone(g.state().get("game_theory_stats"))
+
+    def test_ui_game_theory_tab_is_a_pareto_graph(self):
+        html = (ROOT / "app" / "static" / "index.html").read_text(encoding="utf-8")
+        for needle in ("function renderPareto", "function paretoBuildSvg", "pareto-svg", "Emeralds Given",
+                       "Emeralds Kept", "pa-star", "pa-fair", "pa-front", "pareto-legend"):
+            self.assertIn(needle, html)
+        for gone in ("Who carried, who took", "Night by night", "1v1 Game of Chicken</span>"):
+            self.assertNotIn(gone, html)

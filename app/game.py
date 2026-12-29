@@ -1186,7 +1186,65 @@ class BeaconGame:
             "group_cooperation_pct": round(100.0 * total_contributed / threshold_sum, 1) if threshold_sum else 0.0,
             "public_goods_efficiency_pct": round(100.0 * bonuses_paid / max_bonus_pool, 1) if max_bonus_pool else 0.0,
         }
-        return {"summary": summary, "nights": nights, "players": players}
+        return {"summary": summary, "nights": nights, "players": players, "pareto": self.pareto_stats(players)}
+
+    def pareto_stats(self, players):
+        """v25: Pareto graph data for the post-game Game Theory tab.
+
+        Each player sits at (Emeralds Given = total contributed, Emeralds Kept = final wallet).
+        The cooperative optimum is everyone paying exactly their fair share every night so all
+        Beacons stay lit with nothing wasted:
+          given = sum over nights of threshold / players alive that night
+          kept  = initial + nightly income x (nights - 1) - given + the lit-Beacon bonus each night
+        (income arrives at the start of every night after the first). Lv 7 uses the same rule for
+        the 1v1 split of the 3-Emerald Beacon (1.5 each per night).
+        """
+        hist = self.history
+        nights_played = len(hist)
+        fair_given = 0.0
+        fair_bonus = 0.0
+        for h in hist:
+            n_alive = max(1, len(h["contributions"]))
+            fair_given += h["threshold"] / float(n_alive)
+            fair_bonus += compute_bonus(h["threshold"], h["threshold"], n_alive)
+        income_nights = max(0, nights_played - 1)
+        kept = INITIAL_EMERALDS + NIGHTLY_INCOME * income_nights - fair_given + fair_bonus
+        pts = [{
+            "id": p["id"],
+            "name": "You" if p["is_player"] else ("Warden" if p["id"] == "warden" else p["name"]),
+            "avatar": p["avatar"],
+            "is_player": p["is_player"],
+            "alive": p["alive"],
+            "given": p["total_contributed"],
+            "kept": p["final_wallet"],
+        } for p in players]
+        # Non-dominated envelope: more given (cooperation) and more kept (payoff) are both better.
+        front = []
+        for a in pts:
+            dominated = any(
+                b is not a and b["given"] >= a["given"] and b["kept"] >= a["kept"]
+                and (b["given"] > a["given"] or b["kept"] > a["kept"])
+                for b in pts
+            )
+            if not dominated:
+                front.append(a["id"])
+        order = {p["id"]: p for p in pts}
+        front.sort(key=lambda pid: (order[pid]["given"], order[pid]["kept"]))
+        return {
+            "mode": "chicken" if self.chicken else "public_goods",
+            "points": pts,
+            "frontier": front,
+            "fair_share_total": round(fair_given, 2),
+            "optimal": {
+                "given": round(fair_given, 2),
+                "kept": round(kept, 2),
+                "label": "Pareto Optimal",
+            },
+            "nights_played": nights_played,
+            "income_earned": NIGHTLY_INCOME * income_nights,
+            "fair_bonus_total": fair_bonus,
+        }
+
 
     # ------------------------------------------------------------------
     # v21: Lv 7 "The Brink" - 1v1 Game of Chicken vs The Warden.

@@ -234,12 +234,7 @@
   .challenge-result.won { color: #d1fae5; border-color: rgba(52,211,153,0.6); background: rgba(16,185,129,0.14); }
   .challenge-result.lost { color: #fecaca; border-color: rgba(248,113,113,0.55); background: rgba(248,113,113,0.12); }
   .challenge-result.hidden { display: none; }
-  .reaction-box { display: flex; align-items: center; gap: 10px; background: var(--panel-2); border-left: 4px solid var(--gold);
     border-radius: 10px; padding: 8px 10px; margin-bottom: 12px; }
-  .reaction-box .portrait { width: 44px; height: 44px; grid-row: auto; }
-  .reaction-box .speaker-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .reaction-box .speaker { font-size: 12px; font-weight: 900; color: var(--gold); }
-  .reaction-box .text { font-size: 13.5px; line-height: 1.35; }
   .herobrine-reveal { position: relative; margin: 0 0 10px; border-radius: 12px; overflow: hidden; border: 2px solid rgba(139,92,246,0.75);
     box-shadow: 0 0 22px rgba(124,58,237,0.55); background: #07050d; animation: herobrineRevealIn 1.2s ease-out both; }
   .herobrine-reveal img { display: block; width: 100%; height: auto; aspect-ratio: 960 / 360; object-fit: cover; }
@@ -363,6 +358,25 @@
     .camp-seat .plate { font-size: 8.5px; padding: 2px 4px; margin-top: 3px; }
     .camp-seat img, .camp-seat .rim { border-radius: 7px; }
   }
+
+  /* ===== v25: Pareto graph (Game Theory tab) ===== */
+  .pareto-card { background: #0f1320; border: 1px solid var(--border); border-radius: 14px; padding: 8px 8px 6px; }
+  .pareto-chart { width: 100%; }
+  .pareto-chart svg { display: block; width: 100%; height: auto; }
+  .pareto-svg text { font-family: inherit; }
+  .pa-tick { font-size: 10px; font-weight: 700; fill: #93a1bf; font-variant-numeric: tabular-nums; }
+  .pa-axis { font-size: 10.5px; font-weight: 900; fill: #cbd5e1; letter-spacing: 0.04em; }
+  .pa-fair-lbl { font-size: 9.5px; font-weight: 800; fill: #fcd34d; }
+  .pa-name { font-size: 10.5px; font-weight: 800; fill: #e2e8f0; }
+  .pa-name.me { fill: #a7f3d0; }
+  .pa-opt-txt { font-size: 10.5px; font-weight: 900; fill: #fde68a; }
+  .pareto-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin: 6px 0 2px; font-size: 11px; font-weight: 800; color: var(--muted); }
+  .pareto-legend b { display: inline-block; margin-right: 4px; vertical-align: middle; }
+  .pa-k-star { color: #fbbf24; font-size: 13px; }
+  .pa-k-fair { width: 14px; height: 0; border-top: 2px dashed rgba(251,191,36,0.8); }
+  .pa-k-front { width: 14px; height: 0; border-top: 2px dotted #a78bfa; }
+  .pareto-take { margin: 2px 0 2px; text-align: center; font-size: 11.5px; font-weight: 700; color: #cbd5e1; }
+  @media (max-width: 520px) { .pareto-card { padding: 6px 4px 4px; } .pa-name { font-size: 10px; } }
 
   /* ===== v17: Game Over Summary | Game Theory tabs ===== */
   .go-tabs { display: flex; gap: 4px; padding: 3px; margin: 0 0 10px; border-radius: 999px; background: rgba(15,23,42,0.7); border: 1px solid var(--border); }
@@ -533,16 +547,6 @@
     <div id="tallyGrid" class="tally-grid"></div>
     <div id="takenBox" class="taken-box hidden" aria-live="polite"></div>
     <div id="challengeResult" class="challenge-result hidden" aria-live="polite"></div>
-    <div class="reaction-box">
-      <img id="reactorImg" class="portrait" alt="" />
-      <div>
-        <div class="speaker-row">
-          <div id="reactorName" class="speaker"></div>
-          <span id="reactorThinking" class="thinking-badge hidden">Thinking<span class="thinking-dots"><span>.</span><span>.</span><span>.</span></span></span>
-        </div>
-        <div id="reactorText" class="text"></div>
-      </div>
-    </div>
     <button id="nextNightBtn" class="primary-btn">Next Night</button>
   </section>
 
@@ -1278,7 +1282,7 @@ function finishFuel(st, rec, per) {
 // so bubbles never reflow while streaming. Timers only touch text spans and never disable
 // buttons, so the player can pledge, Challenge or submit at any moment.
 var STREAM_PHASE = null;
-var WORD_STREAM = { timers: [], dusk: null, reveal: null, gameover: null, campSpeaker: null };
+var WORD_STREAM = { timers: [], dusk: null, gameover: null, campSpeaker: null };
 function cancelWordStreams() {
   for (const t of WORD_STREAM.timers) clearTimeout(t);
   WORD_STREAM.timers = [];
@@ -1426,7 +1430,7 @@ function streamSingleLine(kind, sig, el, skip, speaker) {
   const step = () => {
     if (WORD_STREAM[kind] !== st || st.done) return;
     if (STREAM_PHASE !== kind) return;
-    const target = kind === "reveal" ? $("reactorText") : $("goDebriefText");
+    const target = $("goDebriefText");
     st.wi++;
     lightWords(target, st.wi);
     if (st.wi >= n) {
@@ -1444,7 +1448,7 @@ function render(st) {
   // v24: a phase or level change stops any word-streaming timers from the previous screen.
   if (phaseChanged || (STATE && (STATE.level !== st.level || STATE.seed !== st.seed))) {
     cancelWordStreams();
-    WORD_STREAM.dusk = WORD_STREAM.reveal = WORD_STREAM.gameover = null;
+    WORD_STREAM.dusk = WORD_STREAM.gameover = null;
   }
   STREAM_PHASE = st.phase;
   LAST_PHASE = st.phase;
@@ -1734,18 +1738,6 @@ function renderReveal(st) {
     crEl.textContent = "";
     crEl.className = "challenge-result hidden";
   }
-  const react = st.reveal_reaction || {};
-  const sp = react.speaker || (st.villagers[0] && st.villagers[0].id) || "barnaby";
-  const reactor = $("reactorImg");
-  reactor.dataset.vid = sp;
-  reactor.onerror = function () { this.onerror = null; this.src = "/sprite/" + this.dataset.vid + ".png"; };
-  reactor.src = "/img/" + sp + ".webp" + IMG_V;
-  $("reactorName").textContent = names[sp] || sp;
-  const reactBusy = !!st.llm_busy && react.source !== "llm";
-  $("reactorThinking").classList.toggle("hidden", !reactBusy);
-  const reactText = react.text || "";
-  $("reactorText").innerHTML = reactBusy ? thinkingHtml() : streamWordsHtml(reactText);
-  streamSingleLine("reveal", revealKey + ":" + reactText, $("reactorText"), reactBusy || !reactText, sp);
   $("nextNightBtn").textContent = (st.night >= st.max_nights || st.wards === 0) ? "Results" : "Next Night";
 }
 
@@ -1754,8 +1746,9 @@ function renderReveal(st) {
 var CAMP_STAGE = null;
 function campSpeakerId(st) {
   // Reveal: whoever is reacting. Later Dusk / Game Over: the last villager revealed speaking.
+  // v25: the Reveal has no reaction speaker, so nobody is lit up there.
+  if (st.phase === "reveal") return null;
   const sp = st.reveal_reaction && st.reveal_reaction.speaker;
-  if (st.phase === "reveal") return sp || (st.villagers[0] && st.villagers[0].id) || null;
   if ((st.phase === "dusk" && st.history && st.history.length) || st.phase === "gameover") return sp || null;
   return null;
 }
@@ -1868,6 +1861,9 @@ function renderCamp(st) {
   });
 }
 window.addEventListener("resize", () => { if (typeof STATE !== "undefined" && STATE) renderCamp(STATE); });
+window.addEventListener("resize", () => {
+  if (typeof STATE !== "undefined" && STATE && STATE.phase === "gameover" && GO_TAB === "theory" && STATE.game_theory_stats) renderPareto(STATE, STATE.game_theory_stats);
+});
 
 
 // ===== v17: Game Over Summary | Game Theory =====
@@ -1881,6 +1877,8 @@ function setGoTab(tab) {
   $("goTabTheory").setAttribute("aria-selected", String(th));
   $("goSummaryPane").classList.toggle("hidden", th);
   $("goTheoryPane").classList.toggle("hidden", !th);
+  // v25: the Pareto graph is laid out at the pane's real width, so redraw it when the tab opens.
+  if (th && STATE && STATE.game_theory_stats) renderPareto(STATE, STATE.game_theory_stats);
 }
 $("goTabSummary").addEventListener("click", () => setGoTab("summary"));
 $("goTabTheory").addEventListener("click", () => setGoTab("theory"));
@@ -1892,34 +1890,220 @@ function fmtSigned(n) { return (n > 0 ? "+" : (n < 0 ? "\u2212" : "")) + Math.ab
 function chickenOutcomeLabel(o) {
   return { crash: "Crash \uD83D\uDCA5", you_held: "You held", warden_held: "Warden held", both_held: "Both held", both_swerved: "Both swerved" }[o] || o;
 }
-function renderChickenTheory(st, gt, kpis) {
-  const c = gt.chicken;
+// ===== v25: Game Theory tab = one clean Pareto graph =====
+var PARETO_COLORS = { you: "#34d399", barnaby: "#a3e635", otto: "#38bdf8", witch: "#c084fc", grim: "#f87171",
+  golem: "#cbd5e1", piglin: "#fb923c", warden: "#2dd4bf" };
+function paretoNiceStep(range, target) {
+  const raw = Math.max(1e-6, range / Math.max(1, target));
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  for (const m of [1, 2, 2.5, 5, 10]) if (m * mag >= raw) return m * mag;
+  return 10 * mag;
+}
+function paretoFmt(n) {
+  const r = Math.round(n * 10) / 10;
+  return Number.isInteger(r) ? String(r) : r.toFixed(1);
+}
+function paretoStar(cx, cy, r) {
+  const pts = [];
+  for (let i = 0; i < 10; i++) {
+    const rr = i % 2 ? r * 0.45 : r;
+    const a = -Math.PI / 2 + i * Math.PI / 5;
+    pts.push((cx + rr * Math.cos(a)).toFixed(1) + "," + (cy + rr * Math.sin(a)).toFixed(1));
+  }
+  return pts.join(" ");
+}
+function paretoRectsHit(a, b, pad) {
+  pad = pad || 0;
+  return a.x < b.x + b.w + pad && a.x + a.w + pad > b.x && a.y < b.y + b.h + pad && a.y + a.h + pad > b.y;
+}
+function paretoBuildSvg(pa, W) {
+  const phone = W < 420;
+  const H = Math.round(Math.max(270, Math.min(400, W * (phone ? 0.98 : 0.72))));
+  const fs = phone ? 10 : 11.5;
+  const m = { l: phone ? 34 : 44, r: phone ? 12 : 18, t: phone ? 22 : 26, b: phone ? 38 : 44 };
+  const pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const pts = pa.points || [];
+  const opt = pa.optimal || { given: 0, kept: 0 };
+  const fair = Number(pa.fair_share_total != null ? pa.fair_share_total : opt.given) || 0;
+  const maxX = Math.max(1, fair, opt.given, ...pts.map(p => p.given));
+  const maxY = Math.max(1, opt.kept, ...pts.map(p => p.kept));
+  const sx0 = paretoNiceStep(maxX, phone ? 4 : 6), sy0 = paretoNiceStep(maxY, 5);
+  const xMax = Math.ceil(maxX * 1.08 / sx0) * sx0, yMax = Math.ceil(maxY * 1.1 / sy0) * sy0;
+  const X = v => m.l + pw * v / xMax;
+  const Y = v => m.t + ph - ph * v / yMax;
+  const out = [];
+  out.push('<svg class="pareto-svg" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="Pareto graph: Emeralds given versus Emeralds kept">');
+  out.push('<defs><clipPath id="paClip">' + pts.map((p, i) => '<circle cx="' + X(p.given).toFixed(1) + '" cy="' + Y(p.kept).toFixed(1) + '" r="8"/>').join("") +
+    '</clipPath><filter id="paGlow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>');
+  out.push('<rect x="0.5" y="0.5" width="' + (W - 1) + '" height="' + (H - 1) + '" rx="12" fill="#0f1320" stroke="#2a3348"/>');
+  // grid + ticks
+  for (let v = 0; v <= xMax + 1e-9; v += sx0) {
+    const x = X(v).toFixed(1);
+    out.push('<line x1="' + x + '" y1="' + m.t + '" x2="' + x + '" y2="' + (m.t + ph) + '" stroke="rgba(148,163,184,0.13)"/>');
+    out.push('<text x="' + x + '" y="' + (m.t + ph + 14) + '" text-anchor="middle" class="pa-tick">' + paretoFmt(v) + '</text>');
+  }
+  for (let v = 0; v <= yMax + 1e-9; v += sy0) {
+    const y = Y(v).toFixed(1);
+    out.push('<line x1="' + m.l + '" y1="' + y + '" x2="' + (m.l + pw) + '" y2="' + y + '" stroke="rgba(148,163,184,0.13)"/>');
+    out.push('<text x="' + (m.l - 6) + '" y="' + (Number(y) + 3.5).toFixed(1) + '" text-anchor="end" class="pa-tick">' + paretoFmt(v) + '</text>');
+  }
+  out.push('<line x1="' + m.l + '" y1="' + m.t + '" x2="' + m.l + '" y2="' + (m.t + ph) + '" stroke="#475569"/>');
+  out.push('<line x1="' + m.l + '" y1="' + (m.t + ph) + '" x2="' + (m.l + pw) + '" y2="' + (m.t + ph) + '" stroke="#475569"/>');
+  out.push('<text x="' + (m.l + pw / 2).toFixed(1) + '" y="' + (H - 7) + '" text-anchor="middle" class="pa-axis">Emeralds Given \u2192</text>');
+  out.push('<text transform="translate(' + (phone ? 11 : 13) + ',' + (m.t + ph / 2).toFixed(1) + ') rotate(-90)" text-anchor="middle" class="pa-axis">Emeralds Kept \u2192</text>');
+
+  const obstacles = [];
+  // Fair-share vertical dashed line
+  const fx = X(fair);
+  out.push('<line class="pa-fair" x1="' + fx.toFixed(1) + '" y1="' + (m.t - 2) + '" x2="' + fx.toFixed(1) + '" y2="' + (m.t + ph) + '" stroke="#fbbf24" stroke-opacity="0.55" stroke-width="1.2" stroke-dasharray="4 4"/>');
+  const fairLbl = "Fair share " + paretoFmt(fair);
+  const flw = fairLbl.length * fs * 0.56 + 4;
+  let flx = fx + 4, fAnchor = "start";
+  if (flx + flw > W - m.r) { flx = fx - 4; fAnchor = "end"; }
+  const flRect = { x: fAnchor === "start" ? flx : flx - flw, y: m.t - 4, w: flw, h: fs + 3 };
+  obstacles.push(flRect);
+  out.push('<text x="' + flx.toFixed(1) + '" y="' + (m.t + fs - 3).toFixed(1) + '" text-anchor="' + fAnchor + '" class="pa-fair-lbl">' + esc(fairLbl) + '</text>');
+
+  // Pareto frontier (non-dominated envelope of the players)
+  const byId = {};
+  for (const p of pts) byId[p.id] = p;
+  const front = (pa.frontier || []).map(id => byId[id]).filter(Boolean).sort((a, b) => a.given - b.given || a.kept - b.kept);
+  if (front.length >= 2) {
+    const d = [];
+    front.forEach((p, i) => {
+      const x = X(p.given), y = Y(p.kept);
+      if (i === 0) d.push("M" + x.toFixed(1) + "," + y.toFixed(1));
+      else { d.push("L" + x.toFixed(1) + "," + Y(front[i - 1].kept).toFixed(1)); d.push("L" + x.toFixed(1) + "," + y.toFixed(1)); }
+    });
+    out.push('<path class="pa-front" d="' + d.join(" ") + '" fill="none" stroke="#a78bfa" stroke-opacity="0.8" stroke-width="1.6" stroke-dasharray="2 3" stroke-linejoin="round"/>');
+  }
+
+  // Optimal star
+  const ox = X(opt.given), oy = Y(opt.kept);
+  out.push('<circle cx="' + ox.toFixed(1) + '" cy="' + oy.toFixed(1) + '" r="13" fill="rgba(251,191,36,0.14)"/>');
+  out.push('<polygon class="pa-star" points="' + paretoStar(ox, oy, 9.5) + '" fill="#fbbf24" stroke="#fef3c7" stroke-width="1" filter="url(#paGlow)"/>');
+  obstacles.push({ x: ox - 11, y: oy - 11, w: 22, h: 22 });
+
+  // Player markers
+  const R = phone ? 8 : 9;
+  const markers = pts.map(p => ({ p: p, x: X(p.given), y: Y(p.kept) }));
+  for (const mk of markers) obstacles.push({ x: mk.x - R - 1, y: mk.y - R - 1, w: 2 * R + 2, h: 2 * R + 2 });
+  const markerSvg = [];
+  for (const mk of markers) {
+    const p = mk.p, col = PARETO_COLORS[p.is_player ? "you" : p.id] || "#94a3b8";
+    const fallen = p.alive === false;
+    markerSvg.push('<g class="pa-pt' + (fallen ? " fallen" : "") + (p.is_player ? " me" : "") + '" data-id="' + esc(p.id) + '">' +
+      '<circle cx="' + mk.x.toFixed(1) + '" cy="' + mk.y.toFixed(1) + '" r="' + (R + 1.5) + '" fill="#0f1320" stroke="' + col + '" stroke-width="' + (p.is_player ? 2.4 : 1.8) + '"/>' +
+      '<image href="/img/' + esc(p.avatar || p.id) + '.webp' + IMG_V + '" x="' + (mk.x - R).toFixed(1) + '" y="' + (mk.y - R).toFixed(1) + '" width="' + 2 * R + '" height="' + 2 * R + '" clip-path="inset(0 round 50%)" preserveAspectRatio="xMidYMid slice"' + (fallen ? ' opacity="0.55"' : "") + ' style="clip-path:circle(50%)"/>' +
+      '</g>');
+  }
+
+  // Labels with collision avoidance: try rings of candidate positions around each marker.
+  const labels = [];
+  const lh = fs + 7, av = lh - 4;
+  const items = markers.map(mk => {
+    const p = mk.p;
+    const nm = p.name + (p.alive === false ? " \uD83D\uDC80" : "");
+    const w = av + 8 + nm.length * fs * 0.58 + (p.alive === false ? fs * 0.6 : 0);
+    return { mk: mk, p: p, nm: nm, w: w };
+  });
+  // Crowded markers first (more neighbours nearby), so they get first pick.
+  items.sort((a, b) => {
+    const near = it => markers.filter(o => Math.hypot(o.x - it.mk.x, o.y - it.mk.y) < 60).length;
+    return near(b) - near(a);
+  });
+  const bounds = { x: m.l + 1, y: 2, w: W - m.l - 3, h: m.t + ph + 2 };
+  const dirs = [[1, 0], [-1, 0], [0, -1], [0, 1], [1, -1], [-1, -1], [1, 1], [-1, 1]];
+  for (const it of items) {
+    const cx = it.mk.x, cy = it.mk.y;
+    let best = null;
+    for (let ring = 0; ring < 7 && !best; ring++) {
+      const gap = R + 4 + ring * 9;
+      let ringBest = null;
+      for (let di = 0; di < dirs.length; di++) {
+        const [dx, dy] = dirs[di];
+        let lx = dx > 0 ? cx + gap : dx < 0 ? cx - gap - it.w : cx - it.w / 2;
+        let ly = dy > 0 ? cy + gap : dy < 0 ? cy - gap - lh : cy - lh / 2;
+        // Nudge back inside the plot if it spills out.
+        lx = Math.max(bounds.x, Math.min(lx, bounds.x + bounds.w - it.w));
+        ly = Math.max(bounds.y, Math.min(ly, bounds.y + bounds.h - lh));
+        const rect = { x: lx, y: ly, w: it.w, h: lh };
+        // Must not cover its own marker after nudging.
+        const own = { x: cx - R, y: cy - R, w: 2 * R, h: 2 * R };
+        let hits = 0;
+        if (paretoRectsHit(rect, own, 1)) hits += 5;
+        for (const o of obstacles) if (o !== own && paretoRectsHit(rect, o, 1.5)) hits++;
+        for (const l of labels) if (paretoRectsHit(rect, l.rect, 2)) hits += 3;
+        const score = hits * 10 + ring + di * 0.1;
+        if (!ringBest || score < ringBest.score) ringBest = { rect: rect, score: score, hits: hits };
+        if (hits === 0) { best = { rect: rect, score: score, hits: 0 }; break; }
+      }
+      if (!best && ringBest && ring === 6) best = ringBest;
+    }
+    labels.push({ it: it, rect: best.rect });
+    obstacles.push(best.rect);
+  }
+  // "\u2605 Optimal" tag beside the star, placed where it covers nothing.
+  const optTxt = "\u2605 Optimal";
+  const ow = optTxt.length * fs * 0.62 + 10, oh = fs + 6;
+  const optCands = [[ox + 17, oy - oh / 2], [ox - 17 - ow, oy - oh / 2], [ox - ow / 2, oy - 14 - oh], [ox - ow / 2, oy + 14],
+    [ox + 10, oy - 12 - oh], [ox - 10 - ow, oy - 12 - oh], [ox + 10, oy + 12], [ox - 10 - ow, oy + 12]];
+  let optRect = null, optBest = null;
+  for (const [cx0, cy0] of optCands) {
+    const cx1 = Math.max(m.l + 1, Math.min(cx0, W - m.r - 1 - ow));
+    const cy1 = Math.max(2, Math.min(cy0, m.t + ph - oh));
+    const rect = { x: cx1, y: cy1, w: ow, h: oh };
+    let hits = obstacles.filter(o => paretoRectsHit(rect, o, 1.5)).length;
+    if (paretoRectsHit(rect, flRect, 1)) hits++;
+    if (!optBest || hits < optBest.hits) optBest = { rect: rect, hits: hits };
+    if (hits === 0) { optRect = rect; break; }
+  }
+  optRect = optRect || optBest.rect;
+  obstacles.push(optRect);
+  // Leader lines for labels pushed away from their marker.
+  for (const l of labels) {
+    const r = l.rect, cx = l.it.mk.x, cy = l.it.mk.y;
+    const nx = Math.max(r.x, Math.min(cx, r.x + r.w)), ny = Math.max(r.y, Math.min(cy, r.y + r.h));
+    if (Math.hypot(nx - cx, ny - cy) > R + 9) {
+      out.push('<line x1="' + cx.toFixed(1) + '" y1="' + cy.toFixed(1) + '" x2="' + nx.toFixed(1) + '" y2="' + ny.toFixed(1) + '" stroke="#64748b" stroke-width="0.8" stroke-dasharray="2 2"/>');
+    }
+  }
+  out.push(markerSvg.join(""));
+  out.push('<g class="pa-opt-lbl"><rect x="' + optRect.x.toFixed(1) + '" y="' + optRect.y.toFixed(1) + '" width="' + ow.toFixed(1) + '" height="' + oh.toFixed(1) + '" rx="' + (oh / 2).toFixed(1) + '" fill="rgba(69,42,8,0.92)" stroke="#fbbf24" stroke-opacity="0.9"/>' +
+    '<text x="' + (optRect.x + ow / 2).toFixed(1) + '" y="' + (optRect.y + oh / 2 + fs * 0.36).toFixed(1) + '" text-anchor="middle" class="pa-opt-txt">' + optTxt + '</text></g>');
+  for (const l of labels) {
+    const r = l.rect, p = l.it.p, fallen = p.alive === false;
+    const col = PARETO_COLORS[p.is_player ? "you" : p.id] || "#94a3b8";
+    out.push('<g class="pa-lbl" data-id="' + esc(p.id) + '"><rect x="' + r.x.toFixed(1) + '" y="' + r.y.toFixed(1) + '" width="' + r.w.toFixed(1) + '" height="' + r.h.toFixed(1) + '" rx="' + (r.h / 2).toFixed(1) + '" fill="rgba(15,19,32,0.88)" stroke="' + col + '" stroke-opacity="' + (p.is_player ? 0.95 : 0.55) + '"/>' +
+      '<image href="/img/' + esc(p.avatar || p.id) + '.webp' + IMG_V + '" x="' + (r.x + 2).toFixed(1) + '" y="' + (r.y + 2).toFixed(1) + '" width="' + av + '" height="' + av + '" preserveAspectRatio="xMidYMid slice"' + (fallen ? ' opacity="0.6"' : "") + '/>' +
+      '<text x="' + (r.x + av + 5).toFixed(1) + '" y="' + (r.y + r.h / 2 + fs * 0.36).toFixed(1) + '" class="pa-name' + (p.is_player ? " me" : "") + '"' + (fallen ? ' opacity="0.75"' : "") + '>' + esc(l.it.nm) + '</text></g>');
+  }
+  out.push("</svg>");
+  return out.join("");
+}
+function paretoTakeaway(pa) {
+  const me = (pa.points || []).find(p => p.is_player);
+  if (!me) return "";
+  const fair = Number(pa.fair_share_total) || 0;
+  const d = me.given - fair;
+  const pos = d < -0.5 ? "below" : d > 0.5 ? "above" : "at";
+  if (pa.mode === "chicken") {
+    return pos === "below" ? "You gave less than the even split \u2605." : pos === "above" ? "You carried more than the even split \u2605." : "You matched the even split \u2605.";
+  }
+  return pos === "below" ? "You gave less than your fair share." : pos === "above" ? "You gave more than your fair share." : "You gave your fair share.";
+}
+function renderPareto(st, gt) {
   const pane = $("goTheoryPane");
-  const resLabel = { win: "You won", tie: "Tie \u00B7 no winner", loss: "Warden won", crash: "Crash" }[c.result] || c.result;
-  kpis.innerHTML =
-    '<div class="kpi"><b>' + c.you.hold + " / " + c.you.swerve + '</b><span>You hold / swerve</span></div>' +
-    '<div class="kpi"><b>' + c.warden.hold + " / " + c.warden.swerve + '</b><span>Warden hold / swerve</span></div>' +
-    '<div class="kpi"><b>' + (c.player_lock_night ? "N" + c.player_lock_night : "\u2013") + '</b><span>Your Lock 0</span></div>' +
-    '<div class="kpi"><b>' + (c.warden_lock_night ? "N" + c.warden_lock_night : "\u2013") + '</b><span>Warden Lock 0</span></div>';
-  kpis.classList.remove("hidden");
-  const tellName = { bluff_hard: "won't blink", split: "split", cautious: "careful", lock_0: "\uD83D\uDD25 Lock 0" };
-  const rows = c.nights.map(n => {
-    const youLk = n.lock === "player" ? ' <span class="mk" title="You locked 0">\uD83D\uDD25</span>' : "";
-    const wLk = n.lock === "warden" ? ' <span class="mk" title="Warden locked 0">\uD83D\uDD25</span>' : "";
-    return '<tr class="' + (n.lit ? "" : "crack") + '"><td class="nlab">N' + n.night + '</td>' +
-      '<td>' + esc(tellName[n.tell] || "") + '</td>' +
-      '<td class="' + (n.you === 0 ? "zero" : "") + '" title="' + n.you_move + '">' + n.you + youLk + '</td>' +
-      '<td class="' + (n.warden === 0 ? "zero" : "") + '" title="' + n.warden_move + '">' + n.warden + wLk + '</td>' +
-      '<td class="tot ' + (n.lit ? "lit" : "short") + '">' + n.total + '/3' + (n.lit ? " \u2713" : " \u2717") + '</td>' +
-      '<td>' + chickenOutcomeLabel(n.outcome) + '</td></tr>';
-  }).join("");
+  const pa = gt.pareto;
+  if (!pa) { pane.innerHTML = ""; return; }
   pane.innerHTML =
-    '<div class="gt-sec"><p class="gt-legend"><span>You hold / swerve <b>' + c.you.hold + " / " + c.you.swerve + '</b></span><span>Warden hold / swerve <b>' + c.warden.hold + " / " + c.warden.swerve + '</b></span></p>' +
-    '<p class="gt-legend"><span>Your Lock 0 <b>' + (c.player_lock_night ? "N" + c.player_lock_night : "\u2013") + '</b></span><span>Warden Lock 0 <b>' + (c.warden_lock_night ? "N" + c.warden_lock_night : "\u2013") + '</b></span></p></div>' +
-    '<div class="gt-sec"><p class="gt-h"><span>1v1 Game of Chicken</span><em>' + esc(resLabel) + " \u00B7 " + c.final.you + " vs " + c.final.warden + ' \uD83D\uDC8E</em></p>' +
-    '<p class="gt-legend"><span>Hold = 0\u20131 \uD83D\uDC8E \u00B7 Swerve = 2\u20133 \uD83D\uDC8E \u00B7 \uD83D\uDD25 = Lock 0 \u00B7 tells are 75% honest</span></p>' +
-    '<div class="gt-scroll"><table class="nn-table"><tr><th style="text-align:left">Night</th><th>Tell</th><th>You</th><th>Warden</th><th>Total</th><th>Outcome</th></tr>' + rows + '</table></div></div>';
-  setGoTab(GO_TAB);
+    '<div class="pareto-card"><div id="paretoChart" class="pareto-chart"></div>' +
+    '<p class="pareto-legend"><span><b class="pa-k-star">\u2605</b> Optimal</span><span><b class="pa-k-fair"></b> Fair share</span><span><b class="pa-k-front"></b> Frontier</span><span>\uD83D\uDC80 Fallen</span></p>' +
+    '<p class="pareto-take">' + esc(paretoTakeaway(pa)) + '</p></div>';
+  const chart = $("paretoChart");
+  const W = Math.max(260, Math.floor(chart.clientWidth || pane.clientWidth || 320));
+  chart.innerHTML = paretoBuildSvg(pa, W);
+  chart.dataset.w = String(W);
 }
 
 function renderGoStats(st) {
@@ -1935,67 +2119,7 @@ function renderGoStats(st) {
     '<div class="kpi"><b>' + s.public_goods_efficiency_pct + '%</b><span>Efficiency</span></div>';
   kpis.classList.remove("hidden");
 
-  const players = gt.players;
-  const rows = players.map(p => {
-    const net = p.net_extraction;
-    return '<tr class="' + (p.is_player ? "me " : "") + (p.alive === false ? "fallen" : "") + '">' +
-      '<td><span class="gt-who"><img class="mini-av" src="/img/' + esc(p.avatar || p.id) + '.webp' + IMG_V + '" alt="" />' + esc(p.is_player ? "You" : p.name) + '</span>' +
-      '<span class="gt-sub">' + esc(p.archetype) + (p.alive === false ? " \u00B7 \uD83D\uDC80" : "") + '</span></td>' +
-      '<td>' + p.total_contributed + '<span class="gt-sub" style="margin-left:0">' + p.fair_share_pct + '% fair</span></td>' +
-      '<td>' + p.bonuses_received + '</td>' +
-      '<td class="' + (net > 0 ? "pos" : (net < 0 ? "neg" : "")) + '">' + fmtSigned(net) + '</td>' +
-      '<td><span class="gt-tag ' + gtTagClass(p.role_tag) + '">' + esc(p.role_tag) + '</span></td>' +
-      '</tr>';
-  }).join("");
-
-  const maxBar = Math.max(1, ...players.map(p => Math.max(p.total_contributed, p.bonuses_received)));
-  const bars = players.map(p => {
-    const net = p.net_extraction;
-    return '<div class="gt-bar-row' + (p.alive === false ? " fallen" : "") + '"><span class="nm">' + esc(p.is_player ? "You" : p.name) + '</span>' +
-      '<span class="gt-bar-pair"><span class="gt-bar c" title="Contributed ' + p.total_contributed + '"><i style="width:' + (100 * p.total_contributed / maxBar).toFixed(1) + '%"></i></span>' +
-      '<span class="gt-bar b" title="Bonuses received ' + p.bonuses_received + '"><i style="width:' + (100 * p.bonuses_received / maxBar).toFixed(1) + '%"></i></span></span>' +
-      '<span class="nx ' + (net > 0 ? "pos" : (net < 0 ? "neg" : "")) + '">' + fmtSigned(net) + '</span></div>';
-  }).join("");
-
-  const order = ["you"].concat(st.villagers.map(v => v.id));
-  const names = { you: "You" };
-  for (const v of st.villagers) names[v.id] = v.id === "warden" ? "Warden" : v.name;
-  const avatars = { you: (st.player && st.player.avatar) || SELECTED_AVATAR };
-  for (const v of st.villagers) avatars[v.id] = v.id;
-  const head = '<tr><th style="text-align:left">Night</th>' + order.map(pid => '<th title="' + esc(names[pid]) + '"><img class="mini-av" src="/img/' + esc(avatars[pid]) + '.webp' + IMG_V + '" alt="' + esc(names[pid]) + '" /></th>').join("") +
-    '<th>Total / Goal</th><th>\u2694\uFE0F</th></tr>';
-  const body = gt.nights.map(n => {
-    const cells = order.map(pid => {
-      const a = n.contributions[pid];
-      if (a === undefined) return '<td class="gone">\u2013</td>';
-      const ch = n.challenge && n.challenge.target === pid;
-      const aiCh = n.ai_challenge && n.ai_challenge.challenger_id === pid;
-      const aiYou = n.ai_challenge && pid === "you";
-      const mk = (ch || aiCh || aiYou) ? ' <span class="mk" title="' + (aiCh ? "Challenged you" : (aiYou ? "Challenged by a villager" : "Challenged")) + '">\u2694</span>' : "";
-      return '<td class="' + (a === 0 ? "zero" : "") + '">' + a + mk + '</td>';
-    }).join("");
-    let chal = n.challenge ? '<span class="' + (n.challenge.won ? "cw" : "cl") + '">' + (n.challenge.won ? "W" : "L") + '</span>' : "";
-    if (!chal && n.ai_challenge) {
-      const held = !!n.ai_challenge.player_won;
-      chal = '<span class="' + (held ? "cw" : "cl") + '" title="A villager challenged you">' + (held ? "W" : "L") + '</span>';
-    }
-    const crack = n.ward_cracked ? ' <span class="mk" title="Ward cracked">\uD83D\uDCA0</span>' : "";
-    return '<tr class="' + (n.ward_cracked ? "crack" : "") + '"><td class="nlab">N' + n.night + crack + '</td>' + cells +
-      '<td class="tot ' + (n.lit ? "lit" : "short") + '">' + n.total + "/" + n.threshold + (n.lit ? " \u2713" : " \u2717") + '</td><td>' + chal + '</td></tr>';
-  }).join("");
-
-  if (gt.chicken) { renderChickenTheory(st, gt, kpis); return; }
-  const bluffs = players.filter(p => !p.is_player && p.bluff_count).map(p => esc(p.name) + " " + p.bluff_count + "/" + p.nights_alive).join(" \u00B7 ");
-  pane.innerHTML =
-    '<div class="gt-sec"><p class="gt-h"><span>Who carried, who took</span><em>Net = bonus \u2212 given</em></p>' +
-    '<table class="gt-table"><thead><tr><th>Player</th><th>Gave</th><th>Bonus</th><th>Net</th><th>Tag</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-    '<div class="gt-sec"><p class="gt-h"><span>Contributed vs bonuses extracted</span></p>' +
-    '<div class="gt-legend"><span><i class="c"></i>Contributed</span><span><i class="b"></i>Bonuses received</span><span><b class="pos">+</b> took more &nbsp;<b class="neg">−</b> carried</span></div>' +
-    '<div class="gt-bars">' + bars + '</div></div>' +
-    '<div class="gt-sec"><p class="gt-h"><span>Night by night</span><em>Fair share ' + s.fair_share_per_night + ' \uD83D\uDC8E / player</em></p>' +
-    '<div class="gt-scroll"><table class="nn-table">' + head + body + '</table></div>' +
-    (bluffs ? '<p class="gt-h" style="margin-top:6px"><span>Bluffs (promised big, gave \u2264 1)</span><em>' + bluffs + '</em></p>' : "") +
-    '</div>';
+  renderPareto(st, gt);
   setGoTab(GO_TAB);
 }
 

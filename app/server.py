@@ -119,41 +119,18 @@ def _populate_pledges(game_obj, sync_llm=False):
 
 
 def _populate_reveal_and_maybe_debrief(game_obj, record):
-    """Set instant fallback reaction (+ debrief if gameover), then upgrade via LLM if alive."""
-    fb_react = llm.fallback_reveal_reaction(game_obj, record)
-    is_over = game_obj.phase == "gameover"
-    fb_debrief = llm.fallback_debrief(game_obj) if is_over else None
-    gen = _next_gen()
+    """v25: the night-end Reveal is instant and never asks the LLM for a reaction.
 
+    Only when the game actually ends on this submission (both Wards lost) is the
+    Game Over debrief generated, asynchronously, by the local LLM."""
     with game_obj.lock:
-        game_obj.reveal_reaction = fb_react
-        if fb_debrief is not None:
-            game_obj.debrief = fb_debrief
-        alive = get_llm_status()["alive"]
-        game_obj.llm_busy = bool(alive)
-
-    if not alive:
-        return
-
-    def _worker():
-        try:
-            react = llm.generate_reveal_reaction(game_obj, record, use_llm=True)
-            with game_obj.lock:
-                if _current_gen() == gen and game_obj.phase in ("reveal", "gameover"):
-                    game_obj.reveal_reaction = react
-                    game_obj.updated_at = time.time()
-            if is_over:
-                deb = llm.generate_debrief(game_obj, use_llm=True)
-                with game_obj.lock:
-                    if _current_gen() == gen and game_obj.phase == "gameover":
-                        game_obj.debrief = deb
-                        game_obj.updated_at = time.time()
-        finally:
-            with game_obj.lock:
-                if _current_gen() == gen:
-                    game_obj.llm_busy = False
-
-    threading.Thread(target=_worker, daemon=True).start()
+        # Backwards-compatible empty field: nobody speaks at the Reveal any more.
+        game_obj.reveal_reaction = {"speaker": "", "text": "", "source": "fallback"}
+        is_over = game_obj.phase == "gameover"
+        if not is_over:
+            game_obj.llm_busy = False
+    if is_over:
+        _populate_debrief(game_obj)
 
 
 def _populate_debrief(game_obj):
