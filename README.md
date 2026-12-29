@@ -13,11 +13,11 @@ A social deduction game that runs entirely on a **Jetson Orin Nano Super**. **Qw
 
 <p>
   <a href="https://github.com/mohammedterryjack/oakwood-herobrine/releases/download/v1.0.0-bakeoff/oakwood-herobrine-demo.mp4">
-    <img src="docs/demo.gif" alt="Oakwood v17 demo: title screen, Lv 6 Dusk with five Beacons and 3-Emerald fuel clusters, a Midnight Reveal, the Ward-1 massacre with shattered Beacons, the 0-Ward Herobrine defeat, a Challenge win, and the Lv 1 Ace victory that unlocks Lv 2" width="800">
+    <img src="docs/demo.gif" alt="Oakwood v23 demo: title screen, Lv 1 and Lv 6 Dusk around the campfire semicircle, a 1-on-1 Duel Lock Challenge, the Ward-1 massacre with fallen villagers, the Game-Theory Analysis tab, and Lv 7 Boss: The Brink 1v1 against The Warden with Lock 0" width="800">
   </a>
 </p>
 
-**[▶ Watch the 70 second demo with sound (1280×720 MP4)](https://github.com/mohammedterryjack/oakwood-herobrine/releases/download/v1.0.0-bakeoff/oakwood-herobrine-demo.mp4)** · [Release v1.0.0-bakeoff](https://github.com/mohammedterryjack/oakwood-herobrine/releases/tag/v1.0.0-bakeoff)
+**[▶ Watch the 74 second demo with sound (1280×720 MP4)](https://github.com/mohammedterryjack/oakwood-herobrine/releases/download/v1.0.0-bakeoff/oakwood-herobrine-demo.mp4)** · [Release v1.0.0-bakeoff](https://github.com/mohammedterryjack/oakwood-herobrine/releases/tag/v1.0.0-bakeoff)
 
 </div>
 
@@ -34,13 +34,13 @@ A social deduction game that runs entirely on a **Jetson Orin Nano Super**. **Qw
 ## Read the HUD
 
 <p align="center">
-  <img src="docs/hud-callout.png" alt="Annotated Lv 6 Dusk: Ward crystals, the multi-Beacon canvas, 3-Emerald cluster fuel gauge, the AI council, the secret pledge, and the Challenge wager" width="920">
+  <img src="docs/hud-callout.png" alt="Annotated Lv 6 Dusk: Ward crystals, the campfire semicircle of villagers around the Beacon fire, 3-Emerald cluster fuel gauge, the AI council, the secret pledge, and the Challenge wager" width="920">
 </p>
 
 ## Seven levels. Ace to climb.
 
 <p align="center">
-  <img src="docs/level-ladder.svg" alt="Level ladder from Lv 1 to Lv 6: Beacons go 2, 3, 3, 3, 4, 5, each Beacon wants 3 Emeralds, nights go 4, 4, 5, 6, 7, 8, and each level adds one villager from Barnaby and Otto up to The Warden" width="920">
+  <img src="docs/level-ladder.svg" alt="Level ladder from Lv 1 to Lv 7: Beacons go 2, 3, 3, 3, 4, 5, each Beacon wants 3 Emeralds, nights go 4, 4, 5, 6, 7, 8, and each level adds one villager from Barnaby and Otto up to The Warden; Lv 7 Boss: The Brink is a 1v1 Game of Chicken against The Warden with 1 Ward, 5 nights, 1 Beacon for 3 Emeralds, no Challenges, and a 1-use Lock 0" width="920">
 </p>
 
 **Lv 7 · Boss: The Brink** is a 1v1 **Game of Chicken** against The Warden: 1 Ward, 5 nights, no Challenges, and you must finish with strictly more 💎 than him. Each night he gives a Dusk tell (75% honest) or burns his 1-use **🔥 Lock 0**; you have one Lock 0 too, which commits you to 0 and makes him pay 3.
@@ -49,28 +49,44 @@ Pick **Steve** or **Alex**. Only Lv 1 starts open. **Ace = survive, finish 1st, 
 
 ## Screenshots
 
-| Title: Steve or Alex, Lv 1 open | Lv 1 Dusk: 2 Beacons, pledge previews the fuel |
+| Title: Steve or Alex, Lv 1 open, Lv 7 locked | Lv 1 Dusk: campfire semicircle, 2 Beacons |
 |---|---|
-| ![Title screen with Steve and Alex picker, Lv 1 unlocked and Lv 2 to Lv 6 locked](docs/screenshots/1_title.png) | ![Lv 1 Dusk with Barnaby and Otto, two Beacons, and a pledge of 2 previewed on the 3-Emerald fuel clusters](docs/screenshots/2_lv1_dusk.png) |
+| ![Title screen with Steve and Alex picker, Lv 1 unlocked and Lv 2 to Lv 7 locked](docs/screenshots/1_title.png) | ![Lv 1 Dusk with Barnaby and Otto seated around the campfire semicircle, Steve at the front, two Beacons, and a pledge of 2 previewed on the 3-Emerald fuel clusters](docs/screenshots/2_lv1_dusk.png) |
 
-| Lv 6 Dusk: 5 Beacons, the full council | Challenge in play: Barnaby is marked |
+| Lv 6 Dusk: campfire semicircle, the full council | Challenge in play: Barnaby is marked |
 |---|---|
-| ![Lv 6 Dusk with five Beacons, 3-Emerald fuel clusters, and Barnaby, Otto, Vesper, Grim, Bouldor, Bram and The Warden](docs/screenshots/3_lv6_dusk.png) | ![Lv 1 Dusk with Barnaby challenged and a pledge of 3](docs/screenshots/4_challenge_dusk.png) |
+| ![Lv 6 Dusk with the full council seated around the campfire semicircle, five Beacons, 3-Emerald fuel clusters, and Barnaby, Otto, Vesper, Grim, Bouldor, Bram and The Warden](docs/screenshots/3_lv6_dusk.png) | ![Lv 1 Dusk with Barnaby challenged and a pledge of 3](docs/screenshots/4_challenge_dusk.png) |
 
-| Challenge won: 3 vs 0, +3 Emeralds | Midnight Reveal: mini villager icons |
+| Challenge won: 3 vs 0, +3 Emeralds | Midnight Reveal: speaking villager highlighted |
 |---|---|
-| ![Midnight Reveal showing Challenge WON vs Barnaby 3 vs 0 plus 3 Emeralds](docs/screenshots/5_challenge_won.png) | ![Night-end Reveal with Beacon Held and mini villager icons showing each pledge](docs/screenshots/6_reveal.png) |
+| ![Midnight Reveal showing Challenge WON vs Barnaby 3 vs 0 plus 3 Emeralds, with Otto speaking beside the campfire](docs/screenshots/5_challenge_won.png) | ![Night-end Reveal with Beacon Held, mini villager icons showing each pledge, and Otto highlighted as the speaker around the campfire](docs/screenshots/6_reveal.png) |
 
-| Ward-1 massacre: Beacons shattered | Next Dusk: the fallen stay fallen |
+| Ward-1 massacre: Beacons shattered | Next Dusk: fallen villagers marked with skulls |
 |---|---|
-| ![Ward Cracked reveal with shattered Beacons, broken fuel clusters, and Vesper, Bouldor and The Warden taken by Herobrine](docs/screenshots/7_massacre.png) | ![Dusk after the massacre, with fallen villagers, Herobrine watching, and two shattered Beacon clusters](docs/screenshots/8_fallen_dusk.png) |
+| ![Ward Cracked reveal with shattered Beacons, broken fuel clusters, and Vesper, Bouldor and The Warden taken by Herobrine](docs/screenshots/7_massacre.png) | ![Dusk after the massacre, with Vesper, Bouldor and The Warden greyed out and marked with skulls on the campfire semicircle, and two shattered Beacon clusters](docs/screenshots/8_fallen_dusk.png) |
 
 | Ace: Lv 1 Aced, Lv 2 unlocked | Both Wards gone: Herobrine wins |
 |---|---|
-| ![Dawn victory on Lv 1 showing Level 1 Aced, Lv 2 Unlocked and the Next Lv 2 button](docs/screenshots/9_ace_victory.png) | ![Herobrine Wins banner after both Beacon Wards crack](docs/screenshots/10_herobrine_defeat.png) |
+| ![Game Over summary on Lv 1 showing Level 1 Aced, Lv 2 Unlocked, the Summary and Game Theory tabs, and the Next Lv 2 button](docs/screenshots/9_ace_victory.png) | ![Herobrine Wins banner after both Beacon Wards crack](docs/screenshots/10_herobrine_defeat.png) |
+
+| 1-on-1 Duel Lock: Barnaby challenged you | Game-Theory Analysis: who carried, who took |
+|---|---|
+| ![Lv 4 Midnight Reveal with a 1-on-1 Duel Lock: Barnaby challenged you and you held, 4 vs 3, plus 3 Emeralds](docs/screenshots/13_duel_lock.png) | ![Game Over Game-Theory Analysis tab with carried-or-took KPIs, Contributed vs Bonuses Extracted bars, and the Night-by-Night matrix](docs/screenshots/12_game_theory.png) |
+
+| Lv 7 · Boss: The Brink: 1v1 face-off and Dusk tell | Lv 7: 🔥 Lock 0 committed |
+|---|---|
+| ![Lv 7 Boss The Brink Dusk, a 1v1 face-off between Steve and The Warden around the Beacon fire, with The Warden's Dusk tell and the Lock 0 button showing 1 left](docs/screenshots/14_lv7_brink.png) | ![Lv 7 Dusk after Lock 0: pledge locked at 0, You locked 0 and The Warden must pay 3, with the Locked 0 button](docs/screenshots/15_lv7_locked.png) |
+
+| Lv 7 Reveal: Lock 0 makes The Warden pay 3 | Lv 7 Game Over: You Beat The Warden |
+|---|---|
+| ![Lv 7 Midnight Reveal: Beacon Held, Steve locked 0 and The Warden paid 3](docs/screenshots/16_lv7_lock_reveal.png) | ![Lv 7 Game Over summary, You Beat The Warden, with hold and swerve counts, Lock 0 counts, and Level 7 Aced](docs/screenshots/17_lv7_gameover.png) |
+
+| Lv 7 Game Theory: night-by-night Chicken matrix | Phone: Lv 7 face-off and Lock 0 |
+|---|---|
+| ![Lv 7 Game-Theory Analysis tab with hold and swerve counts, Lock 0 counts, and the night-by-night Chicken matrix of tells, pledges and outcomes](docs/screenshots/18_lv7_theory.png) | ![Phone view at 390px: Lv 7 Boss The Brink 1v1 face-off against The Warden, his Dusk tell, and the Lock 0 button](docs/screenshots/19_phone_lv7.png) |
 
 <p align="center">
-  <img src="docs/screenshots/11_phone_dusk.png" alt="Phone view at 390px: Lv 1 Dusk with Ward crystals, two Beacons, the 3-Emerald fuel clusters, villager cards and the pledge picker" width="280">
+  <img src="docs/screenshots/11_phone_dusk.png" alt="Phone view at 390px: Lv 1 Dusk with the campfire semicircle, Ward crystals, two Beacons, the 3-Emerald fuel clusters, villager cards and the pledge picker" width="280">
 </p>
 
 <p align="center"><sub>Phone, 390px wide. Same game, stacked for a thumb.</sub></p>
@@ -190,10 +206,10 @@ python3 -m unittest discover -s tests -p 'test_*.py' -v
 ├── docs/
 │   ├── demo.gif           Gameplay preview
 │   ├── game-loop.svg      Dusk → Midnight → Dawn
-│   ├── level-ladder.svg   Lv 1–6 escalation
+│   ├── level-ladder.svg   Lv 1–7 escalation, including Lv 7 Boss: The Brink
 │   ├── hud-callout.png    Annotated Dusk HUD
 │   ├── architecture.svg   Container and runtime diagram
-│   └── screenshots/       v17 multi-Beacon states, massacre, Ace, defeat, phone
+│   └── screenshots/       Campfire Dusk, Duel Lock, massacre, Game-Theory Analysis, Lv 7 The Brink, phone
 ├── scripts/entrypoint.sh  Starts llama-server and app/server.py
 ├── tests/test_oakwood.py
 ├── Dockerfile.jetson      Jetson Orin Nano CUDA Docker build for AdmiralOS
