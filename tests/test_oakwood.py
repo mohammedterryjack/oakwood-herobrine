@@ -2408,7 +2408,7 @@ class TestV22JetsonLLMSpeedups(unittest.TestCase):
                 env.update(re.findall(r"(\w+)=(\S+)", line))
         for key, value in {"LLAMA_NGL": "99", "LLAMA_THREADS": "4", "LLM_CTX": "2048",
                            "LLAMA_FLASH_ATTN": "1", "LLAMA_KV_Q8": "1", "LLAMA_NGLD": "99",
-                           "LLAMA_DRAFT_MAX": "6"}.items():
+                           "LLAMA_DRAFT_MAX": "3"}.items():
             self.assertEqual(env.get(key), value)
         env.pop("PATH", None)  # build-stage PATH
         # The draft model lives at /app/... inside the image; point it at a real temp file here.
@@ -2420,7 +2420,7 @@ class TestV22JetsonLLMSpeedups(unittest.TestCase):
                 args = self._entrypoint_args(env).split()
         self.assertEqual(args[args.index("-m") + 1], "/app/models/llm/qwen2.5-3b-instruct-q4_k_m.gguf")
         for flag, value in (("-c", "2048"), ("-ngl", "99"), ("-fa", "on"), ("-ctk", "q8_0"), ("-ctv", "q8_0"),
-                            ("-ngld", "99"), ("--spec-draft-n-max", "6")):
+                            ("-ngld", "99"), ("--spec-draft-n-max", "3")):
             self.assertEqual(args[args.index(flag) + 1], value)
         self.assertIn("-md", args)
         self.assertNotIn("--draft-max", args)
@@ -2777,6 +2777,9 @@ class TestCompactDuskAndSpec(unittest.TestCase):
             env["LLAMA_DRAFT_MAX"] = "2"
             env["LLAMA_DRAFT_PMIN"] = "0.5"
             env["LLAMA_SPEC_HEALTH_WAIT"] = "5"
+            stub = Path(d) / "server.py"
+            stub.write_text("import time\ntime.sleep(8)\n")
+            env["APP_SERVER"] = str(stub)
             proc = subprocess.Popen(["sh", str(ROOT / "scripts" / "entrypoint.sh")], env=env,
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             out = Path(d) / "args.txt"
@@ -2797,3 +2800,37 @@ class TestCompactDuskAndSpec(unittest.TestCase):
         second = lines[1].split()
         self.assertNotIn("--spec-type", second)
         self.assertNotIn("-md", second)
+
+
+    def test_app_starts_before_llama_is_healthy(self):
+        import os, subprocess, tempfile, time
+        with tempfile.TemporaryDirectory() as d:
+            fake = Path(d) / "llama-server"
+            fake.write_text("#!/bin/sh\nsleep 20\n")
+            fake.chmod(0o755)
+            draft = Path(d) / "draft.gguf"
+            draft.write_bytes(b"x")
+            marker = Path(d) / "app-started"
+            stub = Path(d) / "server.py"
+            stub.write_text("from pathlib import Path\nPath(%r).write_text('yes')\nimport time\ntime.sleep(8)\n" % str(marker))
+            env = dict(os.environ)
+            env["PATH"] = d + os.pathsep + env.get("PATH", "")
+            env["START_LLAMA"] = "1"
+            env["LLAMA_URL"] = "http://127.0.0.1:18094"
+            env["DRAFT_MODEL_PATH"] = str(draft)
+            env["LLAMA_SPEC_HEALTH_WAIT"] = "15"
+            env["APP_SERVER"] = str(stub)
+            proc = subprocess.Popen(["sh", str(ROOT / "scripts" / "entrypoint.sh")], env=env,
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            started = False
+            for _ in range(40):
+                if marker.exists():
+                    started = True
+                    break
+                time.sleep(0.1)
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except Exception:
+                proc.kill()
+        self.assertTrue(started, "app did not start while llama was still unhealthy")
