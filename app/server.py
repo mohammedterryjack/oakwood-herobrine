@@ -351,6 +351,7 @@ class Handler(BaseHTTPRequestHandler):
                 "llm": lc["alive"],
                 "model": lc["model"],
                 "timings": dict(getattr(llm, "LAST_TIMINGS", {})),
+                "dusk": llm.dusk_stats(),
             }))
 
         if path == "/api/state":

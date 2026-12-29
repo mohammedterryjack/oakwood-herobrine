@@ -583,6 +583,17 @@ def build_pledge_messages(game):
     return [{"role": "system", "content": sysmsg}, {"role": "user", "content": usermsg}]
 
 
+DUSK_VOICES = {
+    "barnaby": "Hrmm, my ledger shows our village needs light.",
+    "otto": "Oh dear, I must keep my llama safe!",
+    "witch": "My bubbling potions will banish this dreadful fog.",
+    "grim": "I don't waste a single coin on losers.",
+    "golem": "I stand like stone and guard our home.",
+    "piglin": "My shiny treasure will make this Beacon roar!",
+    "warden": "I hear your heartbeats trembling in the silence.",
+}
+
+
 ARCHETYPE_PLAY = {
     "cooperator": "Cooperator: loyal to the Beacon, usually gives 2-3, more when a Beacon has gone dark.",
     "copycat": "Conditional Cooperator: mirrors what the group gave last night.",
@@ -648,9 +659,12 @@ def build_dusk_messages(game):
         mem = game.challenge_memory(vid)
         arch = game.archetypes[vid]
         stance = {"stung": "lost a Challenge last night", "beat": "won a Challenge last night"}.get(mem["stance"], "not Challenged last night")
+        challenge = ""
+        if mem['times_challenged'] or mem['times_shamed'] or mem['stance'] in ("stung", "beat"):
+            challenge = f" Challenged {mem['times_challenged']}x, caught {mem['times_shamed']}x; {stance}."
         rows.append(
-            f"- {vid}: {PERSONAS[vid]}. Secret persona: {ARCHETYPE_PLAY.get(arch, arch)} "
-            f"Wallet {game.wallets[vid]}. Challenged {mem['times_challenged']}x, caught {mem['times_shamed']}x; {stance}."
+            f"- {vid}: {PERSONAS[vid].split(' (')[0]}. Speaks like: \"{DUSK_VOICES.get(vid, 'I will help our village tonight.')}\" "
+            f"Secret persona: {ARCHETYPE_PLAY.get(arch, arch)} Wallet {game.wallets[vid]}.{challenge}"
         )
     hist = _history_lines(game)
     hist_txt = "\n".join(hist) if hist else "No nights played yet."
@@ -663,8 +677,10 @@ def build_dusk_messages(game):
         "from their secret persona, wallet, dark Beacons so far, the Beacon goal and the recent history. Do not pledge far more than the Beacon goal. "
         "A Challenge compares and pays out at most 4 Emeralds per side, so pledging more than 4 helps the Beacons "
         "but never wins a Challenge by itself. "
-        "The pledge is 1 punchy sentence, max 6 words, no numbers, in that character's voice, "
-        "and MUST be spoken in first person (use 'I', 'my', 'we' or 'our'); "
+        "The pledge is 1 short, complete sentence of 6 to 8 words (never more than 10), under 60 characters, no numbers. "
+        "Each member speaks in their own style, like the example given for that member, but says a fresh sentence about tonight's Beacon. "
+        "End it with . ! or ?. Write full, correctly spelled words. Every line must be "
+        "spoken in first person (use 'I', 'my', 'we' or 'our'); "
         "it may promise honestly or bluff. Never reveal the secret persona, your own name, or JSON words. "
         f"Return one JSON array of exactly {len(vids)} pairs, in this order: {keys_txt}. "
         "Each pair is [amount,\"line\"] with no extra spaces. amount is one digit 0-9."
@@ -683,7 +699,7 @@ def build_dusk_messages(game):
     head = head + " " + dark_state
     fallen = [G.VILLAGER_META[v]["name"] for v in getattr(game, "casualties", [])]
     dread = ("\nHerobrine took " + ", ".join(fallen) + " when a Beacon went dark. The survivors are afraid.") if fallen else ""
-    usermsg = head + "\nCouncil tonight:\n" + "\n".join(rows) + "\nRecent nights:\n" + hist_txt + dread
+    usermsg = head + "\nCouncil tonight:\n" + "\n".join(rows) + "\nRecent nights:\n" + hist_txt + dread + "\nEach member now chooses a bid for their secret persona and says a short first-person sentence in their own voice, starting with I, my or we."
     return [{"role": "system", "content": sysmsg}, {"role": "user", "content": usermsg}]
 
 
@@ -885,17 +901,53 @@ def _trim_words(text, max_words):
 
 
 
-def dusk_grammar(n):
-    """GBNF for exactly n pairs [amount,"line"], with no optional whitespace."""
+DUSK_OPENINGS = {
+    "barnaby": ("Hrmm, ",),
+    "otto": ("Oh dear, ",),
+    "witch": ("My potions ",),
+    "grim": ("My coins ",),
+    "golem": ("My stone ",),
+    "piglin": ("My treasure ",),
+    "warden": ("In silence, ",),
+}
+
+
+def dusk_grammar(n, vids=None):
+    """GBNF for exactly n pairs [amount,"line"]: first-person openings and terminal punctuation."""
     n = max(1, int(n))
-    pairs = "pair" if n == 1 else "pair " + " ".join('"," pair' for _ in range(n - 1))
-    return (
-        'root ::= "[" ' + pairs + ' "]"\n'
-        'pair ::= "[" amount "," string "]"\n'
-        'amount ::= [0-9]\n'
-        'string ::= "\\"" char{1,48} "\\""\n'
-        'char ::= [^"\\\\n]\n'
-    )
+    ids = list(vids or [])
+    common = ("I ", "I'll ", "I'm ", "My ", "We ", "Our ", "We'll ", "Let us ")
+    quote = r'"\""'
+    rules = []
+    names = []
+    cache = {}
+    for i in range(n):
+        vid = ids[i] if i < len(ids) else None
+        openings = DUSK_OPENINGS.get(vid, ())
+        if openings not in cache:
+            name = "pair" if not cache else f"pair{len(cache)}"
+            cache[openings] = name
+            groups = {}
+            for opening in common + openings:
+                groups.setdefault(len(opening.split()), []).append(json.dumps(opening))
+            choices = []
+            for size, values in sorted(groups.items()):
+                # Total 5-10 words; the prompt steers toward 6-8.
+                first = max(0, 5 - size - 1)
+                last = 10 - size - 1
+                choices.append("(" + " | ".join(values) + ")" + f" word (sep word){{{first},{last}}}")
+            lines = [f'{name} ::= "[" amount "," {quote} ' + "(" + " | ".join(choices) + ")" + f' terminal {quote} "]"']
+            rules.extend(lines)
+        names.append(cache[openings])
+    root = 'root ::= "[" ' + ' "," '.join(names) + ' "]"'
+    return "\n".join([root] + rules + [
+        "amount ::= [0-9]",
+        r"word ::= [a-zA-Z] [a-zA-Z]{0,15} (apostrophe [a-zA-Z]{1,3})?",
+        "apostrophe ::= [']",
+        'sep ::= ","? " "',
+        'terminal ::= "." | "!" | "?"',
+        "",
+    ])
 
 
 def _positional_from_list(parsed, vids):
@@ -1030,6 +1082,79 @@ def parse_dusk_text(txt, vids):
     return {}
 
 
+_DUSK_DANGLING = {
+    "a", "an", "the", "and", "or", "but", "to", "of", "for", "with", "my", "our", "your",
+    "their", "its", "as", "at", "by", "from", "into", "than", "if", "because", "about",
+    "will", "is", "are", "was", "were", "be", "can", "could", "would", "should", "very",
+    "i'll", "i'm", "i've", "we're", "we'll", "we've", "let's", "it's", "that's", "not",
+    "some", "every", "each", "more", "usual",
+}
+# "more" and "not" can finish a natural sentence ("I will give more."), so allow those.
+_DUSK_DANGLING -= {"more", "not"}
+
+_DUSK_MANGLED = re.compile(
+    r"\b(umber|bea's|bea|beacls|beacl|beacs|beac|last's|treas|trea|emeral|emeralz|emaralds?)\b"
+    r"|\bbeac(?!on\b|ons\b|on's\b|ons')[a-z']*",
+    re.I,
+)
+
+
+def valid_dusk_line(vid, text):
+    """Only accept a complete, well-formed compact Dusk sentence."""
+    if not isinstance(text, str):
+        return ""
+    t = text.strip()
+    if not t or len(t) > 80 or "\n" in t or "\r" in t:
+        return ""
+    if t[-1] not in ".!?":
+        return ""
+    if t.endswith("..") or re.search(r"[,;:'’\-]\s*[.!?]$", t):
+        return ""
+    if ".." in t or "…" in t or re.search(r"[^\w\s'’.,!?;:\-—]", t):
+        return ""
+    t = valid_pledge(vid, t)
+    if not t:
+        return ""
+    words = t.split()
+    if not 3 <= len(words) <= 12:
+        return ""
+    last = re.sub(r"[^A-Za-z'’]", "", words[-1]).replace("’", "'").lower()
+    if not last or last in _DUSK_DANGLING or last.endswith("'s"):
+        return ""
+    normal = t.replace("’", "'")
+    if _DUSK_MANGLED.search(normal):
+        return ""
+    # Single letters other than I or a, and stray mixed-case fragments.
+    for word in re.findall(r"[A-Za-z]+(?:'[A-Za-z]+)?", normal):
+        if len(word) == 1 and word.lower() not in ("i", "a"):
+            return ""
+        if re.search(r"[a-z][A-Z]", word):
+            return ""
+    return t
+
+
+DUSK_LINE_STATS = {"accepted": 0, "fallback": 0}
+
+
+def _count_dusk_lines(accepted, fallback):
+    DUSK_LINE_STATS["accepted"] += accepted
+    DUSK_LINE_STATS["fallback"] += fallback
+
+
+def dusk_stats():
+    accepted = DUSK_LINE_STATS["accepted"]
+    fallback = DUSK_LINE_STATS["fallback"]
+    total = accepted + fallback
+    return {
+        "parse": dict(PARSE_STATS),
+        "lines": {
+            "accepted": accepted,
+            "fallback": fallback,
+            "llm_ratio": round(accepted / float(total), 3) if total else None,
+        },
+    }
+
+
 def generate_dusk(game, use_llm=True):
     """One batched LLM call for every villager's secret bid AND spoken pledge.
 
@@ -1046,14 +1171,16 @@ def generate_dusk(game, use_llm=True):
         return fallbacks, "fallback", {}
     try:
         msgs = build_dusk_messages(game)
-        # Generous headroom per villager (2 AI -> 352 tok, 7 AI -> 832 tok) so a larger
-        # cast is never cut off mid-JSON; the JSON grammar stops as soon as the object closes.
-        max_tok = 16 + 14 * len(vids)
+        # Live Lv 6 rounds previously hit 16 + 14 * n and lost the last villagers.
+        # 7-8 word lines measured about 90-100 tokens for 7 villagers; 20 + 22 * n
+        # (2 AI -> 64, 7 AI -> 174) leaves room for 10-word lines. Generation ends when JSON closes.
+        max_tok = 20 + 22 * len(vids)
         parsed = _call(
             msgs, None, max_tokens=max_tok, temperature=0.6, timeout=40,
-            grammar=dusk_grammar(len(vids)), kind="dusk",
+            grammar=dusk_grammar(len(vids), vids), kind="dusk",
         )
     except Exception:
+        _count_dusk_lines(0, len(vids))
         return fallbacks, "fallback", {}
     if isinstance(parsed, str):
         entries = parse_dusk_text(parsed, vids)
@@ -1064,6 +1191,7 @@ def generate_dusk(game, use_llm=True):
         if entries is None:
             entries = normalize_dusk_payload(parsed, vids)
     else:
+        _count_dusk_lines(0, len(vids))
         return fallbacks, "fallback", {}
 
     pledges, bids = {}, {}
@@ -1073,8 +1201,8 @@ def generate_dusk(game, use_llm=True):
         if amt is not None:
             # Archetype bands are the source of truth; the LLM only nudges inside the band.
             bids[vid] = game.clamp_llm_bid(vid, amt) if hasattr(game, "clamp_llm_bid") and not getattr(game, "chicken", False) else amt
-        # v24: a long but valid line is shortened to 10 words instead of being thrown away
-        valid = valid_pledge(vid, text) or valid_pledge(vid, _trim_words(text, 10)) or valid_pledge(vid, _strip_numbers(text))
+        # Never cut a line into a shorter fragment: an invalid line falls back for this villager only.
+        valid = valid_dusk_line(vid, text) or valid_dusk_line(vid, _strip_numbers(text))
         if valid and _claims_darkness(valid) and not _dark_happened(game):
             valid = ""
         if valid:
@@ -1082,6 +1210,10 @@ def generate_dusk(game, use_llm=True):
             llm_hits += 1
         else:
             pledges[vid] = fallbacks[vid]
+    _count_dusk_lines(llm_hits, len(vids) - llm_hits)
+    print("dusk_lines accepted=%d fallback=%d total_accepted=%d total_fallback=%d salvage=%d repair=%d fail=%d" % (
+        llm_hits, len(vids) - llm_hits, DUSK_LINE_STATS["accepted"], DUSK_LINE_STATS["fallback"],
+        PARSE_STATS["salvage"], PARSE_STATS["repair"], PARSE_STATS["fail"]), flush=True)
     if llm_hits == len(vids):
         src = "llm"
     elif llm_hits > 0:

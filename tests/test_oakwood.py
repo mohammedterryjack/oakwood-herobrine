@@ -999,7 +999,7 @@ class TestLLMDrivenBids(unittest.TestCase):
         self.assertEqual(bids[vids[1]], g.clamp_llm_bid(vids[1], 1))  # bad pledge never discards a valid amount
         self.assertNotIn(vids[2], bids)
         self.assertLessEqual(len(pledges[vids[0]].split()), 14)
-        self.assertTrue(pledges[vids[0]].startswith("I will give"))
+        self.assertEqual(pledges[vids[0]], llm.fallback_pledge(vids[0], g.signals.get(vids[0], "pledge_steady"), g.seed, g.night))
 
     def test_truncated_dusk_json_keeps_finished_villagers(self):
         raw = ('{"barnaby": {"amount": 2, "pledge": "I will give my share."}, '
@@ -1021,10 +1021,10 @@ class TestLLMDrivenBids(unittest.TestCase):
             return {v: {"amount": 2, "pledge": "I will give my fair share tonight."} for v in g.villagers}
         with mock.patch.object(llm, "_call", side_effect=spy):
             llm.generate_dusk(g, use_llm=True)
-        self.assertGreaterEqual(seen["max_tokens"], 100)
-        self.assertLessEqual(seen["max_tokens"], 140)
+        self.assertGreaterEqual(seen["max_tokens"], 132)
+        self.assertLessEqual(seen["max_tokens"], 180)
         text = llm.build_dusk_messages(g)[0]["content"]
-        self.assertIn("max 6 words", text)  # v24: slightly tighter Dusk lines
+        self.assertIn("6 to 8 words", text)
         self.assertIn("in this order", text)
 
     def test_third_person_pledge_still_rejected(self):
@@ -2431,7 +2431,7 @@ class TestV24WordStreamingAndTighterLines(unittest.TestCase):
         g = G.BeaconGame(seed=5, level=6)
         g.start_game()
         dusk_sys = llm.build_dusk_messages(g)[0]["content"]
-        self.assertIn("max 6 words", dusk_sys)
+        self.assertIn("6 to 8 words", dusk_sys)
         self.assertNotIn("Night", dusk_sys)
         seen = []
 
@@ -2441,8 +2441,8 @@ class TestV24WordStreamingAndTighterLines(unittest.TestCase):
 
         with mock.patch.object(llm, "_call", side_effect=spy):
             llm.generate_dusk(g, use_llm=True)
-        self.assertGreaterEqual(seen[-1][1], 100)
-        self.assertLessEqual(seen[-1][1], 140)
+        self.assertGreaterEqual(seen[-1][1], 132)
+        self.assertLessEqual(seen[-1][1], 180)
         rec = {"night": 1, "total": 9, "threshold": 6, "bonus": 1, "passed": True, "ward_cracked": False,
                "wards_after": g.wards, "contributions": {}}
         with mock.patch.object(llm, "_call", side_effect=spy):
@@ -2690,11 +2690,11 @@ class TestCompactDuskAndSpec(unittest.TestCase):
         self.assertIn('root ::= "[" pair "," pair "," pair "]"', g)
         self.assertNotIn("space", g)
         self.assertIn("amount ::= [0-9]", g)
-        self.assertIn("char{1,48}", g)
+        self.assertIn('terminal "', g)
 
     def test_positional_round_trip(self):
         vids = ["barnaby", "otto", "witch"]
-        raw = '[[2,"I will help tonight."],[0,"I keep my emeralds."],[3,"We stand together."]]'
+        raw = '[[2,"I will help tonight."],[0,"I keep my emeralds."],[3,"We stand together tonight."]]'
         parsed = llm.parse_dusk_text(raw, vids)
         self.assertEqual(parsed["barnaby"]["amount"], 2)
         self.assertEqual(parsed["otto"]["pledge"], "I keep my emeralds.")
@@ -2729,7 +2729,7 @@ class TestCompactDuskAndSpec(unittest.TestCase):
         class _Resp:
             def read(self):
                 return json.dumps({
-                    "choices": [{"message": {"content": '[[1,"I will help tonight."],[2,"We stand together."]]'}}],
+                    "choices": [{"message": {"content": '[[1,"I will help tonight."],[2,"We stand together tonight."]]'}}],
                     "timings": {"prompt_n": 10, "predicted_n": 20, "predicted_per_second": 24.0, "draft_n": 4, "draft_n_accepted": 3},
                 }).encode()
             def __enter__(self):
@@ -2801,3 +2801,81 @@ class TestCompactDuskAndSpec(unittest.TestCase):
         self.assertEqual(args[args.index("-ub") + 1], "256")
         self.assertEqual(args[args.index("-t") + 1], "6")
         self.assertEqual(args[args.index("-np") + 1], "2")
+
+
+class TestCompleteDuskLines(unittest.TestCase):
+    def test_grammar_requires_complete_punctuated_sentences(self):
+        g = llm.dusk_grammar(7)
+        self.assertEqual(g.splitlines()[0].count("pair"), 7)
+        self.assertIn('terminal ::= "." | "!" | "?"', g)
+        rules = [line for line in g.splitlines() if line.startswith("pair")]
+        self.assertTrue(rules)
+        for rule in rules:
+            self.assertTrue(rule.endswith(r'terminal "\"" "]"'))
+            self.assertIn('"I "', rule)
+        specific = llm.dusk_grammar(2, ["barnaby", "otto"])
+        self.assertIn('"Hrmm, "', specific)
+        self.assertIn('"Oh dear, "', specific)
+        self.assertNotIn("char{1,48}", g)
+
+    def test_complete_lines_are_accepted(self):
+        for vid, line in (
+            ("barnaby", "Hrmm, my ledger supports a steady share."),
+            ("otto", "Oh dear, will my llama stay safe?"),
+            ("witch", "My potions will keep our Beacon bright!"),
+            ("golem", "I will give more."),
+            ("piglin", "I'll match Otto's offer with my treasure."),
+        ):
+            self.assertEqual(llm.valid_dusk_line(vid, line), line)
+
+    def test_incomplete_and_mangled_lines_are_rejected(self):
+        for line in (
+            "I'll give more Emeralds this time, to keep the",
+            "I'll give, my usual, for the safety of our bea",
+            "I'll match Otto's, but I'll keep my treas.",
+            "I will keep giving to our village and the.",
+            "I'll give, feels safe, let's keep Bea's lit.",
+            "I'll give Emeralds, the Beacls are safe.",
+            "Hrmm, I'll match last's pledge of Emeralds.",
+            "The W..., I'll give this time.",
+            "I will help our village,",
+        ):
+            self.assertEqual(llm.valid_dusk_line("piglin", line), "", line)
+
+    def test_rejected_line_falls_back_only_for_that_villager(self):
+        g = G.BeaconGame(seed=5, level=2)
+        g.start_game()
+        vids = list(g.alive_villagers)
+        good = "I will help keep our Beacon shining."
+        fake = [[3, good], [1, "I'll give Emeral... the Beacls are safe."], [99, "My brew will keep our village bright!"]]
+        expected = [g.clamp_llm_bid(v, fake[i][0]) for i, v in enumerate(vids)]
+        before = llm.dusk_stats()
+        with mock.patch.object(llm, "_call", return_value=fake):
+            pledges, src, bids = llm.generate_dusk(g, use_llm=True)
+        self.assertEqual(src, "mixed")
+        self.assertEqual(pledges[vids[0]], good)
+        self.assertEqual(pledges[vids[1]], llm.fallback_pledge(vids[1], g.signals.get(vids[1], "pledge_steady"), g.seed, g.night))
+        self.assertEqual(pledges[vids[2]], fake[2][1])
+        self.assertEqual([bids[v] for v in vids], expected)
+        after = llm.dusk_stats()
+        self.assertEqual(after["lines"]["accepted"], before["lines"]["accepted"] + 2)
+        self.assertEqual(after["lines"]["fallback"], before["lines"]["fallback"] + 1)
+
+    def test_each_villager_gets_a_distinct_voice_hint(self):
+        g = G.BeaconGame(seed=5, level=6)
+        g.start_game()
+        user = llm.build_dusk_messages(g)[1]["content"]
+        hints = [llm.DUSK_VOICES[v] for v in g.alive_villagers]
+        self.assertEqual(len(hints), len(set(hints)))
+        for vid in g.alive_villagers:
+            h = llm.DUSK_VOICES[vid]
+            self.assertIn(h, user)
+            self.assertEqual(llm.valid_dusk_line(vid, h), h)
+        self.assertEqual(set(llm.DUSK_VOICES), set(llm.PERSONAS))
+
+    def test_debug_exposes_repair_and_fallback_counters(self):
+        stats = llm.dusk_stats()
+        self.assertEqual(set(stats["parse"]), {"strict", "salvage", "repair", "fail"})
+        self.assertIn("fallback", stats["lines"])
+        source = (APP / "server.py").read_text(encoding="utf-8")
+        self.assertIn('"dusk": llm.dusk_stats()', source)
