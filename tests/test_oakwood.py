@@ -1020,7 +1020,7 @@ class TestLLMDrivenBids(unittest.TestCase):
             llm.generate_dusk(g, use_llm=True)
         self.assertGreaterEqual(seen["max_tokens"], 800)
         text = llm.build_dusk_messages(g)[0]["content"]
-        self.assertIn("max 12 words", text)
+        self.assertIn("max 10 words", text)  # v24: slightly tighter Dusk lines
         self.assertIn("exactly these ids", text)
 
     def test_third_person_pledge_still_rejected(self):
@@ -2353,43 +2353,42 @@ class TestV22JetsonLLMSpeedups(unittest.TestCase):
         self.assertNotIn("-md", args)
         self.assertIn("-fa", args)
 
-    def test_jetson_dockerfile_sets_speedup_env_and_1_5b_model(self):
+    def test_jetson_dockerfile_sets_speedup_env_and_3b_with_draft_model(self):
         import os
         import re
+        import tempfile
         df = (ROOT / "Dockerfile.jetson").read_text(encoding="utf-8")
-        self.assertIn("qwen2.5-1.5b-instruct-q4_k_m.gguf", df)
-        self.assertIn("LLM_MODEL_PATH=/app/models/llm/qwen2.5-1.5b-instruct-q4_k_m.gguf", df)
-        self.assertIn("LLAMA_FLASH_ATTN=1", df)
-        self.assertIn("LLAMA_KV_Q8=1", df)
-        self.assertIn("LLM_CTX=2048", df)
-        self.assertNotIn("qwen2.5-3b-instruct-q4_k_m.gguf", df)
-        self.assertNotIn("qwen2.5-0.5b-instruct-q4_k_m.gguf", df)
+        self.assertIn(
+            '"https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/resolve/main/qwen2.5-3b-instruct-q4_k_m.gguf"', df)
+        self.assertIn(
+            '"https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf"', df)
+        self.assertIn("MODEL_PATH=/app/models/llm/qwen2.5-3b-instruct-q4_k_m.gguf", df)
+        self.assertIn("DRAFT_MODEL_PATH=/app/models/llm/qwen2.5-0.5b-instruct-q4_k_m.gguf", df)
+        self.assertNotIn("qwen2.5-1.5b-instruct-q4_k_m.gguf", df)
+        self.assertNotIn("LLM_MODEL_PATH=", df)
         env = {}
-        logical = df.replace(chr(92) + "\n", " ")
+        logical = df.replace(chr(92) + chr(10), " ")
         for line in logical.splitlines():
             if line.startswith("ENV "):
                 env.update(re.findall(r"(\w+)=(\S+)", line))
-        for key in ("DRAFT_MODEL_PATH", "LLAMA_NGLD", "LLAMA_DRAFT_MAX"):
-            self.assertNotIn(key, env)
-            self.assertNotIn(key + "=", df)
         for key, value in {"LLAMA_NGL": "99", "LLAMA_THREADS": "4", "LLM_CTX": "2048",
-                           "LLAMA_FLASH_ATTN": "1", "LLAMA_KV_Q8": "1"}.items():
+                           "LLAMA_FLASH_ATTN": "1", "LLAMA_KV_Q8": "1", "LLAMA_NGLD": "99",
+                           "LLAMA_DRAFT_MAX": "6"}.items():
             self.assertEqual(env.get(key), value)
         env.pop("PATH", None)  # build-stage PATH
-        with mock.patch.dict(os.environ):
-            for key in ("MODEL_PATH", "LLM_MODEL_PATH"):
-                os.environ.pop(key, None)
-            args = self._entrypoint_args(env).split()
-            custom = self._entrypoint_args({**env, "LLM_MODEL_PATH": "/tmp/custom-llm.gguf"}).split()
-            override = self._entrypoint_args({**env, "MODEL_PATH": "/tmp/custom-pi.gguf"}).split()
-        path = "/app/models/llm/qwen2.5-1.5b-instruct-q4_k_m.gguf"
-        self.assertEqual(args[args.index("-m") + 1], path)
-        self.assertEqual(custom[custom.index("-m") + 1], "/tmp/custom-llm.gguf")
-        self.assertEqual(override[override.index("-m") + 1], "/tmp/custom-pi.gguf")
-        for flag, value in (("-c", "2048"), ("-ngl", "99"), ("-fa", "on"), ("-ctk", "q8_0"), ("-ctv", "q8_0")):
+        # The draft model lives at /app/... inside the image; point it at a real temp file here.
+        with tempfile.NamedTemporaryFile(suffix=".gguf") as draft:
+            env = {**env, "DRAFT_MODEL_PATH": draft.name}
+            with mock.patch.dict(os.environ):
+                for key in ("MODEL_PATH", "LLM_MODEL_PATH"):
+                    os.environ.pop(key, None)
+                args = self._entrypoint_args(env).split()
+        self.assertEqual(args[args.index("-m") + 1], "/app/models/llm/qwen2.5-3b-instruct-q4_k_m.gguf")
+        for flag, value in (("-c", "2048"), ("-ngl", "99"), ("-fa", "on"), ("-ctk", "q8_0"), ("-ctv", "q8_0"),
+                            ("-ngld", "99"), ("--spec-draft-n-max", "6")):
             self.assertEqual(args[args.index(flag) + 1], value)
-        for flag in ("-md", "-ngld", "--spec-draft-n-max"):
-            self.assertNotIn(flag, args)
+        self.assertIn("-md", args)
+        self.assertNotIn("--draft-max", args)
 
     def test_lv7_cosmetics(self):
         html = (ROOT / "app" / "static" / "index.html").read_text(encoding="utf-8")
@@ -2397,3 +2396,42 @@ class TestV22JetsonLLMSpeedups(unittest.TestCase):
         self.assertIn("ch.warden_locked_tonight) { btn.textContent", html)
         self.assertIn("The Brink \\u00B7 1v1 Chicken", html)
         self.assertIn("Both Crashed", html)
+
+
+class TestV24WordStreamingAndTighterLines(unittest.TestCase):
+    def test_villager_lines_are_slightly_tighter_but_dusk_json_keeps_headroom(self):
+        g = G.BeaconGame(seed=5, level=6)
+        g.start_game()
+        dusk_sys = llm.build_dusk_messages(g)[0]["content"]
+        self.assertIn("max 10 words", dusk_sys)
+        self.assertNotIn("Night", dusk_sys)
+        seen = []
+
+        def spy(msgs, schema, max_tokens=0, **k):
+            seen.append((msgs[0]["content"], max_tokens))
+            return {}
+
+        with mock.patch.object(llm, "_call", side_effect=spy):
+            llm.generate_dusk(g, use_llm=True)
+        self.assertGreaterEqual(seen[-1][1], 800)
+        rec = {"night": 1, "total": 9, "threshold": 6, "bonus": 1, "passed": True, "ward_cracked": False,
+               "wards_after": g.wards, "contributions": {}}
+        with mock.patch.object(llm, "_call", side_effect=spy):
+            llm.generate_reveal_reaction(g, rec, use_llm=True)
+            llm.generate_debrief(g, use_llm=True)
+        self.assertIn("5-9 word", seen[-2][0])
+        self.assertEqual(seen[-2][1], 48)
+        self.assertIn("at most 12 words", seen[-1][0])
+        self.assertEqual(seen[-1][1], 76)
+        # A long but valid pledge is trimmed to 10 words rather than dropped.
+        long_line = "I will give my fair share to keep the beacon burning bright tonight for us all"
+        self.assertEqual(len(llm._trim_words(long_line, 10).split()), 10)
+
+    def test_ui_streams_words_and_cancels_timers(self):
+        html = (ROOT / "app" / "static" / "index.html").read_text(encoding="utf-8")
+        for needle in ("function streamDuskLines", "function streamSingleLine", "function cancelWordStreams",
+                       "function applyCampStreamSpeaker", "streamSingleLine(\"reveal\"", "streamSingleLine(\"gameover\"",
+                       ".sw.on", "speaking-now"):
+            self.assertIn(needle, html)
+        self.assertIn("Math.max(28, Math.min(45", html)
+

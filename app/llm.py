@@ -1,6 +1,6 @@
 """Airtight Local LLM Layer for Oakwood: Keep the Beacon Lit (v11).
 
-Uses llama.cpp llama-server (Qwen2.5-1.5B-Instruct on Jetson CUDA, or 1.5B on CPU).
+Uses llama.cpp llama-server (Qwen2.5-3B-Instruct on Jetson CUDA, or 1.5B on CPU).
 ZERO mechanical coupling: Python decides all numbers, contributions, signal tags,
 and outcomes deterministically. The LLM only voices:
   #1 Controlled Signal Generator: 1 batched call for active villagers' Dusk Pledges (2-7 AI).
@@ -603,7 +603,7 @@ def build_dusk_messages(game):
         "from their secret persona, wallet, Wards left, the Beacon goal and the recent history. "
         "A Challenge compares and pays out at most 4 Emeralds per side, so pledging more than 4 helps the Beacons "
         "but never wins a Challenge by itself. "
-        "The pledge is 1 crisp sentence, max 12 words, no numbers, in that character's voice, "
+        "The pledge is 1 punchy sentence, max 10 words, no numbers, in that character's voice, "
         "and MUST be spoken in first person (use 'I', 'my', 'we' or 'our'); "
         "it may promise honestly or bluff. Never reveal the secret persona, your own name, or JSON words. "
         f"Return one JSON object whose keys are exactly these ids: {keys_txt}. "
@@ -844,7 +844,8 @@ def generate_dusk(game, use_llm=True):
         amt, text = _split_entry(entries.get(vid))
         if amt is not None:
             bids[vid] = amt
-        valid = valid_pledge(vid, text) or valid_pledge(vid, _trim_words(text, 12)) or valid_pledge(vid, _strip_numbers(text))
+        # v24: a long but valid line is shortened to 10 words instead of being thrown away
+        valid = valid_pledge(vid, text) or valid_pledge(vid, _trim_words(text, 10)) or valid_pledge(vid, _strip_numbers(text))
         if valid:
             pledges[vid] = valid
             llm_hits += 1
@@ -1012,7 +1013,7 @@ def generate_reveal_reaction(game, record, use_llm=True):
         outcome = f"The Beacons FAILED tonight, a Ward cracked{shatter}."
         mood = "React with worry or anger. Do not celebrate."
     sysmsg = (
-        f"You are {PERSONAS[speaker]} in Oakwood. Write ONLY a short 6-12 word emotional "
+        f"You are {PERSONAS[speaker]} in Oakwood. Write ONLY a short 5-9 word punchy emotional "
         "in-character reaction. Use ZERO numbers: the tally beside you already shows every exact number. "
         "Speak in first person or direct address, never narrate yourself in third person. "
         "Rules you know: anyone may pledge any amount from 0 up to their wallet into the Beacons, "
@@ -1025,7 +1026,7 @@ def generate_reveal_reaction(game, record, use_llm=True):
         parsed = _call(
             [{"role": "system", "content": sysmsg}, {"role": "user", "content": usermsg}],
             SCHEMA_REACTION,
-            max_tokens=56,
+            max_tokens=48,
             temperature=0.5,
             timeout=15,
         )
@@ -1108,7 +1109,7 @@ def generate_debrief(game, use_llm=True):
     outcome = "survived" if game.wards > 0 else "lost to Herobrine"
     sysmsg = (
         "You are a concise game-theory commentator wrapping up a Public Goods / Free-Rider game in Oakwood. "
-        "Write exactly 1 punchy sentence of at most 14 words. Use only the integers given in the summary. "
+        "Write exactly 1 punchy sentence of at most 12 words. Use only the integers given in the summary. "
         "Do not invent per-night totals, pot sizes, or any other number. "
         'Return JSON {"debrief": "..."}.'
     )
@@ -1129,7 +1130,7 @@ def generate_debrief(game, use_llm=True):
         parsed = _call(
             [{"role": "system", "content": sysmsg}, {"role": "user", "content": usermsg}],
             SCHEMA_DEBRIEF,
-            max_tokens=90,
+            max_tokens=76,
             temperature=0.4,
             timeout=20,
         )

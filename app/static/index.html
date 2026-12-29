@@ -273,6 +273,14 @@
     .reveal-banner .n { font-size: 18px; }
   }
 
+  /* ===== v24: word-by-word streaming reveal ===== */
+  .sw { opacity: 0; transition: opacity 140ms ease, color 220ms ease, text-shadow 220ms ease; }
+  .sw.on { opacity: 1; }
+  .sw.now { color: #fde68a; text-shadow: 0 0 8px rgba(251,191,36,0.6); }
+  .vcard.speaking-now { border-color: rgba(251,191,36,0.85); box-shadow: 0 0 0 1px rgba(251,191,36,0.55), 0 0 16px rgba(251,146,60,0.35); }
+  .vcard.speaking-now .quote { color: #fef3c7; }
+  @media (prefers-reduced-motion: reduce) { .sw { transition: none; } }
+
   /* ===== v17: 2.5D campfire semicircle in the hero banner ===== */
   .hero.camp-on { background-position: center 62%; padding-bottom: 27px; }
   .hero.camp-on .hero-overlay { z-index: 4; background: linear-gradient(180deg, rgba(8,10,16,0.66) 0%, rgba(8,10,16,0.04) 34%, rgba(8,10,16,0.02) 70%, rgba(8,10,16,0.80) 100%); }
@@ -1265,8 +1273,180 @@ function finishFuel(st, rec, per) {
   $("beaconCanvas").classList.toggle("snuffed", st.wards === 0);
 }
 
+// ===== v24: smooth word-by-word streaming reveal =====
+// Lines are laid out in full (each word is an invisible span) and then lit up word by word,
+// so bubbles never reflow while streaming. Timers only touch text spans and never disable
+// buttons, so the player can pledge, Challenge or submit at any moment.
+var STREAM_PHASE = null;
+var WORD_STREAM = { timers: [], dusk: null, reveal: null, gameover: null, campSpeaker: null };
+function cancelWordStreams() {
+  for (const t of WORD_STREAM.timers) clearTimeout(t);
+  WORD_STREAM.timers = [];
+  WORD_STREAM.campSpeaker = null;
+}
+function streamLater(fn, ms) {
+  const id = setTimeout(() => {
+    WORD_STREAM.timers = WORD_STREAM.timers.filter(t => t !== id);
+    fn();
+  }, ms);
+  WORD_STREAM.timers.push(id);
+}
+function streamWordsHtml(text) {
+  const words = String(text || "").trim().split(/\s+/).filter(Boolean);
+  return words.map(w => '<span class="sw">' + esc(w) + "</span>").join(" ");
+}
+function streamDelay(totalWords, targetMs) {
+  // Brisk but readable: 28-45 ms per word, scaled so a whole Dusk lands near the target.
+  if (!totalWords) return 36;
+  return Math.max(28, Math.min(45, Math.round(targetMs / totalWords)));
+}
+function lightWords(el, upto) {
+  if (!el) return;
+  const spans = el.querySelectorAll(".sw");
+  spans.forEach((sp, i) => {
+    sp.classList.toggle("on", i < upto);
+    sp.classList.toggle("now", i === upto - 1 && upto < spans.length);
+  });
+}
+function lightAllWords(el) {
+  if (!el) return;
+  el.querySelectorAll(".sw").forEach(sp => { sp.classList.add("on"); sp.classList.remove("now"); });
+}
+function setCampStreamSpeaker(vid) {
+  WORD_STREAM.campSpeaker = vid || null;
+  const stage = document.getElementById("campStage");
+  if (!stage) return;
+  if (vid) applyCampStreamSpeaker(stage);
+  else if (STATE) renderCamp(STATE);
+}
+function applyCampStreamSpeaker(stage) {
+  const vid = WORD_STREAM.campSpeaker;
+  if (!vid || !stage) return;
+  stage.querySelectorAll(".camp-seat").forEach(seat => {
+    const on = seat.dataset.id === vid;
+    seat.classList.toggle("speaking", on);
+    const face = seat.querySelector(".face");
+    const say = face && face.querySelector(".say");
+    if (on && face && !say) face.insertAdjacentHTML("beforeend", '<span class="say"><b></b><b></b><b></b></span>');
+    if (!on && say) say.remove();
+  });
+}
+function markSpeakingCard(vid) {
+  document.querySelectorAll("#villagersGrid .vcard").forEach(c => c.classList.toggle("speaking-now", !!vid && c.dataset.vid === vid));
+}
+function duskQuoteEl(vid) {
+  const card = document.querySelector('#villagersGrid .vcard[data-vid="' + vid + '"]');
+  return card ? card.querySelector(".quote") : null;
+}
+function streamDuskLines(st) {
+  const d = WORD_STREAM.dusk;
+  const key = st.seed + ":" + st.level + ":" + st.night;
+  const waiting = !!st.llm_busy && !isChicken(st);
+  const lines = [];
+  if (!waiting) {
+    for (const v of st.villagers) {
+      if (v.alive === false) continue;
+      const text = isChicken(st) ? ((st.chicken && st.chicken.tell_line) || v.pledge || "") : (v.pledge || "Ready for tonight.");
+      lines.push({ id: v.id, text: String(text) });
+    }
+  }
+  const sig = lines.map(l => l.id + "=" + l.text).join("|");
+  // Same Dusk re-rendered (pledge click, Challenge, poll): keep the running animation's progress.
+  if (d && d.key === key && (waiting ? d.waiting : (!d.waiting && d.sig === sig))) {
+    if (!d.waiting) paintDusk();
+    return;
+  }
+  cancelWordStreams();
+  const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  WORD_STREAM.dusk = { key: key, sig: sig, waiting: waiting, lines: lines, li: 0, wi: 0, done: waiting || reduce || !lines.length,
+    delay: streamDelay(lines.reduce((n, l) => n + l.text.trim().split(/\s+/).filter(Boolean).length, 0) + lines.length, 1800) };
+  if (WORD_STREAM.dusk.done) {
+    document.querySelectorAll("#villagersGrid .quote").forEach(lightAllWords);
+    return;
+  }
+  paintDusk();
+  streamLater(stepDusk, WORD_STREAM.dusk.delay);
+}
+function paintDusk() {
+  const d = WORD_STREAM.dusk;
+  if (!d || d.waiting) return;
+  d.lines.forEach((l, i) => {
+    const el = duskQuoteEl(l.id);
+    if (!el) return;
+    if (d.done || i < d.li) lightAllWords(el);
+    else if (i === d.li) lightWords(el, d.wi);
+  });
+  const cur = !d.done && d.lines[d.li] ? d.lines[d.li].id : null;
+  markSpeakingCard(cur);
+  if (cur !== WORD_STREAM.campSpeaker) setCampStreamSpeaker(cur);
+}
+function stepDusk() {
+  const d = WORD_STREAM.dusk;
+  if (!d || d.done || STREAM_PHASE !== "dusk") return;
+  const line = d.lines[d.li];
+  if (!line) { finishDusk(); return; }
+  const n = line.text.trim().split(/\s+/).filter(Boolean).length;
+  if (d.wi < n) {
+    d.wi++;
+    paintDusk();
+    streamLater(stepDusk, d.delay);
+    return;
+  }
+  d.li++;
+  d.wi = 0;
+  if (d.li >= d.lines.length) { finishDusk(); return; }
+  paintDusk();
+  streamLater(stepDusk, d.delay);
+}
+function finishDusk() {
+  const d = WORD_STREAM.dusk;
+  if (!d) return;
+  d.done = true;
+  d.lines.forEach(l => lightAllWords(duskQuoteEl(l.id)));
+  markSpeakingCard(null);
+  setCampStreamSpeaker(null);
+}
+function streamSingleLine(kind, sig, el, skip, speaker) {
+  const prev = WORD_STREAM[kind];
+  if (prev && prev.sig === sig && prev.skip === skip) {
+    // Re-render of the same line: repaint progress (the element was just rebuilt).
+    if (skip) return;
+    if (prev.done) lightAllWords(el);
+    else { lightWords(el, prev.wi); if (speaker) setCampStreamSpeaker(speaker); }
+    return;
+  }
+  cancelWordStreams();
+  const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const n = el ? el.querySelectorAll(".sw").length : 0;
+  const st = { sig: sig, skip: skip, wi: 0, done: skip || reduce || n === 0, delay: 36, speaker: speaker };
+  WORD_STREAM[kind] = st;
+  if (skip) return;
+  if (st.done) { lightAllWords(el); return; }
+  if (speaker) setCampStreamSpeaker(speaker);
+  const step = () => {
+    if (WORD_STREAM[kind] !== st || st.done) return;
+    if (STREAM_PHASE !== kind) return;
+    const target = kind === "reveal" ? $("reactorText") : $("goDebriefText");
+    st.wi++;
+    lightWords(target, st.wi);
+    if (st.wi >= n) {
+      st.done = true;
+      lightAllWords(target);
+      return;
+    }
+    streamLater(step, st.delay);
+  };
+  streamLater(step, st.delay);
+}
+
 function render(st) {
   const phaseChanged = st.phase !== LAST_PHASE;
+  // v24: a phase or level change stops any word-streaming timers from the previous screen.
+  if (phaseChanged || (STATE && (STATE.level !== st.level || STATE.seed !== st.seed))) {
+    cancelWordStreams();
+    WORD_STREAM.dusk = WORD_STREAM.reveal = WORD_STREAM.gameover = null;
+  }
+  STREAM_PHASE = st.phase;
   LAST_PHASE = st.phase;
   STATE = st; schedulePoll();
   if (st.player && st.player.avatar) SELECTED_AVATAR = st.player.avatar;
@@ -1361,13 +1541,12 @@ function renderDusk(st) {
       const cls = h.amount === 0 ? "zero" : (h.amount >= 3 ? "high" : "");
       return '<span class="hbadge ' + cls + (h.challenged ? " co" : "") + '"' + (h.challenged ? ' title="' + (h.challenge_won ? "Challenge won" : "Challenge lost") + '"' : "") + '>' + h.amount + (h.challenged ? "⚔" : "") + "</span>";
     }).join("");
+    const spoken = isChicken(st) ? ((st.chicken && st.chicken.tell_line) || v.pledge || "") : (v.pledge || "Ready for tonight.");
     const quoteHtml = fallen
       ? "Taken by Herobrine" + (v.killed_night ? " on Night " + v.killed_night : "") + "."
-      : isChicken(st)
-      ? "\u201C" + esc((st.chicken && st.chicken.tell_line) || v.pledge || "") + "\u201D"
-      : st.llm_busy
+      : st.llm_busy && !isChicken(st)
       ? thinkingHtml()
-      : "\u201C" + esc(v.pledge || "Ready for tonight.") + "\u201D";
+      : "\u201C" + streamWordsHtml(spoken) + "\u201D";
     card.innerHTML =
       '<img class="portrait" src="/img/' + esc(v.id) + '.webp' + IMG_V + '" data-vid="' + esc(v.id) + '" alt="' + esc(v.name) + '" onerror="this.onerror=null;this.src=\'/sprite/\'+this.dataset.vid+\'.png\'" />' +
       '<div class="vhead"><span class="vname">' + esc(v.name) + '</span><span class="role-badge">' + esc(v.role) + "</span></div>" +
@@ -1386,6 +1565,7 @@ function renderDusk(st) {
     });
     grid.appendChild(card);
   }
+  streamDuskLines(st);
   renderChickenDusk(st);
   const sel = $("calloutSelect");
   const targetId = st.player.pending_challenge || "";
@@ -1563,7 +1743,9 @@ function renderReveal(st) {
   $("reactorName").textContent = names[sp] || sp;
   const reactBusy = !!st.llm_busy && react.source !== "llm";
   $("reactorThinking").classList.toggle("hidden", !reactBusy);
-  $("reactorText").innerHTML = reactBusy ? thinkingHtml() : esc(react.text || "");
+  const reactText = react.text || "";
+  $("reactorText").innerHTML = reactBusy ? thinkingHtml() : streamWordsHtml(reactText);
+  streamSingleLine("reveal", revealKey + ":" + reactText, $("reactorText"), reactBusy || !reactText, sp);
   $("nextNightBtn").textContent = (st.night >= st.max_nights || st.wards === 0) ? "Results" : "Next Night";
 }
 
@@ -1674,6 +1856,7 @@ function renderCamp(st) {
       (p.fallen ? '<span class="skull">\uD83D\uDC80</span>' : "") +
       '</div><span class="plate">' + esc(nm) + (p.you ? " (You)" : "") + "</span></div>";
   }).join(""));
+  applyCampStreamSpeaker(stage);
   all.forEach(p => {
     const el = stage.querySelector('.camp-seat[data-id="' + p.id + '"]');
     el.style.left = p.x + "px";
@@ -1877,7 +2060,9 @@ function renderGameOver(st) {
 
   const deb = go.debrief || {};
   const debBusy = !!st.llm_busy && deb.source !== "llm";
-  $("goDebriefText").innerHTML = debBusy ? thinkingHtml() : esc(deb.text || "");
+  const debText = deb.text || "";
+  $("goDebriefText").innerHTML = debBusy ? thinkingHtml() : streamWordsHtml(debText);
+  streamSingleLine("gameover", goKey + ":" + debText, $("goDebriefText"), debBusy || !debText, null);
 
   const tbody = $("lbBody"); tbody.innerHTML = "";
   for (const row of go.leaderboard) {

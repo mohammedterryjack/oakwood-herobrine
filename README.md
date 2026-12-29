@@ -4,7 +4,7 @@
 
 **Bluff. Pledge. Keep the Beacons burning. Don't let Herobrine in.**
 
-A social deduction game that runs entirely on a **Jetson Orin Nano Super**. **Qwen2.5-1.5B-Instruct (Q4_K_M)** plays the villagers on the GPU, inside one Docker container on **AdmiralOS**.
+A social deduction game that runs entirely on a **Jetson Orin Nano Super**. **Qwen2.5-3B-Instruct (Q4_K_M)** plays the villagers on the GPU, inside one Docker container on **AdmiralOS**.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![AdmiralOS · Jetson Orin Nano](https://img.shields.io/badge/AdmiralOS-Jetson%20Orin%20Nano-76B900?logo=nvidia&logoColor=white)](https://docs.admrl.co/core-concepts/jetson-orin-cuda/)
@@ -106,13 +106,13 @@ Being cheap never wins a Challenge. And villagers remember: catch a freeloader a
 
 ## The villagers are a local LLM
 
-**Qwen2.5-1.5B-Instruct (Q4_K_M)** runs on the Jetson GPU through `llama.cpp`. No cloud, no API keys. It uses Flash Attention, a q8_0 KV cache, a 2048-token context, and prompt caching (`cache_prompt: true`), without a draft model.
+**Qwen2.5-3B-Instruct (Q4_K_M)** runs on the Jetson GPU through `llama.cpp`, sped up by a **Qwen2.5-0.5B-Instruct** speculative draft model. No cloud, no API keys. It uses Flash Attention, a q8_0 KV cache, a 2048-token context, and prompt caching (`cache_prompt: true`).
 
 Each Dusk, one batched call returns every villager's secret bid **and** the line they say out loud, so the bluff comes from the same decision as the bid. Python is the referee: bids stay within each villager's wallet (0 up to their wallet), and if the model is slow or offline that villager falls back to a deterministic strategy. The game never stalls.
 
 ### Speed on the Jetson
 
-Measured on the Jetson Orin Nano Super with the previous Qwen2.5-3B model, `ghcr.io/mohammedterryjack/oakwood-herobrine:jetson` via AdmiralOS:
+Measured on the Jetson Orin Nano Super, `ghcr.io/mohammedterryjack/oakwood-herobrine:jetson` via AdmiralOS:
 
 | Stage | Time on Jetson CUDA |
 |---|---|
@@ -138,7 +138,7 @@ Built-in villagers, not live LLM bids. Smart play (Challenge a recent 0 or 1 giv
 
 ## How it fits together
 
-One `linux/arm64` Docker container on the Jetson, run by AdmiralOS. Python serves the game and the voxel art, and asks local `llama-server`, running Qwen2.5-1.5B-Instruct (Q4_K_M) on the GPU, for the villagers' bids and lines.
+One `linux/arm64` Docker container on the Jetson, run by AdmiralOS. Python serves the game and the voxel art, and asks local `llama-server`, running Qwen2.5-3B-Instruct (Q4_K_M) with a Qwen2.5-0.5B speculative draft on the GPU, for the villagers' bids and lines.
 
 <p align="center">
   <img src="docs/architecture.svg" alt="Oakwood architecture: AdmiralOS deploys the linux/arm64 container running the Python HTTP server, local llama.cpp CUDA server, and Pillow sprite renderer, serving the Beacon Council web UI" width="880">
@@ -222,6 +222,7 @@ MIT. See [LICENSE](LICENSE).
 
 ## Changelog
 
+- **v24** — **Back to Qwen2.5-3B with the 0.5B draft, plus word streaming**: the Jetson image again runs **Qwen2.5-3B-Instruct (Q4_K_M)** with the **Qwen2.5-0.5B-Instruct** speculative draft (`-md`, `-ngld 99`, `--spec-draft-n-max 6`), keeping Flash Attention, the q8_0 KV cache, the 2048-token context, prompt caching (`cache_prompt: true`), and the stable pledge system prompt. Villager lines are a touch tighter: Dusk pledges aim for at most 10 words, Reveal reactions 5–9 words, and the debrief at most 12 words, with modestly smaller reaction/debrief token caps (48 and 76) and the generous Dusk JSON headroom kept. The UI now reveals Dusk pledges, Reveal reactions, and the Game Over debrief **word by word** (28–45 ms per word), lighting up each villager around the campfire while they speak; streaming never blocks clicks and its timers are cleared on phase or level changes.
 - **v23** — **Qwen2.5-1.5B on the Jetson**: swapped the Jetson GPU model from Qwen2.5-3B-Instruct to **Qwen2.5-1.5B-Instruct (Q4_K_M)**, dropping the 0.5B draft model while keeping Flash Attention, the q8_0 KV cache, the 2048-token context, and prompt caching (`cache_prompt: true`), for ~2× faster generation and a ~1.4 GB smaller container image. Speculative decoding remains optional if `DRAFT_MODEL_PATH` is set. Pi/CPU defaults are unchanged.
 - **v22** — **Faster on-device LLM on the Jetson**: every llama-server request now asks for prompt caching (`cache_prompt: true`), and the pledge system prompt no longer carries the nightly Beacon goal, so the shared prefix stays identical across nights and the KV cache hits. The Jetson image turns on Flash Attention (`-fa on`) with a q8_0 KV cache (`-ctk q8_0 -ctv q8_0`), uses a 2048-token context (down from 4096; 1024 is too small because the Lv 6 Dusk prompt alone reaches about 970 tokens), and adds **Qwen2.5-0.5B-Instruct speculative decoding** (`-md`, `-ngld 99`, `--spec-draft-n-max 6`; `--draft-max` was removed in llama.cpp b13584). The draft model only proposes tokens that the 3B model then checks, so the 3B output stays the same. Pi/CPU builds are unchanged unless these env vars are set. Also three Lv 7 fixes: the Lock 0 button reads **🔥 Warden Locked 0** when The Warden locks 0, the top banner during Lv 7 play reads **The Brink · 1v1 Chicken — survive with more 💎**, and a Lv 7 crash shows **💥 Both Crashed** instead of a rank.
 - **v21** — **Lv 7 · Boss: The Brink (1v1 Game of Chicken vs The Warden)**: unlocked by Acing Lv 6. 1 Ward, so one missed 3 💎 Beacon crashes both. 5 nights, no Challenges, and a strict `>` for 1st place (a tie is no win). The Warden reads whether you hold (0–1) or swerve (2–3), shifts between six moods, and shows a 75%-honest Dusk tell or burns his 1-use Lock 0 from Night 3. You get a 1-use **🔥 Lock 0** button. The campfire banner becomes a 1v1 face-off, and the Game-Theory tab adds hold/swerve counts, Lock 0 nights and a night-by-night Chicken matrix. His secret pledge never appears before the Reveal. 100-seed balance: Smart Adaptive 90% survive / 77% Ace, Always Swerve 2% Ace, Always Hold crashes 99%.
