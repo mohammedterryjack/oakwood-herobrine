@@ -1,8 +1,6 @@
 <div align="center">
 
-# Keep the Beacon Lit
-
-### *...you Lazy Git!*
+# Keep the Beacon Lit... you Lazy Git!
 
 **Bluff. Pledge. Keep the Beacons burning. Don't let Herobrine in.**
 
