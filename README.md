@@ -11,12 +11,12 @@ An offline AI game of greed and trust. It runs entirely on a **Jetson Orin Nano 
 [![GHCR arm64 CUDA](https://img.shields.io/badge/GHCR-arm64%20CUDA-2496ED?logo=docker&logoColor=white)](https://github.com/mohammedterryjack/oakwood-herobrine/pkgs/container/oakwood-herobrine)
 
 <p>
-  <a href="https://github.com/mohammedterryjack/oakwood-herobrine/releases/download/v1.0.0-bakeoff/oakwood-herobrine-demo.mp4">
+  <a href="https://github.com/mohammedterryjack/oakwood-herobrine/blob/main/media/oakwood-demo.mp4">
     <img src="docs/demo.gif" alt="Highlight reel: title screen and premise, campfire Dusk with villager dialogue and the pledge trade-off, the instant night-end Reveal, the dark-Beacon warning, Lv 7 Boss: The Brink, and the lives-on-your-hands Pareto graph" width="800">
   </a>
 </p>
 
-**[▶ Watch the 62 second highlight reel with sound (1280×720 MP4)](https://github.com/mohammedterryjack/oakwood-herobrine/releases/download/v1.0.0-bakeoff/oakwood-herobrine-demo.mp4)** · [Release v1.0.0](https://github.com/mohammedterryjack/oakwood-herobrine/releases/tag/v1.0.0-bakeoff) · [📝 Read the story on Medium](https://medium.com/@b.terryjack/a-game-of-bluffing-ai-villagers-6bfd9f7a0e31)
+**[▶ Watch the 62 second highlight reel with sound (1280×720 MP4)](https://github.com/mohammedterryjack/oakwood-herobrine/blob/main/media/oakwood-demo.mp4)** · [Release v1.0.0](https://github.com/mohammedterryjack/oakwood-herobrine/releases) · [📝 Read the story on Medium](https://medium.com/@b.terryjack/a-game-of-bluffing-ai-villagers-6bfd9f7a0e31)
 
 </div>
 
