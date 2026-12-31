@@ -1,22 +1,16 @@
-# Holiday Pi Bake Off — Submission Checklist
+# Project Verification
 
-**Deadline:** Sunday **17 January 2027**, 11:59 pm AEDT (**12:59 pm UTC / GMT**)
-**Entry Email:** `bakeoff@admrl.co`
-**Required GitHub Topic:** `holiday-pi-bake-off`
-
-Official rules: https://admrl.co/holiday-pi-bake-off
+Historical record of the project's initial release and live testing on the Jetson.
 
 ---
 
-## 1. Eligibility and entry requirements
+## 1. Packaging, deployment and demo
 
 - [x] Runs on Admiral: **Oakwood: Keep the Beacon Lit** (v11 with progressive level unlocking) is deployed live in Docker on **AdmiralOS** on the NVIDIA Jetson Orin Nano Super (`isolateDevices: false`, CUDA driver injected).
 - [x] Public GitHub repository with a Dockerfile and a README: https://github.com/mohammedterryjack/oakwood-herobrine
-- [x] Repository topic `holiday-pi-bake-off`.
-- [x] README explains how to reproduce the project on Admiral (see "Replicate on Jetson with AdmiralOS (Docker)").
-- [x] 60–120 second demo published publicly: **86 s HD video** (1280×720 H.264 + AAC audio) on [GitHub Release `v1.0.0-bakeoff`](https://github.com/mohammedterryjack/oakwood-herobrine/releases/tag/v1.0.0-bakeoff). A **26 s animated preview** is embedded at the top of the README from [`docs/demo.gif`](docs/demo.gif).
-- [x] Entry emailed to `bakeoff@admrl.co` (27 Dec 2026). Updates can be emailed again until entries close.
-- [x] MIT `LICENSE` included.
+- [x] README explains how to reproduce the project on Admiral (see [Run it on a Jetson with AdmiralOS](../README.md#run-it-on-a-jetson-with-admiralos)).
+- [x] Initial release demo: **86 s HD video** (1280×720 H.264 + AAC audio), available from [GitHub Releases](https://github.com/mohammedterryjack/oakwood-herobrine/releases). An animated preview is embedded at the top of the README from [`docs/demo.gif`](demo.gif).
+- [x] MIT [LICENSE](../LICENSE) included.
 
 ## 2. Local code and live Jetson CUDA verification
 

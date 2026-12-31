@@ -9,7 +9,6 @@ An offline AI game of greed and trust. It runs entirely on a **Jetson Orin Nano 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![AdmiralOS · Jetson Orin Nano](https://img.shields.io/badge/AdmiralOS-Jetson%20Orin%20Nano-76B900?logo=nvidia&logoColor=white)](https://docs.admrl.co/core-concepts/jetson-orin-cuda/)
 [![GHCR arm64 CUDA](https://img.shields.io/badge/GHCR-arm64%20CUDA-2496ED?logo=docker&logoColor=white)](https://github.com/mohammedterryjack/oakwood-herobrine/pkgs/container/oakwood-herobrine)
-[![Holiday Pi Bake Off](https://img.shields.io/badge/Holiday%20Pi%20Bake%20Off-Admiral-6f42c1)](https://admrl.co/holiday-pi-bake-off)
 
 <p>
   <a href="https://github.com/mohammedterryjack/oakwood-herobrine/releases/download/v1.0.0-bakeoff/oakwood-herobrine-demo.mp4">
@@ -17,11 +16,27 @@ An offline AI game of greed and trust. It runs entirely on a **Jetson Orin Nano 
   </a>
 </p>
 
-**[▶ Watch the 62 second highlight reel with sound (1280×720 MP4)](https://github.com/mohammedterryjack/oakwood-herobrine/releases/download/v1.0.0-bakeoff/oakwood-herobrine-demo.mp4)** · [Release v1.0.0-bakeoff](https://github.com/mohammedterryjack/oakwood-herobrine/releases/tag/v1.0.0-bakeoff) · [📝 Read the story on Medium](https://medium.com/@b.terryjack/a-game-of-bluffing-ai-villagers-6bfd9f7a0e31)
+**[▶ Watch the 62 second highlight reel with sound (1280×720 MP4)](https://github.com/mohammedterryjack/oakwood-herobrine/releases/download/v1.0.0-bakeoff/oakwood-herobrine-demo.mp4)** · [Release v1.0.0](https://github.com/mohammedterryjack/oakwood-herobrine/releases/tag/v1.0.0-bakeoff) · [📝 Read the story on Medium](https://medium.com/@b.terryjack/a-game-of-bluffing-ai-villagers-6bfd9f7a0e31)
 
 </div>
 
 ---
+
+## About the game
+
+**Keep the Beacon Lit** is a single-player pixel-art strategy game set in the village of Oakwood. You and the villagers secretly pledge Emeralds to light the Beacons and keep Herobrine out. Everyone also wants to finish with the most Emeralds, so listen to what the villagers say, decide whom to trust, and know when to call a bluff. Play in a browser on a phone or desktop across seven levels, ending in a one-on-one boss fight.
+
+[How to play](#how-to-play) · [Run on Jetson with AdmiralOS](#run-it-on-a-jetson-with-admiralos) · [Run on a CPU](#run-it-on-a-cpu-with-docker) · [Screenshots](#screenshots)
+
+## How to play
+
+1. Open the game in your browser, choose **Steve** or **Alex**, and start **Level 1**. Only Level 1 is unlocked at first; your unlocked levels are saved in the browser.
+2. **Dusk:** Wait for the villagers to speak. Use **−**, **+**, or **All** to choose how many Emeralds to pledge. On Levels 1–6, you start with 3 Emeralds and receive 2 more each new night.
+3. **Optional Challenge:** Select **Challenge** on one villager if you want to wager against them. If you pledged strictly more than that villager, they pay you; if you pledged less or tied, you pay them. See [The Challenge](#the-challenge) for details.
+4. Press **Submit** once the villagers finish talking to see the **Midnight Reveal**: everyone's pledges, which Beacons are lit, and what happened to the village. Then press **Next Night**.
+5. Survive every night to win the level. To earn an **Ace** and unlock the next level, survive, finish richest, and lose no villagers. After a game, open **Game Theory** to see how you could have played differently.
+
+Use **? Rules** in the game for a quick reminder, **Levels** to return to level or avatar selection, and **Sound** to toggle the music. See [Rules, short](#rules-short) for the full scoring and level rules.
 
 ## The loop
 
@@ -190,6 +205,28 @@ docker run -d --name oakwood-herobrine --runtime nvidia \
   -p 8091:8091 ghcr.io/mohammedterryjack/oakwood-herobrine:jetson
 ```
 
+## Run it on a CPU with Docker
+
+On a Raspberry Pi 5 (linux/arm64) or an x86-64 (linux/amd64) computer, you can build the CPU version, which uses Qwen2.5-1.5B-Instruct (Q4_K_M):
+
+```bash
+git clone https://github.com/mohammedterryjack/oakwood-herobrine.git
+cd oakwood-herobrine
+docker build -t oakwood-herobrine-cpu .
+docker run --rm -p 8090:8090 oakwood-herobrine-cpu
+```
+
+The build needs an internet connection to download the model. Afterwards, open `http://localhost:8090`, or use the host's IP address instead of `localhost` from another device on the same network. Wait until `/health` reports `"llm": true` to play with the local model.
+
+To try the game without a language model, with the villagers using their built-in fallback strategies:
+
+```bash
+python3 -m pip install -r requirements.txt
+LLAMA_URL=http://127.0.0.1:1 python3 app/server.py
+```
+
+The game server starts on port **8091**: open `http://localhost:8091`.
+
 ## API
 
 | Method | Path | Purpose |
@@ -206,6 +243,8 @@ docker run -d --name oakwood-herobrine --runtime nvidia \
 Unlocks live in the browser (`localStorage`). The API accepts any level from 1 to 7.
 
 ## Tests
+
+Earlier verification results are recorded in [docs/verification.md](docs/verification.md).
 
 ```bash
 python3 -m unittest discover -s tests -p 'test_*.py' -v

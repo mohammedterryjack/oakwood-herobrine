@@ -1,4 +1,4 @@
-# Oakwood: Herobrine? (Tiny Town - The Herobrine Incident) - Holiday Pi Bake Off
+# Oakwood: Herobrine? (Tiny Town - The Herobrine Incident)
 # Multi-arch: linux/arm64 (Raspberry Pi 5) and linux/amd64.
 #
 #   docker build -t tiny-town .
